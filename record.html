@@ -124,12 +124,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const stat=(v,l)=>'<div class="stat"><b>'+num(v)+'</b><span>'+l+'</span></div>';
   $("counts").innerHTML=stat(buys.length,'شراء في السجل')
     +stat(waits.length,'انتظار')+stat(holds.length+others,'إمساك')
-    +stat(openBuys.length,'شراء لسه مفتوح')
+    +stat(openBuys.length,'لسه مفتوحة')
     +'<div class="note" style="grid-column:1/-1">'
       +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
       +(closedBuys.length<20
-        ? 'المقفول '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
-        : 'المقفول '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا.')
+        ? 'اتقفل منها '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
+        : 'اتقفل منها '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا.')
     +'</div>';
 
   /* الختم: إمتى اتعمل، وإن الجلسة أقدم منه. */

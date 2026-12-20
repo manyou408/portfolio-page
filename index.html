@@ -34,6 +34,10 @@
   .kv div:nth-child(odd){white-space:nowrap}
   .kv div:nth-child(even){font-variant-numeric:tabular-nums;text-align:left}
   .src{font-size:11px;color:var(--muted);margin-top:6px}
+  .breadth{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+  .breadth .b{background:#0e1620;border:1px solid var(--line);border-radius:9px;padding:5px 6px;text-align:center}
+  .breadth .b b{display:block;font-size:14px;font-weight:700;direction:ltr;unicode-bidi:isolate;line-height:1.2}
+  .breadth .b span{display:block;font-size:10px;color:var(--muted);line-height:1.25;margin-top:1px}
   .chartSay{font-size:12.5px;line-height:1.7;color:#c8d4e0;margin-bottom:2px}
   .hidden{display:none}
   .warn{background:#2a1d1d;border:1px solid #5a2b2b;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0 0;color:#f0d0d0}
@@ -127,6 +131,7 @@
     <div class="card" id="heroSayCard">
       <p id="heroSay" style="font-size:15px;line-height:1.75;margin:0">…</p>
       <div class="src" id="heroSaySrc"></div>
+      <div class="breadth" id="heroBreadth"></div>
     </div>
 
     <div class="card" id="heroChartCard">
@@ -1381,6 +1386,17 @@ function heroSentence(){
   }
   return "آخر جلسة عندنا ("+rowDate+"): السوق كان "+mood+"، "+b.up+" سهم طلع و"+b.dn+" نزل من "+n+" — "+mean;
 }
+function breadthLine(m){
+  if(!m||!(m.rows||[]).length) return "";
+  const b=breadthOf(m), rows=m.rows;
+  /* قيمة التداول = السعر × الكمية. الحصة دي بتقول الفلوس راحت فين، مش عدد الأسهم. */
+  function val(rs){ let s=0; rs.forEach(function(r){ s+=(Number(r.price)||0)*(Number(r.volume)||0); }); return s; }
+  const up=rows.filter(function(r){ return r.pct>0; });
+  const tot=val(rows), green=tot? Math.round(100*val(up)/tot) : null;
+  function cell(v,l){ return '<div class="b"><b>'+v+'</b><span>'+l+'</span></div>'; }
+  return cell(b.up,'طالع')+cell(b.dn,'نازل')+cell(b.fl,'ثابت')
+    +(green==null? cell('—','قيمة طالعة') : cell(green+'%','قيمة التداول طالعة'));
+}
 function heroStatsHtml(row){
   if(!row) return "";
   const range=(row.low!=null&&row.high!=null)? (fmt2(row.low)+" – "+fmt2(row.high)) : "—";
@@ -1498,6 +1514,7 @@ function renderHero(){
   $("heroSay").textContent=heroSentence();
   const rowDate=(MARKET.asof||"").slice(0,10);
   $("heroSaySrc").textContent="جلسة "+rowDate+" · من market.json";
+  $("heroBreadth").innerHTML=breadthLine(MARKET);
   HERO_SYM=HERO_SYM||featuredSymbol();
   const row=(MARKET.rows||[]).filter(function(r){ return r.symbol===HERO_SYM; })[0]||null;
   $("heroName").textContent=label(HERO_SYM);
