@@ -351,7 +351,7 @@ const pct=(n,d=1)=>(n===null||n===undefined||isNaN(n))?"—":"\u200E"+(n>=0?"+":
 
 let state={cash:0,holdings:[]};
 let PRICES=null, NOTE=null, NAMES=null, LEVEL="simple", EXAMPLE=false, EDITING=false;
-function nm(sym){ const r=NAMES&&NAMES[sym]; return (r&&r.verified&&r.ar)? r.ar : null; }
+function nm(sym){ const r=NAMES&&NAMES[sym]; return (r&&(r.ar_verified||r.verified)&&r.ar)? r.ar : null; }
 function tick(sym){ return String(sym||"").replace(/\.CA$/,""); }
 function en(sym){ const r=NAMES&&NAMES[sym]; return (r&&r.en)? r.en : null; }
 function label(sym){ return nm(sym) || en(sym) || tick(sym); }
