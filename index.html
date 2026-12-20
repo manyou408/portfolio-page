@@ -1068,21 +1068,37 @@ function renderStrip(){
   if(!MARKET){ return; }
   const m=MARKET, idx=m.index||{}, b=breadthOf(m);
   const lvl=idx.level, pct=idx.pct;
+  const rowDate=(m.asof||"").slice(0,10);
+  const idxStamp=String(idx.time||idx.asof||"");
+  const idxDate=(idx.asof||idxStamp||"").slice(0,10);
+  const sameSession = !!(rowDate && idxDate && rowDate===idxDate);
+  const idxWhen = idxStamp? idxStamp.replace("T"," ").replace("Z","") : "وقت مش مسجّل";
   $("idxLevel").textContent = (lvl? lvl.toLocaleString("en-US",{maximumFractionDigits:1}) : "—");
   $("idxChg").innerHTML = (pct===null||pct===undefined)? "المؤشر" :
      ('<span class="ltr '+(pct>=0?"pos":"neg")+'">'+(pct>=0?"+":"")+pct.toFixed(2)+'%</span>'
-      +' <span class="hint">EGX30 · آخر قراءة '+String(idx.time||idx.asof||"").replace("T"," ").replace("Z","")+'</span>');
+      +' <span class="hint">EGX30 · '
+      +(sameSession? 'جلسة '+rowDate
+                   : 'قراءة '+idxWhen+' — مش إغلاق جلسة، والسوق تحت من جلسة '+rowDate)
+      +'</span>');
   $("breadth").innerHTML='<span class="pos">'+b.up+' طالع</span> · <span class="neg">'+b.dn+' نازل</span> · <span class="muted">'+b.fl+' ثابت</span>';
-  $("breadthSrc").textContent="من "+((m.rows||[]).length)+" سهم · جلسة "+(m.asof||"—");
+  $("breadthSrc").textContent="من "+((m.rows||[]).length)+" سهم · جلسة "+(rowDate||"—")
+    +(sameSession? "" : " (الحركة دي من الجلسة اللي عندنا، مش من وقت قراءة المؤشر)");
   const dir = pct>=0? "طالع":"نازل";
-  $("stripSentence").textContent="المؤشر "+(lvl? "عند "+lvl.toLocaleString("en-US",{maximumFractionDigits:1}) : "—")
-    +(pct!==null&&pct!==undefined? "، "+dir+" "+Math.abs(pct).toFixed(2)+"% عن الجلسة اللي قبلها":"")
-    +". والسوق النهاردة "+b.up+" سهم طالع و"+b.dn+" نازل"
+  const head="المؤشر "+(lvl? "عند "+lvl.toLocaleString("en-US",{maximumFractionDigits:1}) : "—")
+    +(pct!==null&&pct!==undefined? "، "+dir+" "+Math.abs(pct).toFixed(2)+"%"+(sameSession? " عن الجلسة اللي قبلها" : "") : "");
+  const breadth="السوق "+b.up+" سهم طالع و"+b.dn+" نازل"
     +(b.dn>b.up? " — أغلب السوق نازل." : (b.up>b.dn? " — أغلب السوق طالع." : " — متعادل تقريبًا."));
+  $("stripSentence").textContent = sameSession
+    ? (head+". و"+breadth)
+    : (head+" في قراءة "+idxWhen+"، ودي قراءة مش إغلاق جلسة. "+breadth+" — وده من جلسة "+rowDate+".");
   const stale=$("stripStale");
-  const marketDate=(m.asof||"").slice(0,10), session=(PRICES&&PRICES.asof? String(PRICES.asof).slice(0,10):marketDate);
+  const marketDate=rowDate, session=(PRICES&&PRICES.asof? String(PRICES.asof).slice(0,10):marketDate);
   const gap=marketDate&&session? tradingDaysAfter(marketDate,session):null;
   if(!marketDate){ stale.textContent="مفيش تاريخ للجلسة في ملف السوق، فمش بنأكد إن الأرقام دي بتاعة النهاردة."; stale.classList.remove("hidden"); }
+  else if(!sameSession && idxDate){
+    stale.textContent="المؤشر مقروء "+idxWhen+"، لكن أسعار الأسهم اللي في الصفحة من جلسة "+marketDate+". الاتنين مش من نفس الجلسة، وكل رقم مكتوب جنبه جلسته.";
+    stale.classList.remove("hidden");
+  }
   else if(gap!==null&&gap>2){ stale.textContent="أرقام السوق دي جلسة "+marketDate+"، أقدم من آخر إغلاق عندنا ("+session+") بـ "+gap+" يوم تداول — يعني مش بتاعة النهاردة."; stale.classList.remove("hidden"); }
   else stale.classList.add("hidden");
 }
