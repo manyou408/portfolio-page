@@ -16,7 +16,7 @@ h1{font-size:22px;margin:4px 0 2px}
 a{color:var(--acc);text-decoration:none}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
 .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
-.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .counts .stat:first-child{grid-column:1/-1}
 .stat{background:#0e1620;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
 .stat b{font-size:21px;font-weight:700;line-height:1.15;direction:ltr;unicode-bidi:isolate}
@@ -130,7 +130,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   $("counts").innerHTML=stat(buys.length,'شراء في السجل')
     +stat(buysPub,'ليها وقت نشر مسجّل')
     +stat(buysRec,'معاد بناؤها من غير وقت نشر')
-    +stat(waits.length+holds.length+others,'قرار انتظار أو إمساك')
+    +stat(waits.length,'قرار انتظار')
+    +stat(holds.length,'قرار إمساك')
+    +(others?stat(others,'قرارات تانية'):'')
     +'<div class="note" style="grid-column:1/-1">'
       +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
       +(buysPub===0
