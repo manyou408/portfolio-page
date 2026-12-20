@@ -19,7 +19,7 @@ jobs:
       - name: pillow
         run: pip install pillow
       - name: fail instead of shipping unshaped arabic
-        run: python -c "from PIL import features; raise SystemExit(0 if features.check('raqm') else 'Pillow built without raqm: Arabic would render unshaped')"
+        run: python -c "from PIL import features; raise SystemExit(0 if features.check('raqm') else 'Pillow built without raqm, Arabic would render unshaped')"
       - name: render the day's card
         run: python build_card_image.py --also-latest
       - name: commit if changed
