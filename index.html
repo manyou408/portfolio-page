@@ -61,7 +61,8 @@
   .mt tr.row{cursor:pointer}
   .mt tr.row:hover td{background:#141b24}
   .mt .sent{font-size:11px;color:var(--muted);margin-top:2px}
-  .mt .nm{font-size:13px}
+  .mt .nm{font-size:13px;line-height:1.5}
+  .mt th:nth-child(2),.mt td:nth-child(2),.mt th:nth-child(3),.mt td:nth-child(3){text-align:left;width:21%}
   .sortbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
   .sortbar button{width:auto;flex:0 0 auto;padding:6px 10px;font-size:12px;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;cursor:pointer}
   .sortbar button.on{background:#243346;color:#e8edf3}
@@ -146,7 +147,7 @@
     </div>
     <div style="overflow-x:auto">
       <table class="mt" id="mktTable"><thead><tr>
-        <th data-sort="name">الاسم</th><th data-sort="price">السعر</th><th data-sort="pct">التغير</th><th data-sort="volume">الكمية</th>
+        <th data-sort="name" style="width:58%">الاسم</th><th data-sort="price">السعر</th><th data-sort="pct">التغير</th>
       </tr></thead><tbody></tbody></table>
     </div>
     <div class="src" id="mktSrc"></div>
@@ -1039,7 +1040,7 @@ function renderTable(){
       +'<div class="sent">'+rowSentence(r)+'</div></td>'
       +'<td class="num">'+fmt2(r.price)+'</td>'
       +'<td class="num '+(r.pct>=0?"pos":"neg")+'">'+(r.pct>=0?"+":"")+r.pct.toFixed(2)+'%<div class="hint">'+((r.change>=0?"+":"")+fmt2(r.change))+'</div></td>'
-      +'<td class="num">'+Number(r.volume||0).toLocaleString("en-US")+'</td>';
+      ;
     tr.addEventListener("click",function(){ location.href="?symbol="+encodeURIComponent(r.symbol); });
     tb.appendChild(tr);
   });
