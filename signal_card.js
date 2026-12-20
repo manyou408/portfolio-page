@@ -217,9 +217,11 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       return SC.block(c, { record: file.record, session: (file.asof || {}).session_date, names: names, row: row });
     });
     if (compactMode) {
-      /* سطر لكل إشارة. --skip-lead بيشيل أول واحدة، لأنها اللي بتتنشر كارت كامل. */
+      /* سطر لكل إشارة، وتحته عنوان واحد بدل ما نكرر نوع الإشارة على كل سطر.
+         --skip-lead بيشيل أول واحدة، لأنها اللي بتتنشر كارت كامل. */
       const lines = (skipLead ? blocks.slice(1) : blocks).map(SC.compact);
-      process.stdout.write(lines.join("\n") + (lines.length ? "\n" : ""));
+      const head = lines.length ? "باقي الفرص النهاردة:\n\n" : "";
+      process.stdout.write(head + lines.join("\n") + (lines.length ? "\n" : ""));
       return;
     }
     process.stdout.write(blocks.map(SC.text).join("\n\n") + "\n");
