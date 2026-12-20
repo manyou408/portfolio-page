@@ -71,6 +71,7 @@
   .lesson .min{font-size:11px;color:var(--muted);white-space:nowrap}
   .sheet{position:fixed;inset:0;background:rgba(6,9,13,.74);display:flex;align-items:flex-end;z-index:80}
   .sheet.hidden{display:none}
+  .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
   #heat{position:relative;height:330px;border-radius:10px;overflow:hidden;background:#0c1014;margin-top:8px}
   .htile{position:absolute;box-sizing:border-box;border:1px solid #0f1216;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.2;padding:2px}
   .htile .hn{font-size:11px;font-weight:600;color:#eef3f8;max-width:100%;overflow:hidden}
@@ -950,8 +951,8 @@ function renderPortfolio(){
   const mPct=mPts.map(function(p){ return {d:p.d,v:(p.v/m0-1)*100}; });
   pfPort=pPct; pfMkt=mPct;
   const pLast=pPct.length?pPct[pPct.length-1].v:null, mLast=mPct.length?mPct[mPct.length-1].v:null;
-  head.innerHTML="<span><b>محفظتك</b> "+(pLast===null?"—":(pLast>=0?"+":"")+pLast.toFixed(1)+"%")+"</span>"
-    +"<span>السوق "+(mLast===null?"—":(mLast>=0?"+":"")+mLast.toFixed(1)+"%")+"</span>";
+  head.innerHTML="<span><b>محفظتك</b> <span class=\"ltr\">"+(pLast===null?"—":(pLast>=0?"+":"")+pLast.toFixed(1)+"%")+"</span></span>"
+    +"<span>السوق <span class=\"ltr\">"+(mLast===null?"—":(mLast>=0?"+":"")+mLast.toFixed(1)+"%")+"</span></span>";
   if(pPct.length<2){
     drawChart(svg,tip,[{pts:[],color:"#3ecf8e",name:"محفظتك"}],{empty:"الفترة دي فيها "+pPct.length+" يوم بس — مش كفاية لرسم خط"});
   } else {
@@ -1038,7 +1039,7 @@ function renderStrip(){
   const lvl=idx.level, pct=idx.pct;
   $("idxLevel").textContent = (lvl? lvl.toLocaleString("en-US",{maximumFractionDigits:1}) : "—");
   $("idxChg").innerHTML = (pct===null||pct===undefined)? "المؤشر" :
-     ('<span class="'+(pct>=0?"pos":"neg")+'">'+(pct>=0?"+":"")+pct.toFixed(2)+'%</span>'
+     ('<span class="ltr '+(pct>=0?"pos":"neg")+'">'+(pct>=0?"+":"")+pct.toFixed(2)+'%</span>'
       +' <span class="hint">EGX30 · آخر قراءة '+String(idx.time||idx.asof||"").replace("T"," ").replace("Z","")+'</span>');
   $("breadth").innerHTML='<span class="pos">'+b.up+' طالع</span> · <span class="neg">'+b.dn+' نازل</span> · <span class="muted">'+b.fl+' ثابت</span>';
   $("breadthSrc").textContent="من "+((m.rows||[]).length)+" سهم · جلسة "+(m.asof||"—");
@@ -1101,7 +1102,7 @@ function renderHeat(){
     const nmv=nm(t.sym), lab=nmv||tick(t.sym);
     return '<div class="htile'+(tiny?" tiny":"")+'" data-sym="'+t.sym+'" style="left:'+o.x.toFixed(1)+'px;top:'+o.y.toFixed(1)+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px;background:'+bg+'">'
       +(showName? '<div class="hn">'+lab+'</div>' : (o.w>30&&o.h>18? '<div class="hn">'+tick(t.sym)+'</div>':""))
-      +(showPct? '<div class="hp">'+(pct>=0?"+":"")+pct.toFixed(1)+'%</div>':"")
+      +(showPct? '<div class="hp ltr">'+(pct>=0?"+":"")+pct.toFixed(1)+'%</div>':"")
       +'</div>';
   }).join("");
   box.innerHTML=html;
@@ -1556,7 +1557,8 @@ function learnVars(){
 function fillTpl(t,v){
   return String(t).replace(/\{(\w+)\}/g,function(m,k){
     const x=v[k];
-    return (x===null||x===undefined)? "—" : x;
+    if(x===null||x===undefined) return "—";
+    return /^[+-]?[\d.,]+%$/.test(String(x))? "\u2066"+x+"\u2069" : x;
   });
 }
 function renderLearn(){
