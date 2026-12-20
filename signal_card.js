@@ -29,6 +29,13 @@
     if (n >= 3 && n <= 10) return n + " إشارات";
     return n + " إشارة";
   }
+  /* نوع الإشارة كوصف، مش أمر: BUY تبقى "فرصة شراء". */
+  function kindLabel(kind) {
+    const k = String(kind || "").toUpperCase();
+    if (k === "BUY") return "فرصة شراء";
+    if (k === "SELL") return "فرصة بيع";
+    return null;
+  }
   function span(lo, hi, single) {
     if (lo !== null && hi !== null) return f2(lo) + " – " + f2(hi);
     if (hi !== null) return f2(hi);
@@ -36,9 +43,26 @@
     return "—";
   }
 
-  /* الجملة البسيطة: السعر الحالي وعلاقته بمنطقة التجميع. بتتحسب من الكارت نفسه. */
-  function plainLine(card, price, zlo, zhi) {
-    const name = card.name_ar || card.name_en || ticker(card.symbol);
+  /* الاسم: نفس اللي الصفحة بتعرضه — names.json الأول، وبعده الإنجليزي، وبعده الرمز. */
+  function labelOf(card, names) {
+    const rec = names && names[String(card.symbol || "")];
+    if (rec && (rec.ar_verified || rec.verified) && rec.ar) return rec.ar;
+    if (rec && rec.en) return rec.en;
+    return card.name_ar || card.name_en || ticker(card.symbol);
+  }
+
+  /* سطر اليوم: نفس سطر الصفحة بالحرف، من صف market.json. لو مفيش صف، بنرجع لوصف المستوى. */
+  function moveLine(row) {
+    if (!row) return null;
+    const pv = num(row.pct);
+    const p = Math.abs(pv === null ? 0 : pv).toFixed(2);
+    const dir = pv > 0 ? "طلع" : (pv < 0 ? "نزل" : "قفل زي ما هو");
+    return dir + " " + p + "% النهاردة، من " + f2(num(row.prev) || 0) + " لـ " + f2(num(row.price) || 0) + " جنيه · "
+      + Number(row.volume || 0).toLocaleString("en-US") + " سهم اتداولوا.";
+  }
+
+  /* الجملة البسيطة لو مفيش صف في market.json. */
+  function plainLine(card, price, zlo, zhi, name) {
     if (price === null) return null;
     const at = name + " عند " + f2(price) + " جنيه";
     if (zlo !== null && zhi !== null) {
@@ -91,6 +115,7 @@
     const slo = num(c.stop_low), shi = num(c.stop_high);
     const session = opts.session ? String(opts.session).slice(0, 10) : null;
 
+    const kind = kindLabel(opts.record && opts.record.kind);
     const distances = [];
     const p1 = signedPct(c.return1_pct), p2 = signedPct(c.return2_pct), ps = signedPct(c.loss_pct);
     if (p1 !== null) distances.push({ label: "العائد المحتمل — هدف أول (مسافة)", value: p1 });
@@ -99,10 +124,14 @@
 
     return {
       symbol: ticker(c.symbol),
-      title: opts.name || c.name_ar || c.name_en || ticker(c.symbol),
+      title: opts.name || labelOf(c, opts.names),
       priceLine: "السعر " + (price !== null ? f2(price) : "—") + (session ? " · " + session : "")
         + (entry !== null ? " · سعر حساب المستويات " + f2(entry) : ""),
-      plain: plainLine(c, price, zlo, zhi),
+      kind: kind,
+      plain: (function () {
+        const line = moveLine(opts.row) || plainLine(c, price, zlo, zhi, opts.name || labelOf(c, opts.names));
+        return line ? ((kind ? kind + " — " : "") + line) : null;
+      })(),
       levels: [
         { key: "zone", label: "منطقة التجميع", value: span(zlo, zhi) },
         { key: "target1", label: "الهدف الأول", value: t1 !== null ? f2(t1) : "—" },
@@ -120,7 +149,7 @@
   /* النص اللي بيتنشر في القناة: نفس البلوك، من غير أي حاجة زيادة. */
   function text(b) {
     const out = [];
-    out.push(b.title + " (" + b.symbol + ")");
+    out.push(b.title + " · " + b.symbol);
     out.push(b.priceLine);
     if (b.plain) { out.push(""); out.push(b.plain); }
     out.push("");
@@ -136,22 +165,63 @@
     return out.join("\n");
   }
 
-  return { block: block, text: text, MIN_CLOSED: MIN_CLOSED };
+  /* سطر واحد للإشارات اللي مش الكارت الرئيسي: الاسم، السعر، الهدف الأول، منطقة الوقف. مفيش كلام تاني. */
+  function compact(b) {
+    const t1 = (b.levels.filter(function (l) { return l.key === "target1"; })[0] || {}).value || "—";
+    const stop = (b.levels.filter(function (l) { return l.key === "stop"; })[0] || {}).value || "—";
+    const price = String(b.priceLine || "").replace(/^السعر\s*/, "").split(" · ")[0];
+    return b.title + " · " + price + " · هدف أول " + t1 + " · وقف " + stop;
+  }
+
+  return { block: block, text: text, compact: compact, MIN_CLOSED: MIN_CLOSED };
 });
 
 /* CLI: أي لغة تقدر تنادي نفس الدالة.
-     node signal_card.js signals_public.json        // نص كل الكروت، مفصولة بسطر فاضي
-     node signal_card.js signals_public.json COMI   // كارت واحد بس
+     node signal_card.js signals_public.json               // نص كل الكروت، مفصولة بسطر فاضي
+     node signal_card.js signals_public.json COMI          // كارت واحد بس
+     node signal_card.js signals_public.json --compact     // سطر لكل إشارة
+     node signal_card.js signals_public.json --compact --skip-lead   // من غير الكارت الرئيسي
    عشان القناة والصفحة ما يبقوش نسختين. */
 if (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) {
   const fs = require("fs");
   const SC = module.exports;
-  const file = JSON.parse(fs.readFileSync(process.argv[2] || "signals_public.json", "utf8"));
-  const only = process.argv[3] ? String(process.argv[3]).toUpperCase() : null;
+  const path = require("path");
+  const src = process.argv[2] || "signals_public.json";
+  const base = path.dirname(path.resolve(src));
+  const file = JSON.parse(fs.readFileSync(src, "utf8"));
+  const args = process.argv.slice(3);
+  const compactMode = args.indexOf("--compact") >= 0;
+  const skipLead = args.indexOf("--skip-lead") >= 0;
+  const onlyArg = args.filter(function (a) { return a.indexOf("--") !== 0; })[0] || null;
+  const only = onlyArg ? String(onlyArg).toUpperCase() : null;
+  /* names.json و market.json جنب ملف الإشارات، أو من الموقع لو مش موجودين.
+     لازم الاتنين عشان الاسم وسطر اليوم يبقوا نفس اللي على الصفحة بالحرف. */
+  const SITE = "https://manyou408.github.io/portfolio-page/";
+  const local = function (f) {
+    const p = path.join(base, f);
+    return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : null;
+  };
+  const remote = function (f) {
+    return fetch(SITE + f + "?t=" + Date.now()).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  };
   const cards = (file.cards || []).filter(function (c) {
     return !only || String(c.symbol || "").toUpperCase().indexOf(only) === 0;
   });
-  process.stdout.write(cards.map(function (c) {
-    return SC.text(SC.block(c, { record: file.record, session: (file.asof || {}).session_date }));
-  }).join("\n\n") + "\n");
+  (async function () {
+    const namesDoc = local("names.json") || await remote("names.json");
+    const market = local("market.json") || await remote("market.json");
+    const names = (namesDoc && namesDoc.names) || null;
+    const rows = (market && market.rows) || [];
+    const blocks = cards.map(function (c) {
+      const row = rows.filter(function (r) { return String(r.symbol) === String(c.symbol); })[0] || null;
+      return SC.block(c, { record: file.record, session: (file.asof || {}).session_date, names: names, row: row });
+    });
+    if (compactMode) {
+      /* سطر لكل إشارة. --skip-lead بيشيل أول واحدة، لأنها اللي بتتنشر كارت كامل. */
+      const lines = (skipLead ? blocks.slice(1) : blocks).map(SC.compact);
+      process.stdout.write(lines.join("\n") + (lines.length ? "\n" : ""));
+      return;
+    }
+    process.stdout.write(blocks.map(SC.text).join("\n\n") + "\n");
+  })();
 }

@@ -429,7 +429,7 @@
 
   <div class="foot">أداة حساب مجانية · مش توصية استثمارية · مفيش تتبّع · أسعار الأسهم بتتحدّث لوحدها وبتاريخها</div>
 </div>
-<script src="signal_card.js?v=2"></script>
+<script src="signal_card.js?v=4"></script>
 <script>
 const KEY="myholdings.v1", LKEY="mylevel.v1";
 const LEVELS=["simple","mid","expert"];
@@ -1270,9 +1270,11 @@ function sigFresh(){
 function sigNum(v){ const n=parseFloat(v); return isFinite(n)? n : null; }
 function sigPctTxt(v){ const n=sigNum(v); if(n===null) return null; return (n>=0?"+":"")+n.toFixed(1)+"%"; }
 function sigBlock(card){
+  const sym=String((card&&card.symbol)||"");
+  const row=((MARKET&&MARKET.rows)||[]).filter(function(r){ return r.symbol===sym; })[0]||null;
   return SignalCard.block(card,{record:(SIGNALS&&SIGNALS.record)||null,
     session:(SIGNALS&&SIGNALS.asof)? String(SIGNALS.asof.session_date||"").slice(0,10):null,
-    name:(card&&card.symbol)? label(String(card.symbol)) : null});
+    names:NAMES, row:row});
 }
 function sigBlockHtml(b){
   return '<div class="sigcard">'
@@ -1419,7 +1421,6 @@ function heroTopHtml(){
   if(card && sigFresh()){
     const sym=String(card.symbol||""), row=rowFor(sym);
     const b=sigBlock(card);
-    if(row) b.plain=rowSentence(row);
     return '<div style="font-size:16px;font-weight:700;margin:8px 0 2px">'+b.title+' <span class="hint">'+b.symbol+'</span></div>'
       +'<div style="font-size:14px;line-height:1.85;margin:4px 0 8px">'+(b.plain||"")+'</div>'
       +'<div class="sigrow">'+b.levels.map(function(l){ return '<div>'+ct(l.label)+'</div><div class="ltr">'+l.value+'</div>'; }).join("")+'</div>'
