@@ -138,7 +138,9 @@
         <button type="button" data-r="1y">سنة</button>
         <button type="button" data-r="all">الكل</button>
       </div>
-      <div class="svgwrap"><svg id="heroChart" height="150" role="img" aria-label="شارت السهم"></svg><div class="tip hidden" id="heroTip"></div></div>
+      <div id="heroTV" style="height:200px;margin:2px 0 0"></div>
+      <div class="src" id="heroTVRead" style="min-height:15px;margin:0 0 2px"></div>
+      <div class="svgwrap hidden" id="heroSVGWrap"><svg id="heroChart" height="150" role="img" aria-label="شارت السهم"></svg><div class="tip hidden" id="heroTip"></div></div>
       <div class="src" id="heroChartNote"></div>
     </div>
 
@@ -430,6 +432,7 @@
   <div class="foot">أداة حساب مجانية · مش توصية استثمارية · مفيش تتبّع · أسعار الأسهم بتتحدّث لوحدها وبتاريخها</div>
 </div>
 <script src="signal_card.js?v=4"></script>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" onerror="window.__tvFail=true"></script>
 <script>
 const KEY="myholdings.v1", LKEY="mylevel.v1";
 const LEVELS=["simple","mid","expert"];
@@ -1391,26 +1394,80 @@ function chartSay(f,l){
              : "من أول ما عندنا بيانات عنه (<span class=\"ltr\">"+f.d+"</span>) لحد <span class=\"ltr\">"+l.d+"</span>";
   return "الخط ده سعر السهم "+what+". طالع يعني السهم غالي عن الأول، ونازل يعني رخص.";
 }
-function drawHeroChart(){
+let TV=null, TVSER=null, TV_SYM=null;
+function tvReady(){ return typeof LightweightCharts!=="undefined" && !window.__tvFail; }
+function tvInit(){
+  if(TV) return TV;
+  const box=$("heroTV");
+  TV=LightweightCharts.createChart(box,{
+    width:box.clientWidth||320, height:200,
+    layout:{background:{color:"transparent"},textColor:"#8fa3b8",fontSize:11},
+    grid:{vertLines:{color:"#182231"},horzLines:{color:"#182231"}},
+    rightPriceScale:{borderColor:"#24303d",scaleMargins:{top:0.12,bottom:0.12}},
+    timeScale:{borderColor:"#24303d",fixLeftEdge:true,fixRightEdge:true,minBarSpacing:0.5},
+    crosshair:{mode:LightweightCharts.CrosshairMode.Magnet,
+      vertLine:{color:"#4c9aff",width:1,labelBackgroundColor:"#1d4f8f"},
+      horzLine:{color:"#4c9aff",width:1,labelBackgroundColor:"#1d4f8f"}},
+    /* على الموبايل: السحب الأفقي بيلفّ الشارت، والسحب الرأسي بيسكرول الصفحة. */
+    handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
+    handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},
+    localization:{locale:"ar-EG"}
+  });
+  TVSER=TV.addLineSeries({color:"#4c9aff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:true,crosshairMarkerRadius:4});
+  TV.subscribeCrosshairMove(function(param){
+    const out=$("heroTVRead"); if(!out) return;
+    if(!param||!param.time||!param.point||!param.seriesData){ out.textContent=""; return; }
+    const d=param.seriesData.get(TVSER); if(!d){ out.textContent=""; return; }
+    const t=param.time;
+    const ds=(typeof t==="string")? t : (t&&t.year? t.year+"-"+String(t.month).padStart(2,"0")+"-"+String(t.day).padStart(2,"0") : "");
+    out.innerHTML='<span class="ltr">'+fmt2(d.value)+'</span> جنيه · <span class="ltr">'+ds+'</span>';
+  });
+  window.addEventListener("resize",function(){ if(TV){ TV.applyOptions({width:box.clientWidth||320}); } });
+  return TV;
+}
+function tvShow(on){
+  const box=$("heroTV"), wrap=$("heroSVGWrap");
+  if(box) box.classList.toggle("hidden",!on);
+  if(wrap) wrap.classList.toggle("hidden",on);
+}
+function drawHeroStatic(pts){
   const svg=$("heroChart"), tip=$("heroTip");
-  if(!svg||!HERO_SYM) return;
-  if(!HIST){ $("heroChartNote").textContent="تاريخ الأسعار لسه بيتحمّل…"; return; }
+  if(!svg) return;
+  if(!pts||pts.length<2){ drawChart(svg,tip,[{pts:[],color:"#4c9aff",name:HERO_SYM}],{empty:"مفيش بيانات كفاية في الفترة دي"}); return; }
+  drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:HERO_SYM,fill:true}],{});
+}
+function drawHeroChart(){
+  const note=$("heroChartNote");
+  if(!HERO_SYM) return;
+  if(!HIST){ if(note) note.textContent="تاريخ الأسعار لسه بيتحمّل…"; return; }
   const all=stockPoints(HERO_SYM);
+  const read=$("heroTVRead"); if(read) read.textContent="";
   if(!all||!all.length){
-    drawChart(svg,tip,[{pts:[],color:"#4c9aff",name:HERO_SYM}],{empty:"مفيش تاريخ عندنا للسهم ده"});
-    $("heroChartNote").textContent="الرمز ده مش في قائمة الأسهم اللي بننزّل تاريخها.";
+    tvShow(false); drawHeroStatic([]);
+    if(note) note.textContent="الرمز ده مش في قائمة الأسهم اللي بننزّل تاريخها.";
     return;
   }
   const pts=sliceRange(all,heroRange);
   if(pts.length<2){
-    drawChart(svg,tip,[{pts:[],color:"#4c9aff",name:HERO_SYM}],{empty:"الفترة دي فيها "+pts.length+" يوم بس"});
-    $("heroChartNote").textContent="عندنا "+pts.length+" يوم في الفترة دي من أصل "+all.length+".";
+    tvShow(false); drawHeroStatic(pts);
+    if(note) note.textContent="عندنا "+pts.length+" يوم في الفترة دي من أصل "+all.length+".";
     return;
   }
-  drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:HERO_SYM,fill:true}],{});
   const f=pts[0], l=pts[pts.length-1], chg=(l.v/f.v-1)*100;
-  $("heroChartNote").innerHTML='<div class="chartSay">'+chartSay(f,l)+'</div>'
-    +'<div style="margin-top:5px">شارت سهم واحد، مش المؤشر · من <span class="ltr">'+f.d+'</span> لـ <span class="ltr">'+l.d+'</span> · التغير <span class="ltr">'+((chg>=0?"+":"")+chg.toFixed(1))+'%</span></div>';
+  const facts='<div style="margin-top:5px">شارت سهم واحد، مش المؤشر · من <span class="ltr">'+f.d+'</span> لـ <span class="ltr">'+l.d+'</span> · التغير <span class="ltr">'+((chg>=0?"+":"")+chg.toFixed(1))+'%</span></div>';
+  const say='<div class="chartSay">'+chartSay(f,l)+'</div>';
+  if(tvReady()){
+    tvShow(true);
+    const tv=tvInit();
+    if(TV_SYM!==HERO_SYM){ TVSER.setData([]); TV_SYM=HERO_SYM; }
+    TVSER.setData(pts.map(function(p){ return {time:p.d, value:p.v}; }));
+    tv.timeScale().fitContent();
+    tv.applyOptions({width:$("heroTV").clientWidth||320});
+    if(note) note.innerHTML=say+facts;
+  } else {
+    tvShow(false); drawHeroStatic(pts);
+    if(note) note.innerHTML=say+'<div style="margin-top:5px;color:#e0b060">الشارت التفاعلي مش اتحمّل (مكتبة الشارت ما وصلتش)، وده شارت ثابت بدله · سهم واحد، مش المؤشر · من <span class="ltr">'+f.d+'</span> لـ <span class="ltr">'+l.d+'</span> · التغير <span class="ltr">'+((chg>=0?"+":"")+chg.toFixed(1))+'%</span></div>';
+  }
 }
 const CARD_TERMS={"منطقة التجميع":"accum","الهدف الأول":"target1","الهدف التاني":"target2","الهدف الثاني":"target2","منطقة الوقف":"stop","الوقف":"stop"};
 function ct(txt){ const id=CARD_TERMS[txt]; return id? '<button type="button" class="term" data-term="'+id+'">'+txt+'</button>' : txt; }
