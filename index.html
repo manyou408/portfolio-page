@@ -911,13 +911,16 @@ function sigCardHtml(sig){
   if(rec){
     const issued=rec.issued, hit=rec.hit, stopped=rec.stopped, open=rec.open;
     const closed=(hit!==null&&stopped!==null)? hit+stopped : null;
-    const period=(rec.from&&rec.to)? (" · من "+String(rec.from).slice(0,10)+" لـ "+String(rec.to).slice(0,10)) : "";
+    const hasPeriod=!!(rec.from&&rec.to);
+    const period=hasPeriod? (" · من "+String(rec.from).slice(0,10)+" لـ "+String(rec.to).slice(0,10)) : "";
     const bits=[];
     if(issued!==null) bits.push(issued+" إشارة");
     if(hit!==null) bits.push(hit+" وصلوا الهدف");
     if(stopped!==null) bits.push(stopped+" وقفوا");
     if(open!==null) bits.push(open+" لسه مفتوحة");
-    if(closed!==null && closed>=MIN_CLOSED){
+    if(!hasPeriod){
+      recTxt="<div class=\"sigrec\">الملف مش فيه فترة للسجل، فمش بنعرض أعداد من غير فترة — عدد من غير مدة بيتقري غلط.</div>";
+    } else if(closed!==null && closed>=MIN_CLOSED){
       recTxt="<div class=\"sigrec\">السجل"+period+": "+bits.join(" · ")+"<br>نسبة الوصول للهدف: "+((hit/closed)*100).toFixed(0)+"% من "+closed+" إشارة مقفولة.</div>";
     } else {
       recTxt="<div class=\"sigrec\">السجل"+period+": "+bits.join(" · ")
