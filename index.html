@@ -48,7 +48,7 @@
   .charthead b{color:var(--ink);font-size:15px}
   .svgwrap{position:relative;width:100%}
   .svgwrap svg{display:block;width:100%;height:230px;touch-action:pan-y}
-  .svgwrap text{fill:#8fa0b3;font-size:10px;font-family:inherit}
+  .svgwrap text{fill:#8fa0b3;font-size:10px;font-family:inherit;direction:ltr;unicode-bidi:isolate}
   .tip{position:absolute;pointer-events:none;background:#0b1016;border:1px solid #2a3644;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.5;color:#e8eef3;white-space:nowrap;transform:translate(-50%,0);z-index:5}
   .mini{background:transparent;border:0;color:#7aa7ff;font-size:11px;padding:0;width:auto;cursor:pointer;text-decoration:underline}
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
@@ -660,7 +660,7 @@ function drawChart(svg,tip,series,opts){
   opts=opts||{};
   while(svg.firstChild) svg.removeChild(svg.firstChild);
   const W=Math.max(240,svg.parentElement.clientWidth||320), H=+svg.getAttribute("height")||230;
-  const padT=10, padB=20, padR=48, padL=8;
+  const padT=10, padB=22, padR=56, padL=10;
   const all=[]; series.forEach(function(s){ s.pts.forEach(function(p){ all.push(p); }); });
   if(!all.length){
     const t=el("text",{x:W/2,y:H/2,"text-anchor":"middle"}); t.textContent=opts.empty||"مفيش بيانات للفترة دي"; svg.appendChild(t);
@@ -685,11 +685,13 @@ function drawChart(svg,tip,series,opts){
   }
   /* date axis: real dates taken from the points we actually have */
   const first=series[0].pts[0], lastPts=series[0].pts[series[0].pts.length-1];
-  const n=Math.max(2,Math.min(4,Math.floor((W-padL-padR)/90)));
+  const n=Math.max(2,Math.min(5,Math.floor((W-padL-padR)/68)));
   const idxs=[]; for(let i=0;i<n;i++) idxs.push(Math.round(i*(series[0].pts.length-1)/(n-1)));
   idxs.forEach(function(ix){
     const p=series[0].pts[ix];
-    const tx=el("text",{x:x(p.d),y:H-6,"text-anchor":(ix===0?"start":(ix===series[0].pts.length-1?"end":"middle"))});
+    const isFirst=(ix===0), isLast=(ix===series[0].pts.length-1);
+    const px=Math.min(W-padR, Math.max(padL, x(p.d)));
+    const tx=el("text",{x:px,y:H-6,"text-anchor":(isFirst?"start":(isLast?"end":"middle"))});
     tx.textContent=isoShort(p.d);
     svg.appendChild(tx);
   });
