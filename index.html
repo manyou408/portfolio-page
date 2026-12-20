@@ -374,7 +374,7 @@ function renderMid(c){
     : (c.top3>=40? "تركيز متوسط" : "توزيع معقول"));
   let html="";
   html+='<div>عدد الأسهم</div><div>'+c.rows.length+(c.missing.length? ' ('+c.missing.length+' من غير سعر)':'')+'</div>';
-  if(big) html+='<div>أكبر سهم</div><div>'+big.sym+' — '+bigShare.toFixed(1)+'% من قيمة الأسهم</div>';
+  if(big) html+='<div>أكبر سهم</div><div>'+label(big.sym)+' — '+bigShare.toFixed(1)+'% من قيمة الأسهم</div>';
   html+='<div>أعلى 3 أسهم</div><div>'+c.top3.toFixed(1)+'% من قيمة الأسهم</div>';
   if(c.cash) html+='<div>كاش</div><div>'+cashShare.toFixed(1)+'% من المحفظة</div>';
   html+='<div>الحكم</div><div>'+verdict+'</div>';
