@@ -10,7 +10,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
 .wrap{max-width:760px;margin:0 auto;padding:18px 14px 60px}
 h1{font-size:22px;margin:4px 0 2px}
-.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:6px}
 a{color:var(--acc);text-decoration:none}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
 .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
@@ -20,12 +20,16 @@ a{color:var(--acc);text-decoration:none}
 .stat b{font-size:21px;font-weight:700;line-height:1.15;direction:ltr;unicode-bidi:isolate}
 .stat span{font-size:12px;color:var(--muted)}
 .note{color:var(--muted);font-size:12.5px;margin-top:6px}
+.proof{font-size:13px;color:var(--soft)}
+.proof p{margin:0 0 8px}
+.proof p:last-child{margin:0}
 .row{border-bottom:1px solid var(--bd);padding:12px 0}
 .row:last-child{border-bottom:0}
 .rname{font-size:15px;font-weight:700}
 .rmeta{color:var(--muted);font-size:12px;margin-top:2px}
 .levels{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:8px;font-size:13px}
 .levels b{font-weight:700}
+.basis{color:var(--muted);font-size:11.5px;margin-top:4px}
 .hap{font-size:13px;margin-top:8px}
 .open{color:var(--muted)}
 h2{font-size:16px;margin:0 0 8px}
@@ -38,11 +42,13 @@ h2{font-size:16px;margin:0 0 8px}
 <div class="wrap">
   <h1>السجل</h1>
   <div class="sub">كل إشارة اتنشرت هنا، ونتيجتها. مفيش إشارة بتتشال ومفيش رقم بيتعدل بعد النشر.</div>
-  <div class="sub" style="margin:-10px 0 14px"><a href="index.html">→ رجع للسوق</a></div>
+  <div class="sub" style="margin:-4px 0 14px"><a href="index.html">→ رجع للسوق</a></div>
 
   <div class="card counts" id="counts">…</div>
 
-  <div class="card" id="rows"><div class="note">بنقرا ملف الإشارات…</div></div>
+  <div class="card proof" id="proof" hidden></div>
+
+  <div class="card" id="rows"><div class="note">بنقرا ملف السجل…</div></div>
 
   <div class="card" id="disclosure">
     <h2>الإفصاح</h2>
@@ -53,7 +59,7 @@ h2{font-size:16px;margin:0 0 8px}
     <p>وده مش نصيحة استثمارية ولا توصية شخصية. القرار قرارك.</p>
   </div>
 
-  <div class="foot">الأرقام من ملف الإشارات المنشور<span class="u">manyou408.github.io/portfolio-page</span></div>
+  <div class="foot">الأرقام من ملف السجل المنشور<span class="u">manyou408.github.io/portfolio-page</span></div>
 </div>
 
 <script>
@@ -61,60 +67,85 @@ const $=id=>document.getElementById(id);
 const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
 const iso=s=>'<span class="ltr">'+String(s||"").replace(/[<>&]/g,"")+'</span>';
 const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
-
-function levelLines(c){
-  return '<div class="levels">'
-    +'<div>منطقة التجميع: <b class="ltr">'+rng(c.entry_low,c.entry_high)+'</b></div>'
-    +'<div>منطقة الوقف: <b class="ltr">'+rng(c.stop_low,c.stop_high)+'</b></div>'
-    +'<div>الهدف الأول: <b class="ltr">'+num(c.target1)+'</b></div>'
-    +'<div>الهدف التاني: <b class="ltr">'+num(c.target2)+'</b></div>'
-    +'</div>';
+const day=d=>String(d||"").slice(0,10);
+const AR_MONTH=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+function arDate(iso){
+  const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||"")); if(!m) return String(iso||"");
+  return Number(m[3])+" "+AR_MONTH[Number(m[2])-1]+" "+m[1];
 }
 
-Promise.all([
-  fetch("signals_public.json?t="+Date.now()).then(r=>r.json()),
-  fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
-  fetch("market.json?t="+Date.now()).then(r=>r.json()).catch(()=>null)
-]).then(([sig,names,market])=>{
-  const cards=(sig&&sig.cards)||[];
-  const rec=(sig&&sig.record)||{};
-  const issued=rec.issued!=null?rec.issued:cards.length;
-  const won=rec.hit_target||0, lost=rec.hit_stop||0, open=rec.open!=null?rec.open:cards.length;
-  const closed=won+lost;
+function levelLines(s){
+  return '<div class="levels">'
+    +'<div>منطقة التجميع: <b class="ltr">'+rng(s.entry_low,s.entry_high)+'</b></div>'
+    +'<div>الوقف: <b class="ltr">'+num(s.invalidation)+'</b></div>'
+    +'<div>الهدف الأول: <b class="ltr">'+num(s.target1)+'</b></div>'
+    +'<div>السعر وقت النشر: <b class="ltr">'+num(s.price)+'</b></div>'
+    +'</div>'+(s.stop_basis?'<div class="basis">الوقف محسوب على: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>':'');
+}
+
+fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
+  const session=day((sig&&sig.asof&&sig.asof.session_date)||"");
+  return Promise.all([
+    sig,
+    fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
+    fetch("market.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
+    session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
+  ]);
+}).then(([sig,names,market,led])=>{
+  const nameOf=sym=>{
+    const n=(names&&names.names&&names.names[sym]&&names.names[sym].ar);
+    if(n) return n;
+    const c=((sig&&sig.cards)||[]).find(x=>x.symbol===sym);
+    return (c&&(c.name_ar||c.name_en))||String(sym||"").replace(".CA","");
+  };
+  const priceOf=sym=>{
+    const r=market&&market.rows?market.rows.find(x=>x.symbol===sym):null;
+    return r?{price:r.price,date:r.date}:null;
+  };
+
+  if(!led){
+    $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>ملف السجل لسه ما نزلش</span></div>';
+    $("rows").innerHTML='<div class="note">مفيش ملف سجل منشور للجلسة دي لحد دلوقتي. الصفحة بتقرا من <span class="ltr">ledger/</span> ومش بتخمّن.</div>';
+    return;
+  }
+
+  const sigs=(led.signals||[]).slice();
+  const closed=sigs.filter(s=>s.outcome&&s.outcome.state&&s.outcome.state!=="open");
+  const open=sigs.filter(s=>!(s.outcome&&s.outcome.state&&s.outcome.state!=="open"));
+  const won=closed.filter(s=>Number(s.outcome.return_pct)>0).length;
+  const lost=closed.filter(s=>Number(s.outcome.return_pct)<0).length;
+
   const stat=(v,l)=>'<div class="stat"><b>'+num(v)+'</b><span>'+l+'</span></div>';
-  $("counts").innerHTML = stat(issued,'توصيات اتنشرت')+stat(won,'وصلوا الهدف')+stat(lost,'وقفوا')+stat(open,'لسه مفتوحة')
-    +'<div class="note" style="grid-column:1/-1">'+(closed<20
-      ? 'لسه العدد صغير: '+num(closed)+' إشارة مقفولة بس. أقل من ٢٠ إشارة الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
-      : 'العدد دلوقتي '+num(closed)+' إشارة مقفولة.')+'</div>';
+  $("counts").innerHTML=stat(sigs.length,'إشارة في السجل')+stat(won,'كسبوا')+stat(lost,'خسروا')+stat(open.length,'لسه مفتوحة')
+    +'<div class="note" style="grid-column:1/-1">'+(closed.length<20
+      ? 'لسه العدد صغير: '+num(closed.length)+' إشارة مقفولة بس. أقل من ٢٠ إشارة الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
+      : 'العدد دلوقتي '+num(closed.length)+' إشارة مقفولة.')+'</div>';
 
-  const rows=cards.map(c=>{
-    const sym=(c.symbol||"").replace(".CA","");
-    const nm=c.name_ar||(names&&names.names&&names.names[c.symbol]&&names.names[c.symbol].ar)||c.name_en||sym;
-    const px=market&&market.rows?market.rows.find(r=>r.symbol===c.symbol):null;
-    return {c, sym, nm, px};
-  }).sort((a,b)=>{
-    const ra=a.c.result&&a.c.result.return_pct, rb=b.c.result&&b.c.result.return_pct;
-    if(ra==null&&rb==null) return 0;
-    if(ra==null) return 1;
-    if(rb==null) return -1;
-    return rb-ra;
-  });
+  /* الختم: إمتى اتعمل، وإن الجلسة أقدم منه. */
+  const sealed=day(led.generated_at||"");
+  const proof=$("proof"); proof.hidden=false;
+  proof.innerHTML='<p>السجل ده اتختم في '+iso(sealed)+'، والجلسة اللي جواه '+iso(led.session)+'. يعني السجل مضمون من يوم الختم ورايح؛ أي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>'
+    +'<p>الختم بيثبت إن الملف كان موجود قبل الوقت المسجّل، ومش بيثبت إننا صادقين. البصمة بيثبت إن المحتوى ماتغيّرش بعد كده.</p>'
+    +(led.proof&&led.proof.pending?'<p>'+String(led.proof.pending).replace(/[<>&]/g,"")+'</p>':'');
 
-  $("rows").innerHTML = rows.length ? rows.map(({c,sym,nm,px})=>{
-    const d=(c.issued||c.date||(sig.asof&&sig.asof.session_date)||"");
-    const done=c.result&&c.result.return_pct!=null;
-    const hap=done
-      ? '<div class="hap">النتيجة: <b class="ltr">'+(c.result.return_pct>=0?"+":"")+num(c.result.return_pct)+'%</b> — '+(c.result.closed_how||"")+'</div>'
-      : '<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.</div>';
+  const rows=closed.concat(open).map(s=>({s,ret:s.outcome&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
+    .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
+
+  $("rows").innerHTML=rows.map(({s,ret})=>{
+    const sym=s.symbol||"", nm=nameOf(sym), px=priceOf(sym);
+    const isOpen=ret==null;
+    const hap=isOpen
+      ? '<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.</div>'
+      : '<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+'</div>';
     return '<div class="row">'
       +'<div class="rname">'+nm+'</div>'
-      +'<div class="rmeta">'+iso(sym)+' · نزلت '+iso(d)+'</div>'
-      +levelLines(c)
+      +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+String(s.action).replace(/[<>&]/g,""):'')+'</div>'
+      +levelLines(s)
       +hap
       +'</div>';
-  }).join("") : '<div class="note">مفيش إشارات منشورة لحد دلوقتي.</div>';
+  }).join("") || '<div class="note">مفيش إشارات في السجل.</div>';
 }).catch(e=>{
-  $("counts").textContent="ملف الإشارات مش راضي يتحمّل.";
+  $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>ملف السجل مش راضي يتحمّل</span></div>';
   $("rows").innerHTML='<div class="note">جرّب تحديث الصفحة.</div>';
 });
 </script>
