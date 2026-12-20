@@ -66,8 +66,8 @@
   .mt .nm.q{font-size:11.5px;color:#8b98a6;font-weight:400;letter-spacing:.2px}
   .term{font:inherit;color:#7fb6ff;background:none;border:0;border-bottom:1px dashed rgba(127,182,255,.5);padding:0;cursor:pointer}
   .terms{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
-  .terms .term{border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--ink);background:#141b24}
-  .lesson{display:flex;justify-content:space-between;gap:8px;align-items:center;border:0;border-top:1px solid var(--line);padding:10px 0;font-size:13.5px;cursor:pointer;width:100%;background:none;color:var(--ink);font-family:inherit;text-align:right}
+  .terms .term{display:inline-block;width:auto;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--ink);background:#141b24}
+  .lesson{display:flex;width:100%;justify-content:space-between;gap:8px;align-items:center;border:0;border-top:1px solid var(--line);padding:10px 0;font-size:13.5px;cursor:pointer;width:100%;background:none;color:var(--ink);font-family:inherit;text-align:right}
   .lesson .min{font-size:11px;color:var(--muted);white-space:nowrap}
   .sheet{position:fixed;inset:0;background:rgba(6,9,13,.74);display:flex;align-items:flex-end;z-index:80}
   .sheet.hidden{display:none}
@@ -1552,6 +1552,7 @@ document.addEventListener("click",function(e){
   if(t){ e.preventDefault(); termSheet(t.getAttribute("data-term")); return; }
   const l=e.target.closest? e.target.closest("[data-lesson]"):null;
   if(l){ e.preventDefault(); lessonSheet(l.getAttribute("data-lesson")); return; }
+  if(e.target && e.target.id==="sheetX"){ closeSheet(); return; }
   if(e.target && e.target.id==="sheet"){ closeSheet(); }
 });
 document.addEventListener("keydown",function(e){ if(e.key==="Escape" && !$("sheet").classList.contains("hidden")) closeSheet(); });
