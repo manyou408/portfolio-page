@@ -1411,7 +1411,7 @@ function tvInit(){
     /* على الموبايل: السحب الأفقي بيلفّ الشارت، والسحب الرأسي بيسكرول الصفحة. */
     handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
     handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},
-    localization:{locale:"ar-EG"}
+    localization:{locale:"ar-EG",timeFormatter:function(t){ if(typeof t==="string") return t; if(t&&t.year) return t.year+"-"+String(t.month).padStart(2,"0")+"-"+String(t.day).padStart(2,"0"); return ""; }}
   });
   TVSER=TV.addLineSeries({color:"#4c9aff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:true,crosshairMarkerRadius:4});
   TV.subscribeCrosshairMove(function(param){
