@@ -76,8 +76,8 @@
   .htile{position:absolute;box-sizing:border-box;border:1px solid #0f1216;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.2;padding:2px}
   .htile .hn{font-size:11px;font-weight:600;color:#eef3f8;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
   .htile .hp{font-size:10px;color:#dfe8f1;opacity:.9;margin-top:1px}
-  .htile.tiny .hn{font-size:9px;font-weight:500}
-  .htile.tiny .hp{display:none}
+  .htile.tiny .hn{font-size:9px;font-weight:500;line-height:1.1}
+  .htile.tiny .hp{font-size:9px}
   .heatlegend{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--muted);margin-top:8px}
   .heatlegend .sw{display:inline-block;width:26px;height:9px;border-radius:3px;vertical-align:middle;margin-left:4px}
   @media(min-width:560px){#heat{height:400px}}
@@ -1128,12 +1128,14 @@ function renderHeat(){
     const a=0.16+0.5*Math.min(Math.abs(pct)/4,1);
     const bg = pct>0? "rgba(62,207,142,"+a.toFixed(2)+")" : (pct<0? "rgba(255,107,107,"+a.toFixed(2)+")" : "#1c232c");
     const fitsBoth = o.w>=66 && o.h>=46;      /* room for two lines of name and the number */
-    const fitsSmall = o.w>=34 && o.h>=20;     /* room for the ticker and the number */
+    const fitsTicker = o.w>=26 && o.h>=16;    /* room for the ticker at least */
+    const fitsPct = o.h>=24;                  /* the number needs a second line */
     const nmv=nm(t.sym);
-    const label = fitsBoth? nmv : (fitsSmall? tick(t.sym) : "");
-    return '<div class="htile" data-sym="'+t.sym+'" style="left:'+o.x.toFixed(1)+'px;top:'+o.y.toFixed(1)+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px;background:'+bg+'">'
+    const label = fitsBoth? nmv : (fitsTicker? tick(t.sym) : "");
+    const small = fitsTicker && !fitsBoth;
+    return '<div class="htile'+(small?" tiny":"")+'" data-sym="'+t.sym+'" style="left:'+o.x.toFixed(1)+'px;top:'+o.y.toFixed(1)+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px;background:'+bg+'">'
       +(label? '<div class="hn">'+label+'</div>' : "")
-      +(fitsSmall? '<div class="hp ltr">'+(pct>=0?"+":"")+pct.toFixed(1)+'%</div>':"")
+      +((fitsTicker&&fitsPct)? '<div class="hp ltr">'+(pct>=0?"+":"")+pct.toFixed(1)+'%</div>':"")
       +'</div>';
   }).join("");
   box.innerHTML=html;
