@@ -157,7 +157,7 @@
     </div>
 
     <div class="card" id="heroTopCard">
-      <div class="chip">أهم حاجة النهاردة</div>
+      <div class="chip" data-daylabel="أهم حاجة {when}">أهم حاجة النهاردة</div>
       <div id="heroTopBody"></div>
     </div>
   </div>
@@ -213,7 +213,7 @@
   </div>
 
   <div class="card hidden" id="sigTopCard">
-    <div class="chip">إشارات النهاردة</div>
+    <div class="chip" data-daylabel="إشارات {when}">إشارات النهاردة</div>
     <div id="sigTopList"></div>
     <div class="src" id="sigTopSrc"></div>
   </div>
@@ -1181,6 +1181,16 @@ function dayWord(iso){
   if(String(iso).slice(0,10)===cairoToday()) return "النهاردة";
   return "في جلسة "+sessionInWords(String(iso).slice(0,10));
 }
+/* العناوين اللي بتقول "النهاردة": بتتكتب من تاريخ الجلسة الفعلي، مش من تاريخ النهاردة.
+   لو الجلسة قديمة، العنوان بيسمّيها بتاريخها بدل ما يدّعي يوم مش بتاعها. */
+function fillDayLabels(){
+  const sd=(MARKET&&MARKET.asof)? String(MARKET.asof).slice(0,10) : null;
+  const w=dayWord(sd);
+  if(!w) return;
+  document.querySelectorAll("[data-daylabel]").forEach(function(el){
+    el.textContent=el.getAttribute("data-daylabel").replace("{when}", w);
+  });
+}
 function rowSentence(r){
   const p=Math.abs(r.pct).toFixed(2);
   const dir=r.pct>0? "طلع":(r.pct<0? "نزل":"قفل زي ما هو");
@@ -1771,6 +1781,7 @@ function boot(){
     if($("cash")&&!CASH_TOUCHED) $("cash").value=state.cash||"";
     render();
     renderLearn();
+    fillDayLabels();
   });
 }
 
