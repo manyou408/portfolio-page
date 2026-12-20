@@ -32,6 +32,8 @@
   .sentence{background:#101820;border:1px solid #2a3a4a;border-radius:12px;padding:14px;font-size:15px}
   .limits{font-size:12px;color:var(--muted)} .limits li{margin-bottom:6px}
   .chip{display:inline-block;background:#0c1014;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);margin:0 0 8px}
+  .pfsrc{display:inline-block;border:1px solid #2a3a4c;background:#101a24;color:#cfe0ef;border-radius:999px;padding:4px 11px;font-size:12.5px;margin:0 0 10px;line-height:1.6}
+  .pfsrc.example{border-color:#6b5a1d;background:#221c08;color:#f0d98a}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px;margin-bottom:10px}
   .kv div:nth-child(odd){white-space:nowrap}
   .kv div:nth-child(even){font-variant-numeric:tabular-nums;text-align:left}
@@ -259,6 +261,7 @@
 
   <div id="out" class="hidden">
     <div class="card" id="simpleCard">
+      <div class="pfsrc" id="pfSrc"></div>
       <p class="big" id="s1"></p>
       <p class="big" id="s2"></p>
       <p class="big" id="s3"></p>
@@ -1609,6 +1612,17 @@ function render(){
   if(!has) return;
   const ss=simpleSentences(c);
   $("s1").textContent=ss[0]; $("s2").textContent=ss[1]; $("s3").textContent=ss[2];
+  /* اللافتة اللي بتقول الأرقام دي جاية منين — في نفس المكان اللي فيه الأرقام، مش حاشية صغيرة. */
+  const pfSrc=$("pfSrc");
+  if(pfSrc){
+    if(EXAMPLE){
+      pfSrc.textContent="مثال — الأسماء والأرقام اللي تحت مخترعة للتوضيح، مش محفظة حد حقيقي، ومش توصية.";
+      pfSrc.className="pfsrc example";
+    } else {
+      pfSrc.textContent="محفظتك محفوظة على الجهاز ده بس — مفيش حاجة منها بتتبعت لنا ولا بتتنشر، ومحدش غيرك بيشوفها.";
+      pfSrc.className="pfsrc";
+    }
+  }
   $("asof").textContent = EXAMPLE
     ? "دي بيانات مثال للتوضيح بس — أسماء وأرقام مخترعة، مش بيانات حد حقيقي. أول ما تعدّل أي حاجة بتبقى محفظتك إنت."
     : (PRICES&&PRICES.asof? "آخر إغلاق: "+PRICES.asof+" — الأسعار من مصدر عام، وكل سهم مكتوب جنبه تاريخ سعره." : "الأسعار لسه بتتحمّل.");
