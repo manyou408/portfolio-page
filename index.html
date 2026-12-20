@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تشخيص المحفظة — بأرقامك إنت</title>
+<style>
+  :root{--bg:#0f1216;--card:#171c23;--ink:#e8edf3;--muted:#93a1b1;--line:#242c36;--good:#3ecf8e;--bad:#ff6b6b;--accent:#4c9aff;--warn:#f0b429}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
+  .wrap{max-width:680px;margin:0 auto;padding:20px 16px 64px}
+  h1{font-size:22px;margin:8px 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin-bottom:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  input,select{font-size:15px} input,select,button{font:inherit;color:var(--ink);background:#0c1014;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .grid4{display:grid;grid-template-columns:1.3fr .8fr .9fr .9fr;gap:6px;align-items:end}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end}
+  .btn{background:var(--accent);color:#04101f;border:none;font-weight:700;cursor:pointer}
+  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:400}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:400;font-size:12px}
+  .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pos{color:var(--good)} .neg{color:var(--bad)} .muted{color:var(--muted)}
+  .big{font-size:20px;font-weight:700}
+  .sentence{background:#101820;border:1px solid #2a3a4a;border-radius:12px;padding:14px;font-size:16px}
+  .limits{font-size:12px;color:var(--muted)} .limits li{margin-bottom:6px}
+  .chip{display:inline-block;background:#0c1014;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--muted);margin:0 0 8px}
+  .kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:14px}
+  .kv div:nth-child(even){font-variant-numeric:tabular-nums;text-align:left}
+  .src{font-size:11px;color:var(--muted);margin-top:6px}
+  .hidden{display:none}
+  .err{color:var(--bad);font-size:13px;margin-top:8px}
+  .foot{color:var(--muted);font-size:12px;margin-top:20px;text-align:center}
+  .note{border:1px solid #2a3a4a;background:#101820;border-radius:10px;padding:10px 12px;font-size:12px;color:var(--muted);margin-top:10px}
+  @media (max-width:520px){ .grid4{grid-template-columns:1fr 1fr} }
+.warn{background:#2a1d1d;border:1px solid #5a2b2b;border-radius:10px;padding:9px 12px;font-size:14px;margin:10px 0 0;color:#f0d0d0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>تشخيص المحفظة</h1>
+  <div class="sub">أسهمك المحفوظة أسعارها بتتحدّث لوحدها، وكل سهم مكتوب جنبه تاريخ سعره.<br>أي حد يقدر يضيف سهم أو يكتب سعره بنفسه. مفيش تسجيل، ومفيش تخزين غير أسهمك المحفوظة، ومفيش نصايح.</div>
+
+  <div class="card" id="formCard">
+    <div class="chip">ضيف سهم</div>
+    <div class="grid4">
+      <div><label for="sym">الرمز</label><input id="sym" placeholder="COMI" autocomplete="off"></div>
+      <div><label for="qty">الكمية</label><input id="qty" type="number" min="0" step="1" inputmode="numeric" placeholder="100"></div>
+      <div><label for="buy">سعر الشراء</label><input id="buy" type="number" min="0" step="0.01" inputmode="decimal" placeholder="50.00"></div>
+      <div><label for="now">السعر الحالي</label><input id="now" type="number" min="0" step="0.01" inputmode="decimal" placeholder="60.00"></div>
+    </div>
+    <div class="grid2" id="advForm" style="margin-top:8px;display:none">
+      <div><label for="sector">القطاع (اختياري)</label>
+        <select id="sector">
+          <option value="">— مش محدد —</option>
+          <option>بنوك</option><option>خدمات مالية</option><option>عقارات</option>
+          <option>صناعة</option><option>أغذية ومشروبات</option><option>اتصالات</option>
+          <option>طاقة</option><option>بناء ومواد بناء</option><option>رعاية صحية</option>
+          <option>تجارة وتوزيع</option><option>سياحة وترفيه</option><option>نقل وشحن</option>
+          <option>زراعة</option><option>تكنولوجيا</option><option>أخرى</option>
+        </select></div>
+      <div><button class="btn" id="add">ضيف السهم</button></div>
+    </div>
+    <div style="margin-top:8px">
+      <label for="cash">كاش في المحفظة (اختياري)</label><input id="cash" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
+    </div>
+    <div id="advCcy" style="margin-top:8px;display:none">
+      <label for="ccy">عملة المحفظة</label>
+      <select id="ccy"><option value="EGP">جنيه EGP</option><option value="USD">دولار USD</option><option value="EUR">يورو EUR</option><option value="SAR">ريال SAR</option><option value="AED">درهم AED</option></select>
+    </div>
+    <div class="err hidden" id="err"></div>
+    <div class="hint">السعر اللي بتكتبه إنت هو اللي بيتحسب — بيغلب أي سعر متحدّث.</div>
+  </div>
+
+  <div class="card" id="idxCard" style="display:none">
+    <div class="chip">مقارنة بالمؤشر (اختياري)</div>
+    <div class="grid2">
+      <div><label for="idxStart">مستوى EGX30 وقت الشراء</label><input id="idxStart" type="number" min="0" step="0.01" inputmode="decimal" placeholder="30000"></div>
+      <div><label for="idxNow">مستوى EGX30 النهاردة</label><input id="idxNow" type="number" min="0" step="0.01" inputmode="decimal" placeholder="50000"></div>
+    </div>
+    <div class="hint">لو كتبت الرقمين، الصفحة تحسب عائد مؤشرك ومقارنته بمحفظتك. من غيرهم، بتقولك إن المقارنة محتاجة الرقمين — ومش بتخترع رقم.</div>
+  </div>
+
+  <div id="listCard" class="card hidden">
+    <table id="list"><thead><tr><th>السهم</th><th>الكمية</th><th>شراء</th><th>حالي</th><th></th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div id="out" class="hidden">
+    <div class="card" id="simpleCard">
+      <div class="big" id="simple"></div>
+      <div class="src" id="autoLine"></div>
+      <div class="warn hidden" id="autoWarn"></div>
+    </div>
+
+    <div class="card">
+      <button class="btn ghost" id="modeBtn">أنا فاهم في البورصة — وريني التفاصيل</button>
+      <div class="src" id="modeSrc">ده الوضع البسيط: جملة أو جملتين وبس. التفاصيل كلها ورا الزرار ده.</div>
+    </div>
+
+    <div id="advanced" style="display:none">
+    <div class="card">
+      <div class="big" id="totals"></div>
+      <div class="hint" id="totalsHint"></div>
+      <div class="src" id="totalsSrc"></div>
+    </div>
+
+    <div class="card">
+      <div class="chip">بالسهم</div>
+      <table id="positions"><thead><tr><th>السهم</th><th>القيمة</th><th>الوزن</th><th>الفرق</th></tr></thead><tbody></tbody></table>
+      <p class="src" id="positionsSrc">الوزن محسوب من إجمالي المحفظة (أسهم + كاش).</p>
+    </div>
+
+    <div class="card">
+      <div class="chip">التركيز والقطاعات</div>
+      <div id="concentration"></div>
+      <div id="sectors" style="margin-top:10px"></div>
+      <div class="src" id="sectorsSrc"></div>
+    </div>
+
+    <div class="card">
+      <div class="chip">ضد المؤشر</div>
+      <div id="bench"></div>
+      <div class="src" id="benchSrc"></div>
+    </div>
+
+    <div class="card">
+      <div class="chip">التكلفة</div>
+      <div class="kv" id="fees"></div>
+      <div class="src">تقدير 0.2% لكل طرف (شراء وبيع) — نسبة افتراضية، مش فاتورة وسيط.</div>
+    </div>
+
+    <div class="card">
+      <div class="chip">إعدادات حسابك</div>
+      <label class="lbl" for="feeRate">عمولة لكل طرف %</label>
+      <input id="feeRate" inputmode="decimal" value="0.2">
+      <div class="src" id="feeSrc">0.2% لكل طرف ده افتراض منّاً، مش نسبة وسيطك. غيّره لنسبتك الحقيقية.</div>
+      <label class="lbl" for="infl">تضخم سنوي % (اختياري)</label>
+      <input id="infl" inputmode="decimal" placeholder="مثلاً 14.3">
+      <div class="src" id="inflSrc">سيبها فاضية لو مش عايز عائد حقيقي — مش بنحط نسبة تضخم من عندنا.</div>
+    </div>
+
+    <div class="card">
+      <div class="sentence" id="verdict"></div>
+    </div>
+
+    <div class="card">
+      <button class="btn" id="copyBtn">انسخ التشخيص كنص</button>
+      <div class="src" id="copySrc">النسخة اللي هتنسخها هي السجل الوحيد — مفيش تخزين ومفيش إرسال عندنا.</div>
+    </div>
+
+    <div class="card limits">
+      <div class="chip">اللي الصفحة مش بتقدر تعمله، وليه</div>
+      <ul>
+        <li><strong>أسعار جاهزة:</strong> مش بنعرض أسعار سوق من مزوّد بيانات — إحنا مش مرخّصين نوزّعها. عشان كده بتكتب سعرك إنت.</li>
+        <li><strong>تاريخ السلة وتقلبها وأقصى هبوط:</strong> بقت متاحة لو لصقت تواريخ أسعارك في الصندوق اللي فوق. من غير لزقة، بتفضل "مش متاح" — مش بنخترع سلسلة.</li>
+        <li><strong>البيتا:</strong> محتاجة تاريخ محفظتك وتاريخ المؤشر مع بعض — لو لصقت الاتنين، بتتحسب؛ لو واحد ناقص، بتقول كده.</li>
+        <li><strong>التضخم:</strong> مش بنحسب عائد حقيقي لأن نسبة التضخم لازم تيجي من مصدر رسمي بتاريخه. لو حابب، اطرح نسبة التضخم بنفسك من العائد اللي فوق.</li>
+        <li><strong>الكاش:</strong> بيتحسب في أوزان المحفظة، ومش بيتحسب في العائد (مفيش له تكلفة شراء).</li>
+        <li><strong>العملة:</strong> الصفحة مش بتحوّل عملات. لو محفظتك بأكتر من عملة، اعملها أداة لكل عملة لوحدها.</li>
+        <li><strong>التوزيعات والتجزئة:</strong> السعر اللي بتكتبه هو اللي بيتحسب. لو حصل تجزئة، اكتب سعر ما بعد التجزئة وعدّل الكمية.</li>
+      </ul>
+    </div>
+
+    <div class="card" id="riskCard">
+      <div class="chip">اختياري: تقلّب وأقصى هبوط وبيتا من تاريخك إنت</div>
+      <p class="src">الأرقام دي محتاجة سلسلة أسعار، والصفحة مش بتنزّل بيانات من عندها. لو لصقت تواريخك، بتحسب منك وخلاص — مفيش بعت ولا تخزين. لو ملقيتش، بتقول "مش متاح" وبتقول ناقص كام يوم.</p>
+      <details>
+        <summary>الصق تاريخ الأسعار</summary>
+        <label class="lbl" for="hist">سطر لكل يوم: رمز السهم، التاريخ، الإغلاق</label>
+        <textarea id="hist" rows="6" placeholder="COMI,2025-01-02,52.30&#10;COMI,2025-01-05,53.10&#10;HRHO,2025-01-02,19.40"></textarea>
+        <label class="lbl" for="histIdx">وتاريخ المؤشر: التاريخ، الإغلاق</label>
+        <textarea id="histIdx" rows="4" placeholder="2025-01-02,29850.4&#10;2025-01-05,29990.1"></textarea>
+      </details>
+      <div id="risk"></div>
+    </div>
+    </div>
+  </div>
+
+  <div class="foot">أداة حساب مجانية · مش توصية استثمارية · مفيش تتبّع · أسعار الأسهم المحفوظة بتتحدّث لوحدها وبتاريخها</div>
+</div>
+
+<script>
+const FEE = 0.2;
+let ADV = false;
+let PRELOADED = false;
+const $ = (id)=>document.getElementById(id);
+const holdings = [];
+const CCY = ()=> (document.getElementById("ccy") ? document.getElementById("ccy").value : "EGP");
+const money=(n)=> (n===null||n===undefined||isNaN(n))?"—":n.toLocaleString("en-US",{maximumFractionDigits:0});
+const num2=(n)=> (n===null||n===undefined||isNaN(n))?"—":n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=(n,d=1)=> (n===null||n===undefined||isNaN(n))?"—":(n>=0?"+":"")+n.toFixed(d)+"%";
+
+function addHolding(){
+  const sym=($("sym").value||"").trim().toUpperCase().replace(/\s+/g,"");
+  const qty=parseFloat($("qty").value), buy=parseFloat($("buy").value), now=parseFloat($("now").value);
+  const sector=$("sector").value||"";
+  const err=$("err"); err.classList.add("hidden");
+  if(!sym){ err.textContent="اكتب رمز السهم."; err.classList.remove("hidden"); return; }
+  if(!(qty>0)||!(buy>0)||!(now>0)){ err.textContent="الكمية وسعر الشراء والسعر الحالي لازم يكونوا أرقام أكبر من صفر."; err.classList.remove("hidden"); return; }
+  holdings.push({sym,qty,buy,now,sector});
+  ["sym","qty","buy","now"].forEach(id=>$(id).value=""); $("sector").value="";
+  render();
+}
+function removeHolding(i){ holdings.splice(i,1); render(); }
+
+function compute(){
+  const rows=holdings.map(h=>{
+    const cost=h.qty*h.buy, value=h.qty*h.now;
+    return {...h, cost, value, pnl:value-cost, ret:(value/cost-1)*100};
+  });
+  const totalValue=rows.reduce((a,r)=>a+r.value,0);
+  const totalCost=rows.reduce((a,r)=>a+r.cost,0);
+  const cash=Math.max(0, parseFloat($("cash").value)||0);
+  const equity=totalValue+cash;
+  rows.forEach(r=>{ r.weight= equity? r.value/equity*100:0; });
+  rows.sort((a,b)=>b.value-a.value);
+  const top3v=rows.slice(0,3).reduce((a,r)=>a+r.value,0);
+  const top3= totalValue? top3v/totalValue*100 : 0;
+  const sectors={}; rows.forEach(r=>{ const k=r.sector||"مش محدد"; sectors[k]=(sectors[k]||0)+r.value; });
+  const sectorList=Object.entries(sectors).sort((a,b)=>b[1]-a[1]).map(([name,value])=>({name,value,weight:totalValue?value/totalValue*100:0}));
+  return {rows,totalValue,totalCost,cash,equity,top3,sectorList};
+}
+
+
+function simpleSentences(c){
+  const CURNAME={EGP:"جنيه",USD:"دولار",EUR:"يورو",SAR:"ريال",AED:"درهم"};
+  const cur=CURNAME[CCY()]||CCY();
+  const n=c.rows.length;
+  const cashTxt=c.cash? " و"+money(c.cash)+" "+cur+" كاش":"";
+  const names=holdings.map(function(h){return h.sym;});
+  const nameTxt = n<=4 ? names.join(" و") : names.slice(0,4).join(" و")+" وغيرهم";
+  const pnl=c.totalValue-c.totalCost;
+  const ret=c.totalCost? pnl/c.totalCost*100 : null;
+  const out=[];
+  out.push("محفظتك فيها "+n+(n===1?" سهم":" أسهم")+" ("+nameTxt+")"+cashTxt+".");
+  out.push("دفعت فيهم "+money(c.totalCost)+" "+cur+"، وقيمتهم دلوقتي "+money(c.totalValue)+" "+cur+" — يعني انت "+(pnl>=0?"كسبان ":"خسران ")+money(Math.abs(pnl))+" "+cur+(ret!==null?" ("+Math.abs(ret).toFixed(0)+"%)":"")+".");
+  const largest=c.rows[0];
+  const share=largest.value/c.totalValue*100;
+  const cashShare=c.equity? c.cash/c.equity*100 : 0;
+  const losers=c.rows.filter(function(r){return r.pnl<0;});
+  if(n===1){
+    out.push("كل فلوسك في سهم واحد — لو نزل، مفيش حاجة تانية تسندك.");
+  } else if(cashShare>=40){
+    out.push("أكتر من تلت فلوسك كاش ("+Math.round(cashShare)+"%)، يعني لسه مش مستثمر فيها.");
+  } else if(share>=40){
+    out.push("أكبر حاجة عندك "+largest.sym+" لوحدها "+Math.round(share)+"% من فلوسك، يعني حركتها هي اللي بتحرك محفظتك.");
+  } else if(losers.length===n){
+    const worst=c.rows.reduce(function(a,r){return r.pnl<a.pnl? r : a;},c.rows[0]);
+    out.push("كل أسهمك خسرانة دلوقتي، وأكبر خسارة في "+worst.sym+".");
+  } else {
+    out.push("فلوسك موزعة على "+n+" أسهم، وأكبرهم "+largest.sym+" بحوالي "+Math.round(share)+"% — مش مركزة في سهم واحد.");
+  }
+  return out.join(" ");
+}
+function setMode(adv){
+  ADV=adv;
+  $("advForm").style.display = adv? "grid":"none";
+  $("advCcy").style.display = adv? "block":"none";
+  $("idxCard").style.display = adv? "block":"none";
+  if(holdings.length) render();
+  else {
+    $("advanced").style.display="none";
+    $("simpleCard").classList.remove("hidden");
+    $("formCard").classList.toggle("hidden", PRELOADED && !adv);
+    $("modeBtn").textContent="أنا فاهم في البورصة — وريني التفاصيل";
+  }
+}
+
+
+/* ---- preloaded, auto-updated prices (his holdings); a visitor can still type their own ---- */
+function preload(){
+  fetch("data.json?ts="+Date.now(), {cache:"no-store"}).then(function(r){ return r.ok? r.json() : null; }).then(function(d){
+    if(!d || !d.holdings) return;
+    if(holdings.length) return;              /* never overwrite what the visitor typed */
+    const warn=[];
+    Object.keys(d.holdings).forEach(function(sym){
+      const h=d.holdings[sym], p=(d.prices||{})[sym];
+      if(p && p.price){
+        holdings.push({sym:sym, qty:h.qty, buy:h.avg, now:p.price, sector:"", auto:true, pricedate:p.date});
+      } else {
+        warn.push("مقدرتش أجيب سعر "+sym+" النهاردة — السهم مش داخل في الحساب لحد ما السعر ييجي.");
+      }
+    });
+    if(d.cash) $("cash").value=d.cash;
+    PRELOADED = true;
+    render();
+    if($("autoLine")) $("autoLine").textContent = d.example
+      ? "دي بيانات مثال للتوضيح بس — أسماء وأرقام مخترعة، مش بيانات حد حقيقي. تقدر تحذفها وتكتب أسهمك."
+      : (d.asof ? "الأسعار دي متحدّثة تلقائيًا من إغلاق "+d.asof+". تقدر تحذف أي سهم وتكتبه بنفسك بسعرك." : "");
+    if(warn.length && $("autoWarn")){ $("autoWarn").textContent = warn.join(" "); $("autoWarn").classList.remove("hidden"); }
+  }).catch(function(){});
+}
+
+function render(){
+  const c=compute();
+  $("listCard").classList.toggle("hidden",holdings.length===0);
+  $("out").classList.toggle("hidden",holdings.length===0);
+
+  const tb=$("list").querySelector("tbody"); tb.innerHTML="";
+  holdings.forEach((h,i)=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${h.sym}</td><td class="num">${money(h.qty)}</td><td class="num">${num2(h.buy)}</td><td class="num">${num2(h.now)}</td>`;
+    const td=document.createElement("td"); const b=document.createElement("button");
+    b.textContent="حذف"; b.className="btn ghost"; b.style.padding="4px 10px"; b.onclick=()=>removeHolding(i);
+    td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+  });
+  if(!holdings.length) return;
+  $("formCard").classList.toggle("hidden", PRELOADED && !ADV && holdings.length>0);
+  $("simpleCard").classList.toggle("hidden", ADV);
+  $("advanced").style.display = ADV? "block":"none";
+  $("modeBtn").textContent = ADV? "رجّع الوضع البسيط" : "أنا فاهم في البورصة — وريني التفاصيل";
+  $("modeSrc").textContent = ADV? "الوضع المتقدم: كل رقم بمصدره، وتفاصيل لكل حاجة." : "ده الوضع البسيط: جملة أو جملتين وبس. التفاصيل كلها ورا الزرار ده.";
+  $("simple").textContent = simpleSentences(c);
+
+  const pnl=c.totalValue-c.totalCost;
+  const ret=c.totalCost? pnl/c.totalCost*100 : null;
+  const infl=Math.max(0, parseFloat($("infl").value)||0);
+  const realRet=(infl>0 && ret!==null)? ((1+ret/100)/(1+infl/100)-1)*100 : null;
+  $("totals").innerHTML=`الأسهم ${money(c.totalValue)} ${CCY()}${c.cash?` + كاش ${money(c.cash)} ${CCY()}`:""} · إجمالي المحفظة ${money(c.equity)} ${CCY()} · <span class="${pnl>=0?'pos':'neg'}">الفرق ${pnl>=0?'+':''}${money(pnl)} (${pct(ret)})</span>` + (realRet!==null? ` · حقيقي بعد تضخم ${infl}%: <span class="${realRet>=0?'pos':'neg'}">${pct(realRet)}</span>`: "");
+  if($("inflSrc")) $("inflSrc").textContent = infl>0
+    ? "التضخم "+infl+"% اللي كتبته إنت، والعائد الحقيقي محسوب عليه."
+    : "سيبها فاضية لو مش عايز عائد حقيقي — مش بنحط نسبة تضخم من عندنا.";
+  $("totalsHint").textContent=`${c.rows.length} سهم${c.cash?` + كاش`:""} · محسوبة من الأسعار اللي كتبتها إنت`;
+  $("totalsSrc").textContent="مفيش سعر من عندنا في الصفحة: كل سعر هو اللي في خانة «السعر الحالي».";
+
+  const pb=$("positions").querySelector("tbody"); pb.innerHTML="";
+  c.rows.forEach(r=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${r.sym}<div class="hint">${r.sector||"قطاع مش محدد"}</div></td>
+      <td class="num">${money(r.value)}</td><td class="num">${r.weight.toFixed(1)}%</td>
+      <td class="num ${r.pnl>=0?'pos':'neg'}">${r.pnl>=0?'+':''}${money(r.pnl)}</td>`;
+    pb.appendChild(tr);
+  });
+  if(c.cash){
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>كاش<div class="hint">مش مستثمر</div></td><td class="num">${money(c.cash)}</td><td class="num">${(c.cash/c.equity*100).toFixed(1)}%</td><td class="num muted">—</td>`;
+    pb.appendChild(tr);
+  }
+
+  const largest=c.rows[0];
+  $("concentration").innerHTML=`عدد الأسهم: <strong>${c.rows.length}</strong> · أعلى 3 = <strong>${c.top3.toFixed(1)}%</strong> من قيمة الأسهم · أكبرهم <strong>${largest.sym}</strong> بـ <strong>${(largest.value/c.totalValue*100).toFixed(1)}%</strong> منها`;
+  $("sectors").innerHTML=c.sectorList.map(s=>`${s.name} <span class="hint">${s.weight.toFixed(1)}%</span>`).join(" · ")+` <span class="hint">— النسب من قيمة الأسهم بس، من غير الكاش</span>`;
+  $("sectorsSrc").textContent = c.sectorList.some(s=>s.name==="مش محدد")
+    ? "في أسهم من غير قطاع — اختار القطاع لكل سهم عشان التوزيع يبقى كامل."
+    : "القطاعات من اختيارك إنت لكل سهم.";
+
+  const start=parseFloat($("idxStart").value), now=parseFloat($("idxNow").value);
+  if(CCY()!=="EGP"){
+    $("bench").innerHTML=`<span class="muted">مؤشر EGX30 بالجنيه المصري. محفظتك بعملة ${CCY()}، فالمقارنة مش صحيحة من غير تحويل — والتحويل مش موجود في الصفحة.</span>`;
+    $("benchSrc").textContent="";
+  } else if(start>0 && now>0 && ret!==null){
+    const idxRet=(now/start-1)*100, diff=ret-idxRet;
+    $("bench").innerHTML=`محفظتك <span class="${ret>=0?'pos':'neg'}">${pct(ret)}</span> · المؤشر <span class="${idxRet>=0?'pos':'neg'}">${pct(idxRet)}</span> · الفرق <strong>${diff>=0?'+':''}${diff.toFixed(1)} نقطة</strong>`;
+    $("benchSrc").textContent="محسوبة من مستويي المؤشر اللي كتبتهم إنت ومن متوسط تكلفة محفظتك. الفترة اللي بينهم هي فترة المقارنة.";
+  } else {
+    $("bench").innerHTML=`<span class="muted">المقارنة محتاجة رقمين: مستوى EGX30 وقت الشراء ومستواه النهاردة. من غيرهم مفيش مقارنة — ومش بنخترع رقم.</span>`;
+    $("benchSrc").textContent="";
+  }
+
+  const feeRate=Math.max(0, parseFloat($("feeRate").value)||0);
+  const fees=2*feeRate/100*c.totalCost;
+  $("fees").innerHTML=`<div>عمولة تقديرية (شراء + بيع)</div><div>${money(fees)} ${CCY()}</div><div>نسبة من التكلفة</div><div>${(2*feeRate).toFixed(1)}%</div>`;
+  if($("feeSrc")) $("feeSrc").textContent = (feeRate===0.2)
+    ? "0.2% لكل طرف ده افتراض منّاً، مش نسبة وسيطك. غيّره لنسبتك الحقيقية."
+    : "النسبة اللي كتبتها إنت: "+feeRate+"% لكل طرف.";
+
+  $("verdict").textContent=sentence(c);
+  if($("riskCard")) renderRisk();
+}
+
+function sentence(c){
+  if(!c.rows.length) return "مفيش أسهم، فمفيش حاجة تتقاس.";
+  const worst=c.rows.reduce((a,r)=> r.pnl<a.pnl ? r : a, c.rows[0]);
+  const drag = worst.pnl<0 ? `أكبر شد لتحت ${worst.sym} بـ ${money(Math.abs(worst.pnl))} ${CCY()}` : "مفيش سهم خاسر دلوقتي";
+  const biggest=c.rows[0];
+  const pnl=c.totalValue-c.totalCost;
+  const ret=c.totalCost? pnl/c.totalCost*100 : null;
+  const start=parseFloat($("idxStart").value), now=parseFloat($("idxNow").value);
+  const bench=(CCY()==="EGP" && start>0 && now>0 && ret!==null)
+    ? `، ومحفظتك ${pct(ret)} مقابل المؤشر ${pct((now/start-1)*100)}`
+    : "";
+  const cashPart=c.cash? ` وكاش ${money(c.cash)} ${CCY()} (${(c.cash/c.equity*100).toFixed(0)}% من المحفظة)` : "";
+  if(c.rows.length<=2){
+    const names=c.rows.map(r=>r.sym).join(" و");
+    return `المحفظة كلها في ${c.rows.length} أسهم (${names})${cashPart} — مفيش تنويع، و${drag}${bench}.`;
+  }
+  const conc = c.top3>=60 ? "تركيز عالي" : (c.top3>=40 ? "تركيز متوسط" : "توزيع معقول");
+  return `${c.rows.length} أسهم${cashPart}، أعلى 3 أسماء ${c.top3.toFixed(0)}% من قيمة الأسهم (${conc}) وأكبرهم ${biggest.sym} ${(biggest.value/c.totalValue*100).toFixed(0)}% من قيمة الأسهم، و${drag}${bench}.`;
+}
+
+
+/* ---- history-based figures: only from the visitor's own pasted series ---- */
+const MIN_VOL=60, MIN_DD=250, MIN_BETA=60;
+function parseSeries(text, forceSym){
+  const out={};
+  (text||"").split(/\r?\n/).forEach(function(line){
+    const p=line.trim().split(/[,;\t ]+/).filter(Boolean);
+    if(p.length<2) return;
+    let sym=null, ds=null, cs=null;
+    if(p.length>=3 && !/^\d/.test(p[0])){ sym=p[0].toUpperCase(); ds=p[1]; cs=p[2]; }
+    else if(p.length>=3){ sym=p[0].toUpperCase(); ds=p[1]; cs=p[2]; }
+    else { sym=forceSym||"IDX"; ds=p[0]; cs=p[1]; }
+    const c=parseFloat(cs); if(!isFinite(c)||c<=0) return;
+    let iso=null, m;
+    if((m=ds.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) iso=m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+    else if((m=ds.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) iso=m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+    if(!iso) return;
+    (out[sym]=out[sym]||[]).push([iso,c]);
+  });
+  Object.keys(out).forEach(function(k){
+    out[k].sort(function(a,b){return a[0]<b[0]?-1:1;});
+    const seen={}, arr=[];
+    out[k].forEach(function(r){ if(!seen[r[0]]){ seen[r[0]]=1; arr.push(r);} });
+    out[k]=arr;
+  });
+  return out;
+}
+function retsOf(series){
+  const r={};
+  for(let i=1;i<series.length;i++){
+    const prev=series[i-1][1], cur=series[i][1];
+    if(prev>0) r[series[i][0]]=cur/prev-1;
+  }
+  return r;
+}
+function stdev(a){
+  if(a.length<2) return null;
+  const m=a.reduce(function(x,y){return x+y;},0)/a.length;
+  const v=a.reduce(function(x,y){return x+(y-m)*(y-m);},0)/(a.length-1);
+  return Math.sqrt(v);
+}
+function bigJump(series){
+  for(let i=1;i<series.length;i++){
+    const p=series[i-1][1], c=series[i][1];
+    if(p>0){ const m=c/p-1; if(Math.abs(m)>0.35) return {date:series[i][0], move:m}; }
+  }
+  return null;
+}
+function needTxt(need, have){ return "محتاج "+need+" يوم مشترك على الأقل — عندك "+have+"، ناقص "+(need-have)+" يوم."; }
+function renderRisk(){
+  const box=$("risk"); if(!box) return;
+  const hist=parseSeries($("hist")?$("hist").value:"");
+  const idxSeries=(parseSeries($("histIdx")?$("histIdx").value:"","IDX")["IDX"]||[]);
+  const c=compute();
+  const rows=c.rows;
+  if(!rows.length){ box.innerHTML='<p class="src">لسه مفيش أسهم فوق، فمفيش حاجة تتقاس.</p>'; return; }
+  const flagged=[];
+  const withHist=rows.filter(function(r){
+    if(!(hist[r.sym] && hist[r.sym].length>=2)) return false;
+    const j=bigJump(hist[r.sym]);
+    if(j){ flagged.push(r.sym+' ('+j.date+'، '+(j.move*100).toFixed(0)+'%)'); return false; }
+    return true;
+  });
+  if(!withHist.length){
+    box.innerHTML='<p class="src">مفيش تاريخ صالح لأسهمك، فالتقلّب وأقصى هبوط والبيتا مش متاحين. الصق سطر لكل يوم (رمز، تاريخ، إغلاق) وهتتحسب.</p>'
+      + (flagged.length? '<p class="src">استبعدت: '+flagged.join(" · ")+' — حركة يوم واحدة أكبر من 35%، وده غالباً تجزئة أو توزيع مش انهيار. راجع السلسلة قبل ما تعتمد على الرقم.</p>' : '');
+    return;
+  }
+  const wsum=withHist.reduce(function(a,r){return a+r.value;},0);
+  const rets={}; withHist.forEach(function(r){ rets[r.sym]=retsOf(hist[r.sym]); });
+  let common=null;
+  withHist.forEach(function(r){
+    const ds=Object.keys(rets[r.sym]);
+    common = (common===null)? ds.slice() : common.filter(function(d){return ds.indexOf(d)>=0;});
+  });
+  common=(common||[]).sort();
+  const n=common.length;
+  const portRets=common.map(function(d){
+    let v=0;
+    withHist.forEach(function(r){ v += (r.value/wsum)*rets[r.sym][d]; });
+    return v;
+  });
+  const list=[];
+  list.push('<p class="src">تاريخ ملزوق لـ '+withHist.length+' من '+rows.length+' سهم · '+n+' يوم مشترك'+(n?(' ('+common[0]+' → '+common[n-1]+')'):'')+' · من بياناتك إنت</p>');
+  if(n>=MIN_VOL){
+    const sd=stdev(portRets);
+    if(sd) list.push('<div>تقلّب سنوي</div><div>'+(sd*Math.sqrt(252)*100).toFixed(1)+'%</div><div class="src">من '+n+' عائد يومي</div>');
+  } else {
+    list.push('<div>تقلّب سنوي</div><div class="muted">'+needTxt(MIN_VOL,n)+'</div>');
+  }
+  if(n>=MIN_DD){
+    let peak=1, cum=1, mdd=0, mddDate="", peakDate=common[0], mddPeak=common[0];
+    common.forEach(function(d,i){
+      cum *= (1+portRets[i]);
+      if(cum>peak){ peak=cum; peakDate=d; }
+      const dd=cum/peak-1;
+      if(dd<mdd){ mdd=dd; mddDate=d; mddPeak=peakDate; }
+    });
+    list.push('<div>أقصى هبوط</div><div class="neg">'+(mdd*100).toFixed(1)+'%</div><div class="src">من قمة '+mddPeak+' لقاع '+mddDate+'</div>');
+  } else {
+    list.push('<div>أقصى هبوط</div><div class="muted">'+needTxt(MIN_DD,n)+'</div>');
+  }
+  if(idxSeries.length>=2){
+    const idxRets=retsOf(idxSeries);
+    const both=common.filter(function(d){return idxRets[d]!==undefined;});
+    if(both.length>=MIN_BETA){
+      const pv=both.map(function(d){return portRets[common.indexOf(d)];});
+      const iv=both.map(function(d){return idxRets[d];});
+      const mp=pv.reduce(function(a,b){return a+b;},0)/pv.length;
+      const mi=iv.reduce(function(a,b){return a+b;},0)/iv.length;
+      let cov=0, vari=0, varp=0;
+      for(let i=0;i<both.length;i++){ cov+=(pv[i]-mp)*(iv[i]-mi); varp+=(pv[i]-mp)*(pv[i]-mp); vari+=(iv[i]-mi)*(iv[i]-mi); }
+      const beta=cov/vari, corr=cov/Math.sqrt(varp*vari);
+      list.push('<div>بيتا مقابل المؤشر</div><div>'+beta.toFixed(2)+'</div><div class="src">ارتباط '+corr.toFixed(2)+' على '+both.length+' يوم مشترك</div>');
+    } else {
+      list.push('<div>بيتا مقابل المؤشر</div><div class="muted">'+needTxt(MIN_BETA,both.length)+'</div>');
+    }
+  } else {
+    list.push('<div>بيتا مقابل المؤشر</div><div class="muted">محتاج تاريخ المؤشر كمان: سطر لكل يوم (تاريخ، إغلاق) في الصندوق التاني.</div>');
+  }
+  if(flagged.length) list.push('<p class="src">استبعدت من الحساب: '+flagged.join(" · ")+' — حركة يوم واحدة أكبر من 35%، وغالباً دي تجزئة أو توزيع مش خسارة. راجع السلسلة.</p>');
+  box.innerHTML = list.join("") + '<p class="src">كلها محسوبة من تواريخك إنت — مفيش سعر من عندنا، ومفيش حاجة بتتخزن أو تتبعت.</p>';
+}
+
+
+function summaryText(){
+  const c=compute(); const L=[];
+  const d=new Date();
+  const today=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  const pnl=c.totalValue-c.totalCost, ret=c.totalCost? pnl/c.totalCost*100 : null;
+  L.push("تشخيص المحفظة — "+today);
+  L.push("");
+  L.push("[من أسعارك إنت]");
+  L.push("عدد الأسهم: "+c.rows.length+(c.cash? " + كاش": ""));
+  L.push("قيمة الأسهم: "+money(c.totalValue)+" "+CCY()+(c.cash? " | كاش: "+money(c.cash)+" "+CCY():""));
+  L.push("إجمالي المحفظة: "+money(c.equity)+" "+CCY());
+  L.push("الفرق: "+(pnl>=0?"+":"")+money(pnl)+" ("+pct(ret)+")");
+  const infl=Math.max(0, parseFloat($("infl").value)||0);
+  if(infl>0 && ret!==null) L.push("حقيقي بعد تضخم "+infl+"%: "+pct(((1+ret/100)/(1+infl/100)-1)*100));
+  L.push("");
+  L.push("[من أسعارك إنت] التركيز");
+  L.push("أعلى 3 أسماء = "+c.top3.toFixed(1)+"% من قيمة الأسهم · أكبرهم "+c.rows[0].sym+" "+(c.rows[0].value/c.totalValue*100).toFixed(1)+"%");
+  c.rows.forEach(function(r){ L.push("  "+r.sym+" — قيمة "+money(r.value)+" · وزن "+(r.value/c.equity*100).toFixed(1)+"% من المحفظة · فرق "+(r.pnl>=0?"+":"")+money(r.pnl)); });
+  if(c.cash) L.push("  كاش — "+money(c.cash)+" · "+(c.cash/c.equity*100).toFixed(1)+"% من المحفظة");
+  L.push("");
+  L.push("[من اختيارك للقطاع] القطاعات (من قيمة الأسهم)");
+  L.push("  "+c.sectorList.map(function(x){return x.name+" "+x.weight.toFixed(1)+"%";}).join(" · "));
+  const start=parseFloat($("idxStart").value), now=parseFloat($("idxNow").value);
+  L.push("");
+  L.push("[من مستويي المؤشر اللي كتبتهم] المقارنة");
+  if(CCY()==="EGP" && start>0 && now>0 && ret!==null){
+    const ir=(now/start-1)*100;
+    L.push("محفظتك "+pct(ret)+" · المؤشر "+pct(ir)+" · الفرق "+(ret-ir>=0?"+":"")+(ret-ir).toFixed(1)+" نقطة");
+  } else { L.push("مش متاحة: ناقص مستويي المؤشر أو العملة مش جنيه."); }
+  const feeRate=Math.max(0, parseFloat($("feeRate").value)||0);
+  L.push("");
+  L.push("[من نسبة العمولة اللي كتبتها] العمولة التقديرية");
+  L.push("  "+(2*feeRate).toFixed(1)+"% من التكلفة = "+money(2*feeRate/100*c.totalCost)+" "+CCY());
+  const rb=$("risk");
+  if(rb && rb.textContent.trim().length>40){
+    L.push(""); L.push("[من تاريخك إنت الملزوق] التقلّب والهبوط والبيتا");
+    const bits=[...rb.querySelectorAll("div")].map(function(e){return e.textContent.replace(/\s+/g," ").trim();}).filter(function(t){return t.length>0;});
+    L.push("  "+bits.join(" | "));
+    [...rb.querySelectorAll("p.src")].forEach(function(e){ L.push("  "+e.textContent.replace(/\s+/g," ").trim()); });
+  }
+  L.push("");
+  L.push("[خلاصة] "+sentence(c));
+  L.push("");
+  L.push("أداة حساب، مش توصية استثمارية. مفيش تخزين ومفيش تتبّع.");
+  return L.join("\n");
+}
+function doCopy(){
+  const t=summaryText();
+  const done=function(){ if($("copySrc")) $("copySrc").textContent="اتنسخ. النسخة دي هي السجل الوحيد — مفيش تخزين عندنا."; };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(done, function(){ fallbackCopy(t); done(); });
+  } else { fallbackCopy(t); done(); }
+}
+function fallbackCopy(t){
+  const ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); }catch(e){}
+  document.body.removeChild(ta);
+}
+
+$("add").addEventListener("click", addHolding);
+["sym","qty","buy","now"].forEach(id=>{
+  $(id).addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault();
+    if(id==="sym")$("qty").focus(); else if(id==="qty")$("buy").focus(); else if(id==="buy")$("now").focus(); else addHolding(); }});
+});
+["idxStart","idxNow","cash"].forEach(id=>$(id).addEventListener("input",()=>{ if(holdings.length) render(); }));
+["hist","histIdx"].forEach(function(id){ if($(id)) $(id).addEventListener("input",function(){ if(holdings.length) renderRisk(); }); });
+["feeRate","infl"].forEach(function(id){ if($(id)) $(id).addEventListener("input",function(){ if(holdings.length) render(); }); });
+if($("copyBtn")) $("copyBtn").addEventListener("click", doCopy);
+if($("modeBtn")) $("modeBtn").addEventListener("click", function(){ setMode(!ADV); });
+window.addEventListener("load", preload);
+$("ccy").addEventListener("change",()=>{ if(holdings.length) render(); });
+</script>
+</body>
+</html>

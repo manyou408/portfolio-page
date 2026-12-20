@@ -1,0 +1,11 @@
+{
+  "_comment": "بيانات مثال للتوضيح فقط — أسماء وأرقام مخترعة، مش بيانات حد حقيقي.",
+  "example": true,
+  "currency": "EGP",
+  "cash": 10000,
+  "holdings": {
+    "MISAL1.CA": {"qty": 300, "avg": 20.0},
+    "MISAL2.CA": {"qty": 120, "avg": 45.0},
+    "MISAL3.CA": {"qty": 60, "avg": 90.0}
+  }
+}
