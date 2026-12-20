@@ -856,111 +856,91 @@ function renderCharts(){
 }
 
 
-/* ---- signal card: same order the Egyptian groups use, every number traceable ---- */
+/* ---- signal card: reads signals_public.json exactly as its README defines it ---- */
 let SIGNALS=null;
 const MIN_CLOSED=20;             /* under 20 closed signals of a kind we print no success rate */
-function pick(o,names){ if(!o) return undefined; for(let i=0;i<names.length;i++){ if(o[names[i]]!==undefined&&o[names[i]]!==null) return o[names[i]]; } return undefined; }
-function sigRec(sig){
-  const r=sig.record||sig.stats||sig.record_by_kind||null;
-  if(!r) return null;
-  const issued=parseInt(pick(r,["issued","count","total","signals"]),10);
-  const hit=parseInt(pick(r,["hit_target","hitTarget","target_hits","hits","target"]),10);
-  const stopped=parseInt(pick(r,["hit_stop","hitStop","stop_hits","stops","stop"]),10);
-  const open=parseInt(pick(r,["open","still_open","open_count","active"]),10);
-  const from=pick(r,["from","start","date_from","first"]), to=pick(r,["to","end","date_to","last"]);
-  if(!isFinite(issued)&&!isFinite(hit)&&!isFinite(stopped)&&!isFinite(open)) return null;
-  return {issued:isFinite(issued)?issued:null, hit:isFinite(hit)?hit:null, stopped:isFinite(stopped)?stopped:null,
-          open:isFinite(open)?open:null, from:from||null, to:to||null};
-}
 function sigFresh(){
-  if(!SIGNALS) return false;
-  const d=(SIGNALS.asof||SIGNALS.date||"").toString().slice(0,10);
+  if(!SIGNALS||!SIGNALS.asof) return false;
+  const d=String(SIGNALS.asof.session_date||"").slice(0,10);
   if(!d) return false;
   const market=PRICES&&PRICES.asof? String(PRICES.asof).slice(0,10):null;
   if(!market) return false;
   const gap=tradingDaysAfter(d,market);
   return gap!==null && gap<=2;
 }
-function sigEntry(sig){
-  const z=sig.zone||sig.accumulation||sig.entry_zone||{};
-  const lo=parseFloat(z.low), hi=parseFloat(z.high);
-  if(isFinite(lo)&&isFinite(hi)&&hi>0) return (lo+hi)/2;
-  if(isFinite(hi)&&hi>0) return hi;
-  if(isFinite(lo)&&lo>0) return lo;
-  return null;
-}
-function sigPct(from,to){ if(!(from>0)||!(to>0)) return null; return (to/from-1)*100; }
-function sigCardHtml(sig){
-  const name=nm(sig.symbol)||en(sig.symbol)||tick(sig.symbol);
-  const price=sig.price&&isFinite(parseFloat(sig.price.value))? parseFloat(sig.price.value):null;
-  const pdate=sig.price&&sig.price.date? sig.price.date:"";
-  const entry=sigEntry(sig);
-  const tg=sig.targets||sig.target_levels||[];
-  const t1=parseFloat(pick(tg[0]||{},["value","price","level"])!==undefined? pick(tg[0],["value","price","level"]) : pick(sig,["target1","target_1","t1"]));
-  const t2=parseFloat(pick(tg[1]||{},["value","price","level"])!==undefined? pick(tg[1],["value","price","level"]) : pick(sig,["target2","target_2","t2"]));
-  const stopRaw=pick(sig,["stop","stop_loss","stopLevel"]);
-  const stop=parseFloat(stopRaw!==undefined? stopRaw : (sig.stop_zone&&sig.stop_zone.value));
-  const t1v=isFinite(t1)?t1:null, t2v=isFinite(t2)?t2:null, stopv=isFinite(stop)?stop:null;
-  const p1=sigPct(entry,t1v), p2=sigPct(entry,t2v), ps=sigPct(entry,stopv);
-  const z=sig.zone||sig.accumulation||sig.entry_zone||{};
-  const zoneTxt=(isFinite(parseFloat(z.low))&&isFinite(parseFloat(z.high)))
-    ? fmt2(parseFloat(z.low))+" – "+fmt2(parseFloat(z.high))
-    : (isFinite(parseFloat(z.high))? fmt2(parseFloat(z.high)) : "—");
-  const rec=sigRec(sig);
+function sigNum(v){ const n=parseFloat(v); return isFinite(n)? n : null; }
+function sigPctTxt(v){ const n=sigNum(v); if(n===null) return null; return (n>=0?"+":"")+n.toFixed(1)+"%"; }
+function sigCardHtml(card){
+  const symbol=String(card.symbol||"");
+  const nameAr=card.name_ar||null, nameEn=card.name_en||null;
+  const head=nameAr||nameEn||tick(symbol);
+  const price=sigNum(card.price), entryPrice=sigNum(card.entry_price);
+  const session=SIGNALS.asof? String(SIGNALS.asof.session_date||"").slice(0,10):"";
+  const zlo=sigNum(card.entry_low), zhi=sigNum(card.entry_high);
+  const t1=sigNum(card.target1), t2=sigNum(card.target2);
+  const slo=sigNum(card.stop_low), shi=sigNum(card.stop_high);
+  const zoneTxt=(zlo!==null&&zhi!==null)? fmt2(zlo)+" – "+fmt2(zhi) : (zhi!==null? fmt2(zhi) : (zlo!==null? fmt2(zlo):"—"));
+  const stopTxt=(slo!==null&&shi!==null)? fmt2(slo)+" – "+fmt2(shi) : (shi!==null? fmt2(shi) : (slo!==null? fmt2(slo):"—"));
+  const p1=sigPctTxt(card.return1_pct), p2=sigPctTxt(card.return2_pct), ps=sigPctTxt(card.loss_pct);
+  const trigger=card.trigger||null, analysis=card.analysis||null;
+  const rec=SIGNALS.record||null;
   let recTxt="";
   if(rec){
-    const issued=rec.issued, hit=rec.hit, stopped=rec.stopped, open=rec.open;
+    const issued=sigNum(rec.issued), hit=sigNum(rec.hit_target), stopped=sigNum(rec.hit_stop), open=sigNum(rec.open);
+    const from=rec.from? String(rec.from).slice(0,10):null, to=rec.to? String(rec.to).slice(0,10):null;
     const closed=(hit!==null&&stopped!==null)? hit+stopped : null;
-    const hasPeriod=!!(rec.from&&rec.to);
-    const period=hasPeriod? (" · من "+String(rec.from).slice(0,10)+" لـ "+String(rec.to).slice(0,10)) : "";
-    const bits=[];
-    if(issued!==null) bits.push(issued+" إشارة");
-    if(hit!==null) bits.push(hit+" وصلوا الهدف");
-    if(stopped!==null) bits.push(stopped+" وقفوا");
-    if(open!==null) bits.push(open+" لسه مفتوحة");
-    if(!hasPeriod){
-      recTxt="<div class=\"sigrec\">الملف مش فيه فترة للسجل، فمش بنعرض أعداد من غير فترة — عدد من غير مدة بيتقري غلط.</div>";
-    } else if(closed!==null && closed>=MIN_CLOSED){
-      recTxt="<div class=\"sigrec\">السجل"+period+": "+bits.join(" · ")+"<br>نسبة الوصول للهدف: "+((hit/closed)*100).toFixed(0)+"% من "+closed+" إشارة مقفولة.</div>";
+    const period= (from&&to)? (from===to? " · "+from : " · من "+from+" لـ "+to) : "";
+    if(!from||!to){
+      recTxt='<div class="sigrec">السجل: الملف مش فيه فترة، فمش بنعرض أعداد من غير فترة.</div>';
     } else {
-      recTxt="<div class=\"sigrec\">السجل"+period+": "+bits.join(" · ")
-        +(closed!==null? "<br>العدد لسه صغير ("+closed+" مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها." : "<br>مفيش عدد مقفول كفاية نحكم عليه.")
-        +"</div>";
+      const bits=[];
+      if(issued!==null) bits.push(issued+" إشارة");
+      if(hit!==null) bits.push(hit+" وصلوا الهدف");
+      if(stopped!==null) bits.push(stopped+" وقفوا");
+      if(open!==null) bits.push(open+" لسه مفتوحة");
+      if(closed!==null && closed>=MIN_CLOSED){
+        recTxt='<div class="sigrec">السجل'+(rec.kind? " ("+rec.kind+")":"")+period+": "+bits.join(" · ")
+          +"<br>نسبة الوصول للهدف: "+((hit/closed)*100).toFixed(0)+"% من "+closed+" إشارة مقفولة.</div>";
+      } else {
+        recTxt='<div class="sigrec">السجل'+(rec.kind? " ("+rec.kind+")":"")+period+": "+bits.join(" · ")
+          +"<br>العدد لسه صغير ("+(closed!==null? closed:"0")+" مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها.</div>";
+      }
     }
   }
-  const pctLine=[];
-  if(p1!==null) pctLine.push("العائد المحتمل (مسافة) — هدف أول: "+((p1>=0?"+":"")+p1.toFixed(1)+"%"));
-  if(p2!==null) pctLine.push("هدف تاني: "+((p2>=0?"+":"")+p2.toFixed(1)+"%"));
-  if(ps!==null) pctLine.push("الخسارة المحتملة (مسافة) — الوقف: "+((ps>=0?"+":"")+ps.toFixed(1)+"%"));
-  const analysis=pick(sig,["analysis","analysis_text","analysis_ar","note"]);
+  const pctBits=[];
+  if(p1!==null) pctBits.push("العائد المحتمل — هدف أول (مسافة): "+p1);
+  if(p2!==null) pctBits.push("هدف تاني: "+p2);
+  if(ps!==null) pctBits.push("الخسارة المحتملة — الوقف (مسافة): "+ps);
   return '<div class="sigcard">'
-    +'<div class="sighead"><b>'+tick(sig.symbol)+'</b><span class="hint">'+name+(sig.kind? ' · '+sig.kind:'')+'</span></div>'
-    +(price!==null? '<div class="hint" style="margin-bottom:6px">السعر '+fmt2(price)+(pdate? ' · '+pdate:'')+'</div>':'')
+    +'<div class="sighead"><b>'+head+'</b><span class="hint">'+tick(symbol)+'</span></div>'
+    +'<div class="hint" style="margin-bottom:6px">السعر '+((price!==null)? fmt2(price):"—")+(session? " · "+session:"")
+      +((entryPrice!==null)? ' · سعر حساب المستويات '+fmt2(entryPrice):'')+'</div>'
     +'<div class="sigrow">'
     +'<div>منطقة التجميع</div><div>'+zoneTxt+'</div>'
-    +'<div>الهدف الأول</div><div>'+(t1v!==null? fmt2(t1v):"—")+'</div>'
-    +'<div>الهدف الثاني</div><div>'+(t2v!==null? fmt2(t2v):"—")+'</div>'
-    +'<div>منطقة الوقف</div><div>'+(stopv!==null? fmt2(stopv):"—")+'</div>'
-    +((pick(sig,["risk_note","risk","risk_line"]))? '<div>إدارة المخاطرة</div><div style="text-align:right;direction:rtl">'+pick(sig,["risk_note","risk","risk_line"])+'</div>':'')
+    +'<div>الهدف الأول</div><div>'+(t1!==null? fmt2(t1):"—")+'</div>'
+    +'<div>الهدف الثاني</div><div>'+(t2!==null? fmt2(t2):"—")+'</div>'
+    +'<div>منطقة الوقف</div><div>'+stopTxt+'</div>'
+    +(trigger? '<div>إدارة المخاطرة</div><div style="text-align:right;direction:rtl">'+trigger+'</div>':'')
     +'</div>'
     +'<div class="sigsep"></div>'
-    +'<div class="sigpct">'+pctLine.join(" · ")+'</div>'
-    +'<div class="src">النسب دي المسافة بين مستويين على الشارت، مش توقع ولا وعد.</div>'
-    +(analysis? '<div class="sigsep"></div><div style="font-size:14px;line-height:1.8">'+String(analysis)+'</div>' : '')
+    +(pctBits.length? '<div class="sigpct">'+pctBits.join(" · ")+'</div><div class="src">النسب دي المسافة بين مستويين على الشارت، مش توقع ولا احتمال.</div>':'')
+    +(analysis? '<div class="sigsep"></div><div style="font-size:14px;line-height:1.9">'+analysis+'</div>' : '')
     +recTxt
     +'</div>';
 }
 function renderSignals(){
   const box=$("sigCard"); if(!box) return;
-  if(!SIGNALS||!sigFresh()){ box.classList.add("hidden"); return; }
-  const all=SIGNALS.signals||SIGNALS.cards||[];
-  if(!all.length){ box.classList.add("hidden"); return; }
+  if(!sigFresh()){ box.classList.add("hidden"); return; }
+  const cards=SIGNALS.cards||[];
+  if(!cards.length){ box.classList.add("hidden"); return; }
   const held={}; state.holdings.forEach(function(h){ held[h.sym]=1; });
-  const list=all.filter(function(sg){ const sy=pick(sg,["symbol","ticker","yahoo"]); return (sy&&held[sy])||sg.show; });
-  if(!list.length){ box.classList.add("hidden"); return; }
+  const list=cards.filter(function(c){ return held[c.symbol]; });
+  const show=list.length? list : cards;
   box.classList.remove("hidden");
-  $("sigList").innerHTML=list.map(sigCardHtml).join("");
-  $("sigSrc").textContent=(SIGNALS.asof? "الإشارات بتاريخ "+SIGNALS.asof+" · ":"")+(SIGNALS.source||"")+" · النسب محسوبة من المستويات، والسجل من أرشيف الإشارات.";
+  $("sigList").innerHTML=show.map(sigCardHtml).join("");
+  $("sigSrc").textContent="الإشارات بتاريخ "+(SIGNALS.asof? SIGNALS.asof.session_date:"")
+    +(SIGNALS.asof&&SIGNALS.asof.written_at? " · اتكتبت "+String(SIGNALS.asof.written_at).replace("T"," ").slice(0,16):"")
+    +" · المستويات والنسب والسجل من ملف الإشارات نفسه، والسجل من أرشيف الإشارات.";
 }
 
 /* ---- one control, three positions ---- */
