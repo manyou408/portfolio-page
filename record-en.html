@@ -33,6 +33,15 @@ tr:last-child td{border-bottom:0}
 .pos{color:var(--pos)} .neg{color:var(--neg)} .open{color:var(--muted)}
 p{font-size:13.5px;color:var(--soft);margin:0 0 10px}
 p:last-child{margin:0}
+@media (max-width:560px){
+  table,tbody,tr,td{display:block}
+  thead{display:none}
+  tr{border:1px solid var(--bd);border-radius:10px;padding:9px 10px;margin-bottom:9px}
+  td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  td::before{content:attr(data-l);color:var(--muted);font-size:11.5px;flex:0 0 auto}
+  td:first-child{display:block;margin-bottom:4px}
+  td:first-child::before{content:none}
+}
 .foot{color:var(--muted);font-size:11.5px;text-align:center;margin-top:20px}
 .foot .u{display:block;margin-top:2px;white-space:nowrap}
 </style>
@@ -143,12 +152,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     else out='<span class="'+(ret>=0?"pos":"neg")+' mono">'+(ret>=0?"+":"")+num(ret)+'%</span>';
     return '<tr>'
       +'<td><div class="sym">'+esc(sym)+'</div><div class="nm">'+esc(nameOf(s.symbol))+'</div></td>'
-      +'<td class="mono">'+esc(s.session||led.session)+'</td>'
-      +'<td>'+esc(a==="BUY"?"buy":a==="WAIT"?"wait":a==="HOLD"?"hold":a)+'</td>'
-      +'<td class="mono">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
-      +'<td class="mono">'+esc(num(s.invalidation))+'</td>'
-      +'<td class="mono">'+esc(num(s.target1))+'</td>'
-      +'<td>'+out+'</td></tr>';
+      +'<td class="mono" data-l="Session">'+esc(s.session||led.session)+'</td>'
+      +'<td data-l="Action">'+esc(a==="BUY"?"buy":a==="WAIT"?"wait":a==="HOLD"?"hold":a)+'</td>'
+      +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
+      +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+'</td>'
+      +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
+      +'<td data-l="Outcome">'+out+'</td></tr>';
   }).join("");
   html+='</tbody></table>';
   $("rows").innerHTML=html;
