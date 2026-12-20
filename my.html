@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>محفظتي</title>
+<style>
+ body{margin:0;background:#0f1216;color:#e8eef6;font:16px/1.75 -apple-system,system-ui,"Segoe UI",Tahoma,sans-serif}
+ .w{max-width:560px;margin:0 auto;padding:20px 14px 40px}
+ h1{font-size:21px;margin:4px 0 10px}
+ .sub{color:#9fb0c3;font-size:14px;margin-bottom:16px}
+ .card{background:#151b23;border:1px solid #1e2833;border-radius:14px;padding:14px;margin:0 0 14px}
+ p.big{font-size:19px;line-height:1.8;margin:0 0 12px;font-weight:600}
+ label{display:block;font-size:13px;color:#9fb0c3;margin:8px 0 4px}
+ input{width:100%;box-sizing:border-box;background:#0f1216;border:1px solid #2a3644;color:#e8eef6;border-radius:10px;padding:11px;font-size:16px}
+ .row{display:grid;grid-template-columns:1.1fr .8fr .9fr;gap:8px}
+ .btn{width:100%;background:#2f6fed;color:#fff;border:0;border-radius:11px;padding:13px;font-size:16px;font-weight:600;margin-top:12px}
+ .btn.ghost{background:#1b2430;border:1px solid #2a3644;color:#cfe0f5}
+ .kv{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #1a222c;font-size:15px}
+ .kv i{color:#8fa0b3;font-style:normal;font-size:12px;display:block;white-space:nowrap}
+ .kv b{font-size:15px}
+ .kv .p{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+ .src{color:#8fa0b3;font-size:12px;margin-top:8px}
+ .warn{background:#2a1d1d;border:1px solid #5a2b2b;border-radius:10px;padding:9px 11px;font-size:13px;margin:8px 0}
+ textarea{width:100%;box-sizing:border-box;background:#0f1216;border:1px solid #2a3644;color:#e8eef6;border-radius:10px;padding:10px;font-size:14px;min-height:80px}
+ .hide{display:none}
+ a{color:#7aa7ff}
+</style></head><body><div class="w">
+<h1>محفظتي</h1>
+<div class="sub">أسهمك محفوظة على الجهاز ده بس. مفيش حاجة بتتبعت لمكان، ومفيش حاجة بتتخزن عندنا.</div>
+
+<div class="card" id="formCard">
+  <div class="row"><div><label for="sym">الرمز</label><input id="sym" placeholder="COMI.CA" autocapitalize="characters" autocomplete="off"></div>
+  <div><label for="qty">الكمية</label><input id="qty" type="number" inputmode="numeric" placeholder="100"></div>
+  <div><label for="buy">سعر الشراء</label><input id="buy" type="number" inputmode="decimal" placeholder="50.00"></div></div>
+  <label for="cash">كاش (اختياري)</label><input id="cash" type="number" inputmode="numeric" placeholder="0">
+  <button class="btn" id="add">ضيف واحفظ</button>
+  <div class="warn hide" id="err"></div>
+</div>
+
+<div class="card hide" id="outCard">
+  <p class="big" id="s1"></p><p class="big" id="s2"></p><p class="big" id="s3"></p>
+  <div id="rows"></div>
+  <div class="src" id="asof"></div>
+  <div class="warn hide" id="warn"></div>
+  <button class="btn ghost" id="copyBtn">انسخ محفظتي كنص</button>
+  <div class="src">النسخة دي هي الطريقة الوحيدة تسترجع بيها أرقامك لو مسحت بيانات المتصفح أو فتحت من جهاز تاني. الصقها تحت.</div>
+</div>
+
+<div class="card" id="tools">
+  <label for="paste">لصق محفظة محفوظة</label>
+  <textarea id="paste" placeholder="COMI.CA,100,50.00&#10;ABUK.CA,8,89.50&#10;كاش,25000"></textarea>
+  <button class="btn ghost" id="pasteBtn">استرجع من النص</button>
+  <button class="btn ghost" id="clearBtn">امسح المحفظة من الجهاز</button>
+  <div class="src">الأسعار بتتحدّث لوحدها من إغلاق آخر يوم تداول. اللي بتحسبه الصفحة هو أرقامك إنت، ومش توصية استثمارية.</div>
+</div>
+</div>
+<script>
+const KEY="myholdings.v1";
+const $=id=>document.getElementById(id);
+const money=n=>Math.round(n).toLocaleString("en-US");
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){ return null; } }
+function save(o){ localStorage.setItem(KEY, JSON.stringify(o)); }
+let state=load()||{cash:0, holdings:[]};
+let PRICES=null;
+
+function sentences(st){
+  const hs=st.holdings.filter(h=>h.price);
+  const cost=st.holdings.reduce((a,h)=>a+h.qty*h.buy,0);
+  const val=st.holdings.reduce((a,h)=>a+h.qty*(h.price||h.buy),0);
+  const pnl=val-cost, ret=cost? pnl/cost*100 : null;
+  const names=st.holdings.map(h=>h.sym);
+  const n=names.length;
+  const s1="محفظتك فيها "+n+(n===1?" سهم":" أسهم")+" ("+names.join(" و")+")"+(st.cash? " و"+money(st.cash)+" جنيه كاش":"")+".";
+  const s2="دفعت فيهم "+money(cost)+" جنيه، وقيمتهم دلوقتي "+money(val)+" جنيه — يعني انت "+(pnl>=0?"كسبان ":"خسران ")+money(Math.abs(pnl))+" جنيه"+(ret!==null? " ("+Math.abs(ret).toFixed(0)+"%)":"")+".";
+  const eq=val+(st.cash||0);
+  const big=st.holdings.slice().sort((a,b)=>b.qty*(b.price||b.buy)-a.qty*(a.price||a.buy))[0];
+  const share=big&&val? big.qty*(big.price||big.buy)/val*100 : 0;
+  let s3;
+  if(n===1) s3="كل فلوسك في سهم واحد — لو نزل، مفيش حاجة تانية تسندك.";
+  else if(n===2) s3="كل فلوسك في سهمين بس — لو واحد فيهم وقع، مفيش حاجة تانية تسند.";
+  else if(st.cash && st.cash/eq>=0.4) s3="أكتر من تلت فلوسك كاش، يعني لسه مش مستثمر فيها.";
+  else if(share>=40) s3="أكبر حاجة عندك "+big.sym+" لوحدها "+Math.round(share)+"% من فلوسك، يعني حركتها هي اللي بتحرك محفظتك.";
+  else s3="فلوسك موزعة على "+n+" أسهم، وأكبرهم "+big.sym+" بحوالي "+Math.round(share)+"% — مش مركزة في سهم واحد.";
+  return {s1,s2,s3,cost,val,pnl,ret};
+}
+
+function render(){
+  const has=state.holdings.length>0;
+  $("formCard").classList.toggle("hide", has);
+  $("outCard").classList.toggle("hide", !has);
+  if(!has){ $("cash").value=state.cash||""; return; }
+  const s=sentences(state);
+  $("s1").textContent=s.s1; $("s2").textContent=s.s2; $("s3").textContent=s.s3;
+  let html="";
+  const missing=[];
+  state.holdings.forEach(h=>{
+    if(!h.price){ missing.push(h.sym); }
+    html+='<div class="kv"><span><b>'+h.sym+'</b><i>'+h.qty+' سهم · شراء '+h.buy+'</i></span><span class="p">'+(h.price? h.price.toFixed(2)+'<i>'+h.date+'</i>' : '<i>مفيش سعر</i>')+'</span></div>';
+  });
+  $("rows").innerHTML=html;
+  const w=$("warn");
+  if(missing.length){ w.textContent="مقدرتش أجيب سعر: "+missing.join("، ")+" — السهم لسه في محفظتك بس مش داخل في الحساب لحد ما السعر ييجي."; w.classList.remove("hide"); }
+  else w.classList.add("hide");
+  $("asof").textContent=PRICES&&PRICES.asof? "آخر إغلاق: "+PRICES.asof+" — الأسعار من مصدر عام، وكل سهم مكتوب جنبه تاريخه." : "";
+}
+
+function applyPrices(){
+  if(!PRICES) return;
+  state.holdings.forEach(h=>{
+    const p=PRICES.prices&&PRICES.prices[h.sym];
+    if(p){ h.price=p.price; h.date=p.date; } else { h.price=null; h.date=null; }
+  });
+  save(state); render();
+}
+
+fetch("prices.json?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{ PRICES=d; applyPrices(); }).catch(()=>{ render(); });
+
+$("add").addEventListener("click",()=>{
+  const sym=($("sym").value||"").trim().toUpperCase();
+  let s=sym; if(s && !s.includes(".")) s=s+".CA";
+  const qty=parseFloat($("qty").value), buy=parseFloat($("buy").value);
+  const e=$("err");
+  if(!s){ e.textContent="اكتب رمز السهم."; e.classList.remove("hide"); return; }
+  if(!(qty>0)||!(buy>0)){ e.textContent="الكمية وسعر الشراء لازم أرقام أكبر من صفر."; e.classList.remove("hide"); return; }
+  e.classList.add("hide");
+  const cash=Math.max(0,parseFloat($("cash").value)||0);
+  const i=state.holdings.findIndex(h=>h.sym===s);
+  const rec={sym:s,qty,buy};
+  if(i>=0) state.holdings[i]=rec; else state.holdings.push(rec);
+  state.cash=cash;
+  save(state); applyPrices();
+  ["sym","qty","buy"].forEach(id=>$(id).value="");
+});
+
+$("copyBtn").addEventListener("click",()=>{
+  const lines=state.holdings.map(h=>h.sym+","+h.qty+","+h.buy);
+  if(state.cash) lines.push("كاش,"+state.cash);
+  const txt=lines.join("\n");
+  const done=()=>{ $("asof").textContent="اتنسخ. احفظه في مكان آمن — دي الطريقة الوحيدة لاسترجاع أرقامك."; };
+  if(navigator.clipboard) navigator.clipboard.writeText(txt).then(done,()=>{ fallback(txt); done(); });
+  else { fallback(txt); done(); }
+});
+function fallback(t){ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");}catch(e){} document.body.removeChild(ta); }
+
+$("pasteBtn").addEventListener("click",()=>{
+  const raw=$("paste").value||""; const hs=[]; let cash=0;
+  raw.split(/\r?\n/).forEach(line=>{
+    const p=line.split(/[,;\t]+/).map(x=>x.trim()).filter(Boolean);
+    if(p.length<2) return;
+    if(/^كاش|cash/i.test(p[0])){ cash=Math.max(0,parseFloat(p[1])||0); return; }
+    let sym=p[0].toUpperCase(); if(!sym.includes(".")) sym+=".CA";
+    const qty=parseFloat(p[1]), buy=parseFloat(p[2]);
+    if(sym && qty>0 && buy>0) hs.push({sym,qty,buy});
+  });
+  if(!hs.length){ $("err").textContent="مفيش سطور صالحة في النص."; $("err").classList.remove("hide"); return; }
+  state={cash, holdings:hs}; save(state); applyPrices();
+});
+
+$("clearBtn").addEventListener("click",()=>{
+  localStorage.removeItem(KEY); state={cash:0,holdings:[]}; render();
+});
+render();
+</script></body></html>
