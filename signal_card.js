@@ -22,6 +22,29 @@
   function f2(v) { return Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function signedPct(v) { const n = num(v); return n === null ? null : (n >= 0 ? "+" : "") + n.toFixed(1) + "%"; }
   function ticker(sym) { return String(sym || "").replace(/\.CA$/, ""); }
+  /* تاريخ النهاردة في القاهرة — الأساس اللي بنقارن بيه تاريخ الجلسة قبل ما نكتب أي كلمة زمن. */
+  function cairoToday() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    } catch (e) { return new Date().toISOString().slice(0, 10); }
+  }
+  /* تاريخ الجلسة بالكلام: الخميس ١٧ ديسمبر — من غير فاصلة جوّه التاريخ. */
+  function sessionInWords(iso) {
+    try {
+      const p = String(iso).split("-").map(Number);
+      const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+      const parts = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).formatToParts(dt);
+      const get = function (t) { const x = parts.filter(function (q) { return q.type === t; })[0]; return x ? x.value : ""; };
+      const out = [get("weekday"), get("day"), get("month")].filter(Boolean).join(" ");
+      return out || String(iso);
+    } catch (e) { return String(iso); }
+  }
+  /* الكلمة الزمنية: النهاردة بس لو الجلسة هي النهاردة فعلاً. غير كده بنسمّي الجلسة بتاريخها. */
+  function dayWord(sessionDate, today) {
+    if (!sessionDate) return null;
+    if (sessionDate === today) return "النهاردة";
+    return "في جلسة " + sessionInWords(sessionDate);
+  }
   /* عربي سليم للأعداد: 1 إشارة واحدة، 2 إشارتين، 3-10 إشارات، 11+ إشارة. */
   function signals(n) {
     if (n === 1) return "إشارة واحدة";
@@ -51,13 +74,17 @@
     return card.name_ar || card.name_en || ticker(card.symbol);
   }
 
-  /* سطر اليوم: نفس سطر الصفحة بالحرف، من صف market.json. لو مفيش صف، بنرجع لوصف المستوى. */
-  function moveLine(row) {
+  /* سطر اليوم: نفس سطر الصفحة بالحرف، من صف market.json. لو مفيش صف، بنرجع لوصف المستوى.
+     الكلمة الزمنية بتتحدد من تاريخ الصف نفسه: لو مش تاريخ النهاردة، بنقول اسم الجلسة بتاريخها.
+     الكارت عمره ما بيدّعي يوم مش بتاعه. */
+  function moveLine(row, sessionDate, today) {
     if (!row) return null;
     const pv = num(row.pct);
     const p = Math.abs(pv === null ? 0 : pv).toFixed(2);
     const dir = pv > 0 ? "طلع" : (pv < 0 ? "نزل" : "قفل زي ما هو");
-    return dir + " " + p + "% النهاردة، من " + f2(num(row.prev) || 0) + " لـ " + f2(num(row.price) || 0) + " جنيه · "
+    const rowDate = row.date ? String(row.date).slice(0, 10) : (sessionDate || null);
+    const word = dayWord(rowDate, today || cairoToday());
+    return dir + " " + p + "% " + (word ? word + "، " : "") + "من " + f2(num(row.prev) || 0) + " لـ " + f2(num(row.price) || 0) + " جنيه · "
       + Number(row.volume || 0).toLocaleString("en-US") + " سهم اتداولوا.";
   }
 
@@ -105,6 +132,17 @@
     };
   }
 
+  /* ترتيب الإشارة: بيظهر بس لو الملف فيه score_rank فعلاً. مفيش رقم مخترع، ومفيش ترتيب محسوب من عندنا. */
+  function rankLine(card, total) {
+    const c = card || {};
+    const rank = num(c.score_rank);
+    if (rank === null) return null;
+    const score = num(c.score);
+    const n = num(total) !== null ? num(total) : num(c.score_total);
+    const of = n !== null ? " من " + n : "";
+    return "ترتيب الإشارة: " + rank + of + (score !== null ? " · النتيجة " + f2(score) : "");
+  }
+
   /* البلوك نفسه: مفيش فيه ولا وسم HTML. */
   function block(card, opts) {
     opts = opts || {};
@@ -128,8 +166,9 @@
       priceLine: "السعر " + (price !== null ? f2(price) : "—") + (session ? " · " + session : "")
         + (entry !== null ? " · سعر حساب المستويات " + f2(entry) : ""),
       kind: kind,
+      rank: rankLine(c, opts.total),
       plain: (function () {
-        const line = moveLine(opts.row) || plainLine(c, price, zlo, zhi, opts.name || labelOf(c, opts.names));
+        const line = moveLine(opts.row, session, cairoToday()) || plainLine(c, price, zlo, zhi, opts.name || labelOf(c, opts.names));
         return line ? ((kind ? kind + " — " : "") + line) : null;
       })(),
       levels: [
@@ -150,6 +189,7 @@
   function text(b) {
     const out = [];
     out.push(b.title + " · " + b.symbol);
+    if (b.rank) out.push(b.rank);
     out.push(b.priceLine);
     if (b.plain) { out.push(""); out.push(b.plain); }
     out.push("");
@@ -173,7 +213,7 @@
     return b.title + " · " + price + " · هدف أول " + t1 + " · وقف " + stop;
   }
 
-  return { block: block, text: text, compact: compact, MIN_CLOSED: MIN_CLOSED };
+  return { block: block, text: text, compact: compact, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
 });
 
 /* CLI: أي لغة تقدر تنادي نفس الدالة.
@@ -215,7 +255,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
     const rows = (market && market.rows) || [];
     const blocks = cards.map(function (c) {
       const row = rows.filter(function (r) { return String(r.symbol) === String(c.symbol); })[0] || null;
-      return SC.block(c, { record: file.record, session: (file.asof || {}).session_date, names: names, row: row });
+      return SC.block(c, { record: file.record, session: (file.asof || {}).session_date, names: names, row: row, total: cards.length });
     });
     if (args.indexOf("--json") >= 0) {
       /* نفس البلوك، بصيغة يقراها أي مولّد صور أو تقرير. */
@@ -226,7 +266,8 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       /* سطر لكل إشارة، وتحته عنوان واحد بدل ما نكرر نوع الإشارة على كل سطر.
          --skip-lead بيشيل أول واحدة، لأنها اللي بتتنشر كارت كامل. */
       const lines = (skipLead ? blocks.slice(1) : blocks).map(SC.compact);
-      const head = lines.length ? "باقي الفرص النهاردة:\n\n" : "";
+      const w = SC.dayWord((file.asof || {}).session_date ? String(file.asof.session_date).slice(0, 10) : null, SC.cairoToday());
+      const head = lines.length ? ("باقي الفرص " + (w || "") + ":\n\n") : "";
       process.stdout.write(head + lines.join("\n") + (lines.length ? "\n" : ""));
       return;
     }

@@ -443,7 +443,7 @@
 
   <div class="foot">أداة حساب مجانية · مش توصية استثمارية · مفيش تتبّع · أسعار الأسهم بتتحدّث لوحدها وبتاريخها</div>
 </div>
-<script src="signal_card.js?v=4"></script>
+<script src="signal_card.js?v=5"></script>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js" onerror="window.__tvFail=true"></script>
 <script>
 const KEY="myholdings.v1", LKEY="mylevel.v1";
@@ -1161,10 +1161,31 @@ function renderStrip(){
   else if(gap!==null&&gap>2){ stale.textContent="أرقام السوق دي جلسة "+marketDate+"، أقدم من آخر إغلاق عندنا ("+session+") بـ "+gap+" يوم تداول — يعني مش بتاعة النهاردة."; stale.classList.remove("hidden"); }
   else stale.classList.add("hidden");
 }
+/* تاريخ النهاردة في القاهرة، وتاريخ الجلسة بالكلام. الكلمة الزمنية بتتحدد من تاريخ الصف نفسه:
+   النهاردة بس لو الصف بتاع النهاردة، وغير كده بنسمّي الجلسة بتاريخها. */
+function cairoToday(){
+  try{ return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Cairo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()); }
+  catch(e){ return new Date().toISOString().slice(0,10); }
+}
+function sessionInWords(iso){
+  try{
+    const p=String(iso).split("-").map(Number);
+    const dt=new Date(Date.UTC(p[0],p[1]-1,p[2]));
+    const parts=new Intl.DateTimeFormat("ar-EG-u-nu-latn",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).formatToParts(dt);
+    const get=function(t){ const x=parts.filter(function(q){return q.type===t;})[0]; return x? x.value : ""; };
+    return [get("weekday"),get("day"),get("month")].filter(Boolean).join(" ")||String(iso);
+  }catch(e){ return String(iso); }
+}
+function dayWord(iso){
+  if(!iso) return null;
+  if(String(iso).slice(0,10)===cairoToday()) return "النهاردة";
+  return "في جلسة "+sessionInWords(String(iso).slice(0,10));
+}
 function rowSentence(r){
   const p=Math.abs(r.pct).toFixed(2);
   const dir=r.pct>0? "طلع":(r.pct<0? "نزل":"قفل زي ما هو");
-  return dir+" "+p+"% النهاردة، من "+fmt2(r.prev)+" لـ "+fmt2(r.price)+" جنيه · "+Number(r.volume||0).toLocaleString("en-US")+" سهم اتداولوا.";
+  const when=dayWord(r.date||null);
+  return dir+" "+p+"% "+(when? when+"، ":"")+"من "+fmt2(r.prev)+" لـ "+fmt2(r.price)+" جنيه · "+Number(r.volume||0).toLocaleString("en-US")+" سهم اتداولوا.";
 }
 
 /* ---- market heatmap: area on traded value, colour on change ---- */
@@ -1289,12 +1310,14 @@ function sigBlock(card){
   const row=((MARKET&&MARKET.rows)||[]).filter(function(r){ return r.symbol===sym; })[0]||null;
   return SignalCard.block(card,{record:(SIGNALS&&SIGNALS.record)||null,
     session:(SIGNALS&&SIGNALS.asof)? String(SIGNALS.asof.session_date||"").slice(0,10):null,
-    names:NAMES, row:row});
+    names:NAMES, row:row,
+    total:(SIGNALS&&SIGNALS.cards)? SIGNALS.cards.length : null});
 }
 function sigBlockHtml(b){
   return '<div class="sigcard">'
     +'<div class="sighead"><b>'+b.title+'</b><span class="hint">'+b.symbol+'</span></div>'
     +'<div class="hint" style="margin-bottom:6px">'+b.priceLine+'</div>'
+    +(b.rank? '<div class="hint" style="margin-bottom:6px">'+b.rank+'</div>':'')
     +'<div class="sigrow">'
     +b.levels.map(function(l){ return '<div>'+ct(l.label)+'</div><div>'+l.value+'</div>'; }).join("")
     +(b.risk? '<div>إدارة المخاطرة</div><div style="text-align:right;direction:rtl">'+b.risk+'</div>':'')
@@ -1434,7 +1457,7 @@ function tvInit(){
     /* على الموبايل: السحب الأفقي بيلفّ الشارت، والسحب الرأسي بيسكرول الصفحة. */
     handleScroll:{mouseWheel:false,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
     handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},
-    localization:{locale:"ar-EG",timeFormatter:function(t){ if(typeof t==="string") return t; if(t&&t.year) return t.year+"-"+String(t.month).padStart(2,"0")+"-"+String(t.day).padStart(2,"0"); return ""; }}
+    localization:{locale:"ar-EG-u-nu-latn",timeFormatter:function(t){ if(typeof t==="string") return t; if(t&&t.year) return t.year+"-"+String(t.month).padStart(2,"0")+"-"+String(t.day).padStart(2,"0"); return ""; }}
   });
   TVSER=TV.addLineSeries({color:"#4c9aff",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:true,crosshairMarkerRadius:4});
   /* ليبل آخر سعر بنرسمه إحنا، مزحوز شمال محور الأسعار عشان مايغطّيش أي رقم على المحور. */
