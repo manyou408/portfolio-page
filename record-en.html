@@ -50,7 +50,7 @@ p:last-child{margin:0}
 <div class="wrap">
   <h1>The record</h1>
   <p class="lede">Every decision we have published on the Egyptian Exchange (EGX), with what happened next. The EGX trades Sunday to Thursday, and its headline index is EGX30. A <b>wait</b> in the table below is a deliberate pass - we looked at the stock and chose not to buy - not a missing or lost signal. Nothing here is deleted or edited after publication.</p>
-  <p class="sub">Written for someone deciding whether to believe us. The Arabic version of this page is the one for Egyptian readers; this page exists so a reader who does not read Arabic can check the same record. <a href="index.html">The market screen (Arabic)</a></p>
+  <p class="sub">Written for someone deciding whether to believe us. The Arabic version of this page is the one for Egyptian readers; this page exists so a reader who does not read Arabic can check the same record. <a href="record.html">The Arabic record page</a> · <a href="index.html">The market screen (Arabic)</a></p>
 
   <div class="card counts" id="counts">…</div>
 
@@ -128,7 +128,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     +stat(openBuys.length,'buys still open')
     +'<div class="note" style="grid-column:1/-1">Out of '+num(sigs.length)+' decisions, '+num(buys.length)+' are buys; the rest are not recommendations to buy. '
       +(closedBuys.length<20
-        ? num(closedBuys.length)+' buys have closed. Under twenty, these numbers do not mean much yet, and we publish no win rate.'
+        ? num(closedBuys.length)+' buys have closed. Under twenty buys, these numbers do not mean much yet, and we publish no win rate.'
         : num(closedBuys.length)+' buys have closed: '+num(won)+' made money, '+num(lost)+' lost.')
     +'</div>';
 
