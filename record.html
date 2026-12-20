@@ -57,12 +57,11 @@ const iso=s=>'<span class="ltr">'+String(s||"").replace(/[<>&]/g,"")+'</span>';
 const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
 
 function levelLines(c){
-  const e=c.entry||{}, t1=c.target1, t2=c.target2, st=c.stop||{};
   return '<div class="levels">'
-    +'<div>منطقة التجميع: <b class="ltr">'+rng(e.from,e.to)+'</b></div>'
-    +'<div>منطقة الوقف: <b class="ltr">'+rng(st.from,st.to)+'</b></div>'
-    +'<div>الهدف الأول: <b class="ltr">'+num(t1)+'</b></div>'
-    +'<div>الهدف التاني: <b class="ltr">'+num(t2)+'</b></div>'
+    +'<div>منطقة التجميع: <b class="ltr">'+rng(c.entry_low,c.entry_high)+'</b></div>'
+    +'<div>منطقة الوقف: <b class="ltr">'+rng(c.stop_low,c.stop_high)+'</b></div>'
+    +'<div>الهدف الأول: <b class="ltr">'+num(c.target1)+'</b></div>'
+    +'<div>الهدف التاني: <b class="ltr">'+num(c.target2)+'</b></div>'
     +'</div>';
 }
 
@@ -83,7 +82,7 @@ Promise.all([
 
   const rows=cards.map(c=>{
     const sym=(c.symbol||"").replace(".CA","");
-    const nm=(names&&names[c.symbol]&&names[c.symbol].ar)||c.title||sym;
+    const nm=c.name_ar||(names&&names.names&&names.names[c.symbol]&&names.names[c.symbol].ar)||c.name_en||sym;
     const px=market&&market.rows?market.rows.find(r=>r.symbol===c.symbol):null;
     return {c, sym, nm, px};
   }).sort((a,b)=>{
