@@ -72,10 +72,10 @@
   .sheet{position:fixed;inset:0;background:rgba(6,9,13,.74);display:flex;align-items:flex-end;z-index:80}
   .sheet.hidden{display:none}
   .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
-  .hstats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 6px}
-  .hstats .st{background:#121820;border:1px solid var(--line);border-radius:9px;padding:7px 9px}
-  .hstats .st b{display:block;font-size:14.5px;font-weight:700}
-  .hstats .st span{font-size:10.5px;color:var(--muted)}
+  .hstats{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0 6px}
+  .hstats .st{background:#121820;border:1px solid var(--line);border-radius:9px;padding:5px 8px}
+  .hstats .st b{display:block;font-size:13.5px;font-weight:700;line-height:1.25}
+  .hstats .st span{font-size:10px;color:var(--muted);line-height:1.3}
   #heat{position:relative;height:330px;border-radius:10px;overflow:hidden;background:#0c1014;margin-top:8px}
   .htile{position:absolute;box-sizing:border-box;border:1px solid #0f1216;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.2;padding:2px}
   .htile .hn{font-size:11px;font-weight:600;color:#eef3f8;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
@@ -125,9 +125,7 @@
     </div>
 
     <div class="card" id="heroChartCard">
-      <div class="chip">شارت السهم</div>
       <div id="heroName" style="font-size:17px;font-weight:700;margin:8px 0 2px">—</div>
-      <div class="hint" id="heroWhat" style="font-size:11.5px;line-height:1.6">—</div>
       <div class="hstats" id="heroStats"></div>
       <div class="ranges" id="heroRanges">
         <button type="button" data-r="1m">شهر</button>
@@ -1435,7 +1433,7 @@ function drawHeroChart(){
   }
   drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:HERO_SYM,fill:true}],{});
   const f=pts[0], l=pts[pts.length-1], chg=(l.v/f.v-1)*100;
-  $("heroChartNote").textContent="من "+f.d+" لـ "+l.d+" · "+pts.length+" يوم إغلاق · التغير خلال الفترة "+((chg>=0?"+":"")+chg.toFixed(1))+"%";
+  $("heroChartNote").textContent="شارت سهم واحد حقيقي، مش المؤشر — المؤشر مفيش عندنا سلسلة أسعار ليه. من "+f.d+" لـ "+l.d+" · "+pts.length+" يوم إغلاق · التغير "+((chg>=0?"+":"")+chg.toFixed(1))+"%";
 }
 function heroTopHtml(){
   const card=(SIGNALS&&(SIGNALS.cards||[])[0])||null;
@@ -1485,11 +1483,11 @@ function renderHero(){
   if(!MARKET) return;
   $("heroSay").textContent=heroSentence();
   const rowDate=(MARKET.asof||"").slice(0,10);
-  $("heroSaySrc").textContent="من market.json · جلسة "+rowDate+" · الأرقام دي اللي عندنا، وكل رقم مكتوب جنبه جلسته.";
+  $("heroSaySrc").textContent="من market.json · جلسة "+rowDate+" · وكل رقم في الصفحة مكتوب جنبه جلسته.";
   HERO_SYM=HERO_SYM||featuredSymbol();
   const row=(MARKET.rows||[]).filter(function(r){ return r.symbol===HERO_SYM; })[0]||null;
-  $("heroName").innerHTML=label(HERO_SYM)+(row? ' <span class="ltr" style="font-size:14px;font-weight:600;color:#9fb0c0">'+fmt2(row.price)+' جنيه · '+(row.pct>=0?"+":"")+row.pct.toFixed(2)+'%</span>' : "");
-  $("heroWhat").textContent="شارت سهم واحد حقيقي — المؤشر مفيش عندنا سلسلة أسعار ليه، فمش بنرسم خط مش موجود.";
+  $("heroName").innerHTML=label(HERO_SYM)+(row? ' <span style="font-size:14px;font-weight:600;color:#9fb0c0">· <span class="ltr">'+fmt2(row.price)+'</span> جنيه · <span class="ltr">'+(row.pct>=0?"+":"")+row.pct.toFixed(2)+'%</span></span>' : "");
+
   $("heroStats").innerHTML=heroStatsHtml(row);
   $("heroTopBody").innerHTML=heroTopHtml();
   document.querySelectorAll("#heroRanges button").forEach(function(b){ b.classList.toggle("on", b.dataset.r===heroRange); });
