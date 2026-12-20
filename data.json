@@ -1,18 +1,26 @@
 {
- "example": true,
- "asof": "2026-12-17",
+ "asof": null,
  "fetched_at": "2026-12-20",
  "currency": "EGP",
  "cash": 10000,
  "holdings": {
-  "MISAL1.CA": {"qty": 300, "avg": 20.0},
-  "MISAL2.CA": {"qty": 120, "avg": 45.0},
-  "MISAL3.CA": {"qty": 60, "avg": 90.0}
+  "MISAL1.CA": {
+   "qty": 300,
+   "avg": 20.0
+  },
+  "MISAL2.CA": {
+   "qty": 120,
+   "avg": 45.0
+  },
+  "MISAL3.CA": {
+   "qty": 60,
+   "avg": 90.0
+  }
  },
- "prices": {
-  "MISAL1.CA": {"price": 23.5, "date": "2026-12-17"},
-  "MISAL2.CA": {"price": 41.0, "date": "2026-12-17"},
-  "MISAL3.CA": {"price": 96.0, "date": "2026-12-17"}
- },
- "missing": []
+ "prices": {},
+ "missing": [
+  "MISAL1.CA",
+  "MISAL2.CA",
+  "MISAL3.CA"
+ ]
 }
