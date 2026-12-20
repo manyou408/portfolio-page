@@ -1108,10 +1108,10 @@ function renderHeat(){
   [...box.querySelectorAll(".htile")].forEach(function(el){
     el.addEventListener("click",function(){ location.href="?symbol="+encodeURIComponent(el.getAttribute("data-sym")); });
   });
-  const flat=rows.filter(function(r){ return !r.pct; }).length;
+  const flat=top.filter(function(r){ return !r.pct; }).length;
   $("heatSrc").textContent="من market.json · جلسة "+(MARKET.asof||"—")+" · أكبر "+top.length+" سهم بقيمة التداول من "+rows.length
     +(rows.length>top.length? " — الباقي في الجدول تحت":"")
-    +(flat? " · "+flat+" سهم من غير تغيّر مسجّل":"")+" · المساحة على قيمة التداول بالسعر، واللون على التغيّر.";
+    +(flat? " · منهم "+flat+" من غير تغيّر مسجّل":"")+" · المساحة على قيمة التداول بالسعر، واللون على التغيّر.";
 }
 
 function renderTable(){
