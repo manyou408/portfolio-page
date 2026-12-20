@@ -50,6 +50,14 @@
   .svgwrap svg{display:block;width:100%;height:230px;touch-action:pan-y}
   .svgwrap text{fill:#8fa0b3;font-size:10px;font-family:inherit;direction:ltr;unicode-bidi:isolate}
   .tip{position:absolute;pointer-events:none;background:#0b1016;border:1px solid #2a3644;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.5;color:#e8eef3;white-space:nowrap;transform:translate(-50%,0);z-index:5}
+  .sigcard{background:#121821;border:1px solid #24303d;border-radius:12px;padding:12px;margin:10px 0}
+  .sighead{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+  .sighead b{font-size:15px}
+  .sigrow{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:6px 0}
+  .sigrow div:nth-child(even){text-align:left;direction:ltr;unicode-bidi:isolate}
+  .sigsep{height:1px;background:#1e2833;margin:8px 0}
+  .sigpct{font-size:13px;color:var(--muted)}
+  .sigrec{font-size:12px;color:var(--muted);margin-top:6px}
   .mini{background:transparent;border:0;color:#7aa7ff;font-size:11px;padding:0;width:auto;cursor:pointer;text-decoration:underline}
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
   .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:5px;vertical-align:-1px}
@@ -132,6 +140,12 @@
           <div class="tip hidden" id="pfTip"></div>
         </div>
         <div class="src" id="pfNote"></div>
+      </div>
+
+      <div class="card hidden" id="sigCard">
+        <div class="chip">الإشارات</div>
+        <div id="sigList"></div>
+        <div class="src" id="sigSrc"></div>
       </div>
     </div>
 
@@ -841,6 +855,108 @@ function renderCharts(){
   ensureHist().then(function(){ renderStock(); renderPortfolio(); });
 }
 
+
+/* ---- signal card: same order the Egyptian groups use, every number traceable ---- */
+let SIGNALS=null;
+const MIN_CLOSED=20;             /* under 20 closed signals of a kind we print no success rate */
+function pick(o,names){ if(!o) return undefined; for(let i=0;i<names.length;i++){ if(o[names[i]]!==undefined&&o[names[i]]!==null) return o[names[i]]; } return undefined; }
+function sigRec(sig){
+  const r=sig.record||sig.stats||sig.record_by_kind||null;
+  if(!r) return null;
+  const issued=parseInt(pick(r,["issued","count","total","signals"]),10);
+  const hit=parseInt(pick(r,["hit_target","hitTarget","target_hits","hits","target"]),10);
+  const stopped=parseInt(pick(r,["hit_stop","hitStop","stop_hits","stops","stop"]),10);
+  const open=parseInt(pick(r,["open","still_open","open_count","active"]),10);
+  const from=pick(r,["from","start","date_from","first"]), to=pick(r,["to","end","date_to","last"]);
+  if(!isFinite(issued)&&!isFinite(hit)&&!isFinite(stopped)&&!isFinite(open)) return null;
+  return {issued:isFinite(issued)?issued:null, hit:isFinite(hit)?hit:null, stopped:isFinite(stopped)?stopped:null,
+          open:isFinite(open)?open:null, from:from||null, to:to||null};
+}
+function sigFresh(){
+  if(!SIGNALS) return false;
+  const d=(SIGNALS.asof||SIGNALS.date||"").toString().slice(0,10);
+  if(!d) return false;
+  const market=PRICES&&PRICES.asof? String(PRICES.asof).slice(0,10):null;
+  if(!market) return false;
+  const gap=tradingDaysAfter(d,market);
+  return gap!==null && gap<=2;
+}
+function sigEntry(sig){
+  const z=sig.zone||sig.accumulation||sig.entry_zone||{};
+  const lo=parseFloat(z.low), hi=parseFloat(z.high);
+  if(isFinite(lo)&&isFinite(hi)&&hi>0) return (lo+hi)/2;
+  if(isFinite(hi)&&hi>0) return hi;
+  if(isFinite(lo)&&lo>0) return lo;
+  return null;
+}
+function sigPct(from,to){ if(!(from>0)||!(to>0)) return null; return (to/from-1)*100; }
+function sigCardHtml(sig){
+  const name=nm(sig.symbol)||en(sig.symbol)||tick(sig.symbol);
+  const price=sig.price&&isFinite(parseFloat(sig.price.value))? parseFloat(sig.price.value):null;
+  const pdate=sig.price&&sig.price.date? sig.price.date:"";
+  const entry=sigEntry(sig);
+  const tg=sig.targets||sig.target_levels||[];
+  const t1=parseFloat(pick(tg[0]||{},["value","price","level"])!==undefined? pick(tg[0],["value","price","level"]) : pick(sig,["target1","target_1","t1"]));
+  const t2=parseFloat(pick(tg[1]||{},["value","price","level"])!==undefined? pick(tg[1],["value","price","level"]) : pick(sig,["target2","target_2","t2"]));
+  const stopRaw=pick(sig,["stop","stop_loss","stopLevel"]);
+  const stop=parseFloat(stopRaw!==undefined? stopRaw : (sig.stop_zone&&sig.stop_zone.value));
+  const t1v=isFinite(t1)?t1:null, t2v=isFinite(t2)?t2:null, stopv=isFinite(stop)?stop:null;
+  const p1=sigPct(entry,t1v), p2=sigPct(entry,t2v), ps=sigPct(entry,stopv);
+  const z=sig.zone||sig.accumulation||sig.entry_zone||{};
+  const zoneTxt=(isFinite(parseFloat(z.low))&&isFinite(parseFloat(z.high)))
+    ? fmt2(parseFloat(z.low))+" – "+fmt2(parseFloat(z.high))
+    : (isFinite(parseFloat(z.high))? fmt2(parseFloat(z.high)) : "—");
+  const rec=sigRec(sig);
+  let recTxt="";
+  if(rec){
+    const issued=rec.issued, hit=rec.hit, stopped=rec.stopped, open=rec.open;
+    const closed=(hit!==null&&stopped!==null)? hit+stopped : null;
+    const period=(rec.from&&rec.to)? (" · من "+String(rec.from).slice(0,10)+" لـ "+String(rec.to).slice(0,10)) : "";
+    const bits=[];
+    if(issued!==null) bits.push(issued+" إشارة");
+    if(hit!==null) bits.push(hit+" وصلوا الهدف");
+    if(stopped!==null) bits.push(stopped+" وقفوا");
+    if(open!==null) bits.push(open+" لسه مفتوحة");
+    if(closed!==null && closed>=MIN_CLOSED){
+      recTxt="<div class=\"sigrec\">السجل"+period+": "+bits.join(" · ")+"<br>نسبة الوصول للهدف: "+((hit/closed)*100).toFixed(0)+"% من "+closed+" إشارة مقفولة.</div>";
+    } else {
+      recTxt="<div class=\"sigrec\">السجل"+period+": "+bits.join(" · ")
+        +(closed!==null? "<br>العدد لسه صغير ("+closed+" مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها." : "<br>مفيش عدد مقفول كفاية نحكم عليه.")
+        +"</div>";
+    }
+  }
+  const pctLine=[];
+  if(p1!==null) pctLine.push("العائد المحتمل (هدف أول): "+((p1>=0?"+":"")+p1.toFixed(1)+"%"));
+  if(p2!==null) pctLine.push("العائد المحتمل (هدف تاني): "+((p2>=0?"+":"")+p2.toFixed(1)+"%"));
+  if(ps!==null) pctLine.push("الخسارة المحتملة: "+((ps>=0?"+":"")+ps.toFixed(1)+"%"));
+  return '<div class="sigcard">'
+    +'<div class="sighead"><b>'+name+'</b><span class="hint">'+tick(sig.symbol)+(sig.kind? ' · '+sig.kind:'')+'</span></div>'
+    +'<div class="sigrow"><div>السعر</div><div>'+(price!==null? fmt2(price):"—")+(pdate? ' <span class="hint">'+pdate+'</span>':'')+'</div>'
+    +'<div>منطقة التجميع</div><div>'+zoneTxt+'</div>'
+    +'<div>الهدف الأول</div><div>'+(t1v!==null? fmt2(t1v):"—")+'</div>'
+    +'<div>الهدف الثاني</div><div>'+(t2v!==null? fmt2(t2v):"—")+'</div>'
+    +'<div>منطقة الوقف</div><div>'+(stopv!==null? fmt2(stopv):"—")+'</div>'
+    +((pick(sig,["risk_note","risk","risk_line"]))? '<div>المخاطرة</div><div style="text-align:right;direction:rtl">'+pick(sig,["risk_note","risk","risk_line"])+'</div>':'')
+    +'</div>'
+    +'<div class="sigsep"></div>'
+    +'<div class="sigpct">'+pctLine.join(" · ")+'</div>'
+    +'<div class="src">النسب دي المسافة بين مستويين على الشارت، مش توقع ولا وعد.</div>'
+    +recTxt
+    +'</div>';
+}
+function renderSignals(){
+  const box=$("sigCard"); if(!box) return;
+  if(!SIGNALS||!sigFresh()){ box.classList.add("hidden"); return; }
+  const all=SIGNALS.signals||SIGNALS.cards||[];
+  if(!all.length){ box.classList.add("hidden"); return; }
+  const held={}; state.holdings.forEach(function(h){ held[h.sym]=1; });
+  const list=all.filter(function(sg){ const sy=pick(sg,["symbol","ticker","yahoo"]); return (sy&&held[sy])||sg.show; });
+  if(!list.length){ box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  $("sigList").innerHTML=list.map(sigCardHtml).join("");
+  $("sigSrc").textContent=(SIGNALS.asof? "الإشارات بتاريخ "+SIGNALS.asof+" · ":"")+(SIGNALS.source||"")+" · النسب محسوبة من المستويات، والسجل من أرشيف الإشارات.";
+}
+
 /* ---- one control, three positions ---- */
 const LVL_SRC={
   simple:"ده الوضع البسيط: تلات جمل وبس، من غير أي مصطلح. تقدر تنزّل مستوى التفاصيل في أي وقت.",
@@ -916,6 +1032,7 @@ function render(){
     w.classList.remove("hidden");
   } else w.classList.add("hidden");
   renderNote();
+  renderSignals();
   renderMid(c);
   if(EDITING) renderList();
   renderCharts();
@@ -1041,7 +1158,8 @@ function boot(){
   const prP=fetch("prices.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const noP=fetch("note.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const naP=fetch("names.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
-  Promise.all([exP,prP,noP,naP]).then(function(res){
+  const sgP=fetch("signals_public.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+  Promise.all([exP,prP,noP,naP,sgP]).then(function(res){
     const ex=res[0], pr=res[1];
     PRICES=pr||{prices:{}};
     if(ex&&ex.holdings&&!state.holdings.length){
@@ -1053,6 +1171,7 @@ function boot(){
     }
     NOTE=res[2]||null;
     NAMES=(res[3]&&res[3].names)? res[3].names : null;
+    SIGNALS=res[4]||null;
     applyPrices();
     if($("cash")&&!CASH_TOUCHED) $("cash").value=state.cash||"";
     render();
