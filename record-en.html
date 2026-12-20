@@ -49,7 +49,7 @@ p:last-child{margin:0}
 <body>
 <div class="wrap">
   <h1>The record</h1>
-  <p class="lede">Every decision we have published on the Egyptian Exchange (EGX), with what happened next. The EGX trades Sunday to Thursday, and its headline index is EGX30. A <b>wait</b> in the table below is a deliberate pass - we looked at the stock and chose not to buy - not a missing or lost signal. Nothing here is deleted or edited after publication.</p>
+  <p class="lede">Every decision that entered the ledger on the Egyptian Exchange (EGX), with what happened next. The EGX trades Sunday to Thursday, and its headline index is EGX30. A <b>wait</b> in the table below is a deliberate pass - we looked at the stock and chose not to buy - not a missing or lost signal. Nothing here is deleted, and nothing is edited after the seal.</p>
   <p class="sub">Written for someone deciding whether to believe us. The Arabic version of this page is the one for Egyptian readers; this page exists so a reader who does not read Arabic can check the same record. <a href="record.html">The Arabic record page</a> · <a href="index.html">The market screen (Arabic)</a></p>
 
   <div class="card counts" id="counts">…</div>
@@ -122,11 +122,19 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
   const lost=closedBuys.filter(s=>Number(s.outcome.return_pct)<0).length;
 
+  /* The distinction that matters: a buy with a recorded publication time, and a buy rebuilt
+     from the internal record with no publication time at all. A null timestamp proves neither. */
+  const hasPub=s=>!!s.published_at;
+  const buysPub=buys.filter(hasPub).length, buysRec=buys.length-buysPub;
   const stat=(v,l)=>'<div class="stat"><b class="mono">'+num(v)+'</b><span>'+l+'</span></div>';
-  $("counts").innerHTML=stat(buys.length,'buy signals published')
-    +stat(waits.length,'wait decisions')+stat(holds.length+others,'hold decisions')
-    +stat(openBuys.length,'buys still open')
+  $("counts").innerHTML=stat(buys.length,'buy signals in the ledger')
+    +stat(buysPub,'with a recorded publication time')
+    +stat(buysRec,'reconstructed, no publication time')
+    +stat(waits.length+holds.length+others,'wait or hold decisions')
     +'<div class="note" style="grid-column:1/-1">Out of '+num(sigs.length)+' decisions, '+num(buys.length)+' are buys; the rest are not recommendations to buy. '
+      +(buysPub===0
+        ? 'Not one buy carries a publication timestamp, so we do not claim any of them was published: they are rebuilt from our internal record and sealed on the date above. '
+        : num(buysPub)+' of them carry a publication time; '+num(buysRec)+' were rebuilt without one. ')
       +(closedBuys.length<20
         ? num(closedBuys.length)+' buys have closed. Under twenty buys, these numbers do not mean much yet, and we publish no win rate.'
         : num(closedBuys.length)+' buys have closed: '+num(won)+' made money, '+num(lost)+' lost.')
@@ -150,6 +158,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(a!=="BUY") out='<span class="open">decision only — not a position</span>';
     else if(ret==null) out='<span class="open">still open</span>';
     else out='<span class="'+(ret>=0?"pos":"neg")+' mono">'+(ret>=0?"+":"")+num(ret)+'%</span>';
+    const recTag=(a==="BUY"&&!hasPub(s))?'<div class="nm" style="margin-top:3px">reconstructed from the internal record — no recorded publication time</div>':'';
     return '<tr>'
       +'<td><div class="sym">'+esc(sym)+'</div><div class="nm">'+esc(nameOf(s.symbol))+'</div></td>'
       +'<td class="mono" data-l="Session">'+esc(s.session||led.session)+'</td>'
@@ -157,7 +166,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
       +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+'</td>'
       +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
-      +'<td data-l="Outcome">'+out+'</td></tr>';
+      +'<td data-l="Outcome">'+out+recTag+'</td></tr>';
   }).join("");
   html+='</tbody></table>';
   $("rows").innerHTML=html;

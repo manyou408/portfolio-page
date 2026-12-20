@@ -43,7 +43,7 @@ h2{font-size:16px;margin:0 0 8px}
 <body>
 <div class="wrap">
   <h1>السجل</h1>
-  <div class="sub">كل إشارة اتنشرت هنا، ونتيجتها. مفيش إشارة بتتشال ومفيش رقم بيتعدل بعد النشر.</div>
+  <div class="sub">كل قرار دخل السجل، ونتيجته. مفيش قرار بيتشال، ومفيش رقم بيتعدل بعد الختم.</div>
   <div class="sub" style="margin:-4px 0 14px"><a href="index.html">→ رجع للسوق</a> · <a href="record-en.html" lang="en">English</a></div>
 
   <div class="card counts" id="counts">…</div>
@@ -57,7 +57,7 @@ h2{font-size:16px;margin:0 0 8px}
     <p>محدش بيدفع لنا. مفيش وسيط بيدفع لنا عمولة، ومفيش شركة ولا صندوق بيدفع عشان اسمه يظهر على الصفحة، وإحنا مش بناخد فلوس من حد النهاردة. لو ده اتغير في يوم، هيتكتب هنا بنفس حجم الخط ده، مش في سطر صغير في الآخر.</p>
     <p>الأسعار: إغلاق جلسة يومي من Yahoo Finance، يعني مش سعر لحظي. كل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منها.</p>
     <p>المحفظة الورقية مش منشورة. بنعرض الإشارة ومستوياتها ونتيجتها، ومش بنقول لحد يشتري إيه.</p>
-    <p>السجل ده مش بنعدله بعد النشر: الإشارة بتفضل بتاريخها زي ما نزلت، والنتيجة بتتضاف عليها. مفيش إشارة بتتشال عشان خسرت.</p>
+    <p>السجل ده مش بنعدله بعد الختم: القرار بيفضل بتاريخه زي ما اتسجل، والنتيجة بتتضاف عليه. مفيش قرار بيتشال عشان خسر.</p>
     <p>وده مش نصيحة استثمارية ولا توصية شخصية. القرار قرارك.</p>
   </div>
 
@@ -123,12 +123,19 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
   const lost=closedBuys.filter(s=>Number(s.outcome.return_pct)<0).length;
 
+  /* الفرق المهم: شراء ليه وقت نشر مسجّل، وشراء معاد بناؤه من السجل الداخلي من غير وقت نشر. */
+  const hasPub=s=>!!s.published_at;
+  const buysPub=buys.filter(hasPub).length, buysRec=buys.length-buysPub;
   const stat=(v,l)=>'<div class="stat"><b>'+num(v)+'</b><span>'+l+'</span></div>';
   $("counts").innerHTML=stat(buys.length,'شراء في السجل')
-    +stat(waits.length,'انتظار')+stat(holds.length+others,'إمساك')
-    +stat(openBuys.length,'لسه مفتوحة')
+    +stat(buysPub,'ليها وقت نشر مسجّل')
+    +stat(buysRec,'معاد بناؤها من غير وقت نشر')
+    +stat(waits.length+holds.length+others,'قرارات انتظار أو إمساك')
     +'<div class="note" style="grid-column:1/-1">'
       +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
+      +(buysPub===0
+        ? 'مفيش شراء واحد فيه وقت نشر مسجّل، فإحنا مش بنقول إن أي شراء منهم اتنشر: دي إعادة بناء من السجل الداخلي، مختومة بتاريخ الختم اللي فوق. '
+        : 'منهم '+num(buysPub)+' ليهم وقت نشر مسجّل، و'+num(buysRec)+' معاد بناؤهم من غير وقت نشر. ')
       +(closedBuys.length<20
         ? 'اتقفل منها '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
         : 'اتقفل منها '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا.')
@@ -156,11 +163,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     } else {
       hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+'</div>';
     }
+    const recTag=(a==="BUY"&&!hasPub(s))?'<div class="basis">معاد بناؤه من السجل الداخلي — مفيش وقت نشر مسجّل.</div>':'';
     return '<div class="row">'
       +'<div class="rname">'+nm+'</div>'
       +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+(ACT[String(s.action).toUpperCase()]||String(s.action).replace(/[<>&]/g,"")):'')+'</div>'
       +levelLines(s)
-      +hap
+      +hap+recTag
       +'</div>';
   }).join("") || '<div class="note">مفيش إشارات في السجل.</div>';
 }).catch(e=>{
