@@ -40,6 +40,10 @@
   .breadth .b{background:#0e1620;border:1px solid var(--line);border-radius:9px;padding:5px 6px;text-align:center}
   .breadth .b b{display:block;font-size:14px;font-weight:700;direction:ltr;unicode-bidi:isolate;line-height:1.2}
   .breadth .b span{display:block;font-size:10px;color:var(--muted);line-height:1.25;margin-top:1px}
+  #heroTV{position:relative}
+  .tvchip{position:absolute;right:56px;transform:translateY(-50%);background:#1d4f8f;color:#fff;font-size:11px;
+    font-weight:700;padding:1px 6px;border-radius:4px;pointer-events:none;z-index:3;display:none;
+    direction:ltr;unicode-bidi:isolate}
   .chartSay{font-size:12.5px;line-height:1.7;color:#c8d4e0;margin-bottom:2px}
   .hidden{display:none}
   .warn{background:#2a1d1d;border:1px solid #5a2b2b;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0 0;color:#f0d0d0}
@@ -1395,9 +1399,9 @@ function breadthLine(m){
   function val(rs){ let s=0; rs.forEach(function(r){ s+=(Number(r.price)||0)*(Number(r.volume)||0); }); return s; }
   const up=rows.filter(function(r){ return r.pct>0; });
   const tot=val(rows), green=tot? Math.round(100*val(up)/tot) : null;
-  function cell(v,l){ return '<div class="b"><b>'+v+'</b><span>'+l+'</span></div>'; }
-  return cell(b.up,'طالع')+cell(b.dn,'نازل')+cell(b.fl,'ثابت')
-    +(green==null? cell('—','قيمة طالعة') : cell(green+'%','قيمة التداول طالعة'));
+  function cell(v,l,cls){ return '<div class="b"><b'+(cls?' class="'+cls+'"':'')+'>'+v+'</b><span>'+l+'</span></div>'; }
+  return cell(b.up,'طالع','pos')+cell(b.dn,'نازل','neg')+cell(b.fl,'ثابت','')
+    +(green==null? cell('—','من قيمة التداول في أسهم طالعة','') : cell(green+'%','من قيمة التداول في أسهم طالعة','pos'));
 }
 function heroStatsHtml(row){
   if(!row) return "";
@@ -1432,19 +1436,21 @@ function tvInit(){
     handleScale:{mouseWheel:false,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true},
     localization:{locale:"ar-EG",timeFormatter:function(t){ if(typeof t==="string") return t; if(t&&t.year) return t.year+"-"+String(t.month).padStart(2,"0")+"-"+String(t.day).padStart(2,"0"); return ""; }}
   });
-  TVSER=TV.addLineSeries({color:"#4c9aff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:true,crosshairMarkerRadius:4});
+  TVSER=TV.addLineSeries({color:"#4c9aff",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:true,crosshairMarkerRadius:4});
+  /* ليبل آخر سعر بنرسمه إحنا، مزحوز شمال محور الأسعار عشان مايغطّيش أي رقم على المحور. */
+  const chip=document.createElement("div"); chip.className="tvchip"; box.appendChild(chip); window.__tvChip=chip;
   TV.subscribeCrosshairMove(function(param){
     const out=$("heroTVRead"); if(!out) return;
     /* لمّا الكروس هير شغّال، بنخفي ليبل آخر سعر عشان مايتلخبطش مع ليبل الكروس هير. */
-    const lvVis=!(param&&param.time&&param.point);
-    if(TVSER&&window.__lvVis!==lvVis){ window.__lvVis=lvVis; TVSER.applyOptions({lastValueVisible:lvVis}); }
+    const chip=window.__tvChip;
+    if(chip) chip.style.display=(param&&param.time&&param.point)?"none":(window.__chipY==null?"none":"block");
     if(!param||!param.time||!param.point||!param.seriesData){ out.textContent=""; return; }
     const d=param.seriesData.get(TVSER); if(!d){ out.textContent=""; return; }
     const t=param.time;
     const ds=(typeof t==="string")? t : (t&&t.year? t.year+"-"+String(t.month).padStart(2,"0")+"-"+String(t.day).padStart(2,"0") : "");
     out.innerHTML='<span class="ltr">'+fmt2(d.value)+'</span> جنيه · <span class="ltr">'+ds+'</span>';
   });
-  window.addEventListener("resize",function(){ if(TV){ TV.applyOptions({width:box.clientWidth||320}); } });
+  window.addEventListener("resize",function(){ if(TV){ TV.applyOptions({width:box.clientWidth||320}); placeTvChip(); } });
   return TV;
 }
 function tvShow(on){
@@ -1457,6 +1463,18 @@ function drawHeroStatic(pts){
   if(!svg) return;
   if(!pts||pts.length<2){ drawChart(svg,tip,[{pts:[],color:"#4c9aff",name:HERO_SYM}],{empty:"مفيش بيانات كفاية في الفترة دي"}); return; }
   drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:HERO_SYM,fill:true}],{});
+}
+function placeTvChip(){
+  const chip=window.__tvChip;
+  if(!chip||!TVSER||!MARKET) return;
+  const row=(MARKET.rows||[]).filter(function(r){ return r.symbol===HERO_SYM; })[0];
+  if(!row||row.price==null){ chip.style.display="none"; window.__chipY=null; return; }
+  const y=TVSER.priceToCoordinate(Number(row.price));
+  if(y==null||isNaN(y)){ chip.style.display="none"; window.__chipY=null; return; }
+  chip.textContent=fmt2(row.price);
+  chip.style.top=Math.round(y)+"px";
+  window.__chipY=y;
+  chip.style.display="block";
 }
 function drawHeroChart(){
   const note=$("heroChartNote");
@@ -1485,6 +1503,7 @@ function drawHeroChart(){
     TVSER.setData(pts.map(function(p){ return {time:p.d, value:p.v}; }));
     tv.timeScale().fitContent();
     tv.applyOptions({width:$("heroTV").clientWidth||320});
+    placeTvChip(); setTimeout(placeTvChip,60);
     if(note) note.innerHTML=say+facts;
   } else {
     tvShow(false); drawHeroStatic(pts);
