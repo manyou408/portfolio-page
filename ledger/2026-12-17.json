@@ -4,18 +4,21 @@
   "open": 32,
   "signals": 32
  },
- "generated_at": "2026-12-20T12:03:44+00:00",
+ "generated_at": "2026-12-20T12:20:33+00:00",
  "proof": {
   "pending": "إثبات التوقيت (.ots) بيفضل معلّق لحد ما بلوك بيتكوين يأكّده — قبل كده الحالة pending مش anchored.",
   "proves": "التوقيت بيثبت إن الملف ده كان موجود قبل الوقت المسجّل — ومش بيثبت إننا صادقين. البصمة بتثبت إن المحتوى ماتغيّرش بعد كده."
  },
  "rules": "قواعد البيت v1 (2026-12-20)",
- "schema": 1,
+ "schema": 2,
+ "sealed_at": "2026-12-20T12:20:33+00:00",
+ "sealed_note": "التوقيت بيبدأ من 2026-12-20 — السجل ده اتختم لأول مرة في 2026-12-20. إشارات جلسة 2026-12-17 اللي جوّاه اتعاد بناؤها من السجل الداخلي واتختمت في 2026-12-20، مش معنى إنها كانت مختومة يوم 2026-12-17.",
  "session": "2026-12-17",
  "signals": [
   {
-   "action": "WAIT",
-   "confidence": 0,
+   "action": "HOLD",
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 60,
    "entry_high": 70.83,
    "entry_low": 66.97,
    "id": "2026-12-17-ABUK.CA",
@@ -27,7 +30,7 @@
     "state": "open"
    },
    "price": 68.9,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "ABUK.CA",
@@ -35,7 +38,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 65,
    "entry_high": 47.55,
    "entry_low": 44.95,
    "id": "2026-12-17-ADIB.CA",
@@ -47,7 +51,7 @@
     "state": "open"
    },
    "price": 46.25,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "ADIB.CA",
@@ -55,7 +59,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 65,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 10.79,
    "entry_low": 10.21,
    "id": "2026-12-17-AMOC.CA",
@@ -67,7 +72,7 @@
     "state": "open"
    },
    "price": 10.5,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "AMOC.CA",
@@ -75,7 +80,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 80,
    "entry_high": 2.09,
    "entry_low": 1.99,
    "id": "2026-12-17-BTFH.CA",
@@ -87,7 +93,7 @@
     "state": "open"
    },
    "price": 2.04,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "2×ATR(3.1%)",
    "symbol": "BTFH.CA",
@@ -95,7 +101,8 @@
   },
   {
    "action": "BUY",
-   "confidence": 70,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 75,
    "entry_high": 130.01,
    "entry_low": 122.93,
    "id": "2026-12-17-COMI.CA",
@@ -107,7 +114,7 @@
     "state": "open"
    },
    "price": 126.47,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "COMI.CA",
@@ -115,7 +122,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 0,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 34.04,
    "entry_low": 32.18,
    "id": "2026-12-17-EAST.CA",
@@ -127,7 +135,7 @@
     "state": "open"
    },
    "price": 33.11,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "EAST.CA",
@@ -135,7 +143,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 65,
    "entry_high": 25.58,
    "entry_low": 24.18,
    "id": "2026-12-17-HRHO.CA",
@@ -147,15 +156,16 @@
     "state": "open"
    },
    "price": 24.88,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "HRHO.CA",
    "target1": 27.86
   },
   {
-   "action": "WAIT",
-   "confidence": 50,
+   "action": "BUY",
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 24.52,
    "entry_low": 23.18,
    "id": "2026-12-17-EFIH.CA",
@@ -167,7 +177,7 @@
     "state": "open"
    },
    "price": 23.85,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "EFIH.CA",
@@ -175,7 +185,8 @@
   },
   {
    "action": "BUY",
-   "confidence": 80,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 72,
    "entry_high": 18.4,
    "entry_low": 17.4,
    "id": "2026-12-17-FWRY.CA",
@@ -187,7 +198,7 @@
     "state": "open"
    },
    "price": 17.9,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "FWRY.CA",
@@ -195,7 +206,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 65,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 85,
    "entry_high": 18.52,
    "entry_low": 17.5,
    "id": "2026-12-17-GBCO.CA",
@@ -207,7 +219,7 @@
     "state": "open"
    },
    "price": 18.01,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "2×ATR(4.1%)",
    "symbol": "GBCO.CA",
@@ -215,7 +227,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 65,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 80,
    "entry_high": 20.41,
    "entry_low": 19.29,
    "id": "2026-12-17-JUFO.CA",
@@ -227,7 +240,7 @@
     "state": "open"
    },
    "price": 19.85,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "JUFO.CA",
@@ -235,6 +248,7 @@
   },
   {
    "action": "WAIT",
+   "built_at": "2026-12-20T12:20:33+00:00",
    "confidence": 50,
    "entry_high": 73.04,
    "entry_low": 69.06,
@@ -255,7 +269,8 @@
   },
   {
    "action": "HOLD",
-   "confidence": 70,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 65,
    "entry_high": 23.27,
    "entry_low": 22.33,
    "id": "2026-12-17-ORWE.CA",
@@ -267,7 +282,7 @@
     "state": "open"
    },
    "price": 22.8,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "2×ATR(2.9%)",
    "symbol": "ORWE.CA",
@@ -275,7 +290,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 11.16,
    "entry_low": 10.56,
    "id": "2026-12-17-PHDC.CA",
@@ -287,7 +303,7 @@
     "state": "open"
    },
    "price": 10.86,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "PHDC.CA",
@@ -295,7 +311,8 @@
   },
   {
    "action": "BUY",
-   "confidence": 65,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 86.14,
    "entry_low": 81.45,
    "id": "2026-12-17-TMGH.CA",
@@ -307,7 +324,7 @@
     "state": "open"
    },
    "price": 83.8,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "TMGH.CA",
@@ -315,7 +332,8 @@
   },
   {
    "action": "BUY",
-   "confidence": 90,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 80,
    "entry_high": 147.0,
    "entry_low": 139.0,
    "id": "2026-12-17-ETEL.CA",
@@ -327,7 +345,7 @@
     "state": "open"
    },
    "price": 143.0,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "ETEL.CA",
@@ -335,7 +353,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 12.34,
    "entry_low": 11.66,
    "id": "2026-12-17-EMFD.CA",
@@ -347,7 +366,7 @@
     "state": "open"
    },
    "price": 12.0,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "EMFD.CA",
@@ -355,7 +374,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 65,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 75,
    "entry_high": 274.37,
    "entry_low": 265.09,
    "id": "2026-12-17-EGAL.CA",
@@ -367,7 +387,7 @@
     "state": "open"
    },
    "price": 269.73,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "2×ATR(2.5%)",
    "symbol": "EGAL.CA",
@@ -375,7 +395,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 75,
    "entry_high": 9.47,
    "entry_low": 8.95,
    "id": "2026-12-17-ISPH.CA",
@@ -387,7 +408,7 @@
     "state": "open"
    },
    "price": 9.21,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "ISPH.CA",
@@ -395,7 +416,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 80,
    "entry_high": 10.28,
    "entry_low": 9.72,
    "id": "2026-12-17-ORHD.CA",
@@ -407,7 +429,7 @@
     "state": "open"
    },
    "price": 10.0,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "ORHD.CA",
@@ -415,6 +437,7 @@
   },
   {
    "action": "WAIT",
+   "built_at": "2026-12-20T12:20:33+00:00",
    "confidence": 65,
    "entry_high": 4.93,
    "entry_low": 4.67,
@@ -435,6 +458,7 @@
   },
   {
    "action": "WAIT",
+   "built_at": "2026-12-20T12:20:33+00:00",
    "confidence": 60,
    "entry_high": 5.7,
    "entry_low": 5.4,
@@ -447,7 +471,7 @@
     "state": "open"
    },
    "price": 5.55,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "CCAP.CA",
@@ -455,7 +479,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 5.82,
    "entry_low": 5.5,
    "id": "2026-12-17-RAYA.CA",
@@ -467,7 +492,7 @@
     "state": "open"
    },
    "price": 5.66,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "RAYA.CA",
@@ -475,7 +500,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 168.15,
    "entry_low": 158.99,
    "id": "2026-12-17-MCQE.CA",
@@ -487,7 +513,7 @@
     "state": "open"
    },
    "price": 163.57,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "MCQE.CA",
@@ -495,6 +521,7 @@
   },
   {
    "action": "WAIT",
+   "built_at": "2026-12-20T12:20:33+00:00",
    "confidence": 65,
    "entry_high": 60.9,
    "entry_low": 57.58,
@@ -507,7 +534,7 @@
     "state": "open"
    },
    "price": 59.24,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "ARCC.CA",
@@ -515,7 +542,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 6.17,
    "entry_low": 5.83,
    "id": "2026-12-17-HELI.CA",
@@ -527,7 +555,7 @@
     "state": "open"
    },
    "price": 6.0,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "HELI.CA",
@@ -535,7 +563,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 80,
    "entry_high": 9.4,
    "entry_low": 8.88,
    "id": "2026-12-17-EGCH.CA",
@@ -547,7 +576,7 @@
     "state": "open"
    },
    "price": 9.14,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "EGCH.CA",
@@ -555,7 +584,8 @@
   },
   {
    "action": "BUY",
-   "confidence": 85,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 75,
    "entry_high": 22.21,
    "entry_low": 20.99,
    "id": "2026-12-17-EFID.CA",
@@ -567,7 +597,7 @@
     "state": "open"
    },
    "price": 21.6,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "EFID.CA",
@@ -575,7 +605,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 75,
    "entry_high": 1.47,
    "entry_low": 1.41,
    "id": "2026-12-17-OIH.CA",
@@ -587,7 +618,7 @@
     "state": "open"
    },
    "price": 1.44,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": null,
    "session": "2026-12-17",
    "stop_basis": "2×ATR(3.1%)",
    "symbol": "OIH.CA",
@@ -595,7 +626,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 65,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 70,
    "entry_high": 12.54,
    "entry_low": 11.86,
    "id": "2026-12-17-CLHO.CA",
@@ -607,7 +639,7 @@
     "state": "open"
    },
    "price": 12.2,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": "2026-12-20T12:20:33+00:00",
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "CLHO.CA",
@@ -615,7 +647,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 75,
    "entry_high": 36.15,
    "entry_low": 34.19,
    "id": "2026-12-17-MFPC.CA",
@@ -627,7 +660,7 @@
     "state": "open"
    },
    "price": 35.17,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": "2026-12-20T12:20:33+00:00",
    "session": "2026-12-17",
    "stop_basis": "8% (ATR مش متاح)",
    "symbol": "MFPC.CA",
@@ -635,7 +668,8 @@
   },
   {
    "action": "WAIT",
-   "confidence": 60,
+   "built_at": "2026-12-20T12:20:33+00:00",
+   "confidence": 75,
    "entry_high": 14.66,
    "entry_low": 14.18,
    "id": "2026-12-17-SKPC.CA",
@@ -647,7 +681,7 @@
     "state": "open"
    },
    "price": 14.42,
-   "published_at": "2026-12-20T12:03:44+00:00",
+   "published_at": "2026-12-20T12:20:33+00:00",
    "session": "2026-12-17",
    "stop_basis": "2×ATR(2.4%)",
    "symbol": "SKPC.CA",
