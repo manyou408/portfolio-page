@@ -111,16 +111,26 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   }
 
   const sigs=(led.signals||[]).slice();
-  const closed=sigs.filter(s=>s.outcome&&s.outcome.state&&s.outcome.state!=="open");
-  const open=sigs.filter(s=>!(s.outcome&&s.outcome.state&&s.outcome.state!=="open"));
-  const won=closed.filter(s=>Number(s.outcome.return_pct)>0).length;
-  const lost=closed.filter(s=>Number(s.outcome.return_pct)<0).length;
+  const act=s=>String(s.action||"").toUpperCase();
+  const buys=sigs.filter(s=>act(s)==="BUY");
+  const waits=sigs.filter(s=>act(s)==="WAIT");
+  const holds=sigs.filter(s=>act(s)==="HOLD");
+  const others=sigs.length-buys.length-waits.length-holds.length;
+  const isClosed=s=>!!(s.outcome&&s.outcome.state&&s.outcome.state!=="open");
+  const closedBuys=buys.filter(isClosed), openBuys=buys.filter(s=>!isClosed(s));
+  const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
+  const lost=closedBuys.filter(s=>Number(s.outcome.return_pct)<0).length;
 
   const stat=(v,l)=>'<div class="stat"><b>'+num(v)+'</b><span>'+l+'</span></div>';
-  $("counts").innerHTML=stat(sigs.length,'إشارة في السجل')+stat(won,'كسبوا')+stat(lost,'خسروا')+stat(open.length,'لسه مفتوحة')
-    +'<div class="note" style="grid-column:1/-1">'+(closed.length<20
-      ? 'لسه العدد صغير: '+num(closed.length)+' إشارة مقفولة بس. أقل من ٢٠ إشارة الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
-      : 'العدد دلوقتي '+num(closed.length)+' إشارة مقفولة.')+'</div>';
+  $("counts").innerHTML=stat(buys.length,'شراء في السجل')
+    +stat(waits.length,'انتظار')+stat(holds.length+others,'إمساك')
+    +stat(openBuys.length,'شراء لسه مفتوح')
+    +'<div class="note" style="grid-column:1/-1">'
+      +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
+      +(closedBuys.length<20
+        ? 'المقفول '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
+        : 'المقفول '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا.')
+    +'</div>';
 
   /* الختم: إمتى اتعمل، وإن الجلسة أقدم منه. */
   const sealed=day(led.generated_at||"");
@@ -129,15 +139,21 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     +'<p>الختم بيثبت إن الملف كان موجود قبل الوقت المسجّل، ومش بيثبت إننا صادقين. البصمة بيثبت إن المحتوى ماتغيّرش بعد كده.</p>'
     +(led.proof&&led.proof.pending?'<p>'+String(led.proof.pending).replace(/[<>&]/g,"")+'</p>':'');
 
-  const rows=closed.concat(open).map(s=>({s,ret:s.outcome&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
+  const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
 
   $("rows").innerHTML=rows.map(({s,ret})=>{
     const sym=s.symbol||"", nm=nameOf(sym), px=priceOf(sym);
-    const isOpen=ret==null;
-    const hap=isOpen
-      ? '<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.</div>'
-      : '<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+'</div>';
+    const a=String(s.action||"").toUpperCase();
+    let hap;
+    if(a!=="BUY"){
+      /* قرار مش شراء: مالوش مفتوح ولا مقفول، ومش بيتحسب كسبان ولا خسران. */
+      hap='<div class="hap open">قرار '+(a==="WAIT"?"انتظار":"إمساك")+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
+    } else if(ret==null){
+      hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.</div>';
+    } else {
+      hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+'</div>';
+    }
     return '<div class="row">'
       +'<div class="rname">'+nm+'</div>'
       +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+(ACT[String(s.action).toUpperCase()]||String(s.action).replace(/[<>&]/g,"")):'')+'</div>'
