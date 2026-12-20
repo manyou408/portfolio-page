@@ -1417,7 +1417,8 @@ function tvInit(){
   TV.subscribeCrosshairMove(function(param){
     const out=$("heroTVRead"); if(!out) return;
     /* لمّا الكروس هير شغّال، بنخفي ليبل آخر سعر عشان مايتلخبطش مع ليبل الكروس هير. */
-    if(TVSER) TVSER.applyOptions({lastValueVisible:!(param&&param.time&&param.point)});
+    const lvVis=!(param&&param.time&&param.point);
+    if(TVSER&&window.__lvVis!==lvVis){ window.__lvVis=lvVis; TVSER.applyOptions({lastValueVisible:lvVis}); }
     if(!param||!param.time||!param.point||!param.seriesData){ out.textContent=""; return; }
     const d=param.seriesData.get(TVSER); if(!d){ out.textContent=""; return; }
     const t=param.time;
