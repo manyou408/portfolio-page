@@ -1324,7 +1324,7 @@ function sigBlock(card){
   return SignalCard.block(card,{record:(SIGNALS&&SIGNALS.record)||null,
     session:(SIGNALS&&SIGNALS.asof)? String(SIGNALS.asof.session_date||"").slice(0,10):null,
     names:NAMES, row:row,
-    total:(SIGNALS&&SIGNALS.cards)? SIGNALS.cards.length : null});
+    signals:(SIGNALS&&SIGNALS.signals)? SIGNALS.signals : []});
 }
 function sigBlockHtml(b){
   return '<div class="sigcard">'

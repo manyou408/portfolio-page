@@ -132,15 +132,22 @@
     };
   }
 
-  /* ترتيب الإشارة: بيظهر بس لو الملف فيه score_rank فعلاً. مفيش رقم مخترع، ومفيش ترتيب محسوب من عندنا. */
-  function rankLine(card, total) {
+  /* ترتيب الإشارة: من مصفوفة signals في نفس الملف، مربوط بالرمز.
+     النتيجة (score) 0-100 وترتيبها في الجلسة (rank)، والاتنين null لما مفيش.
+     لو أي واحد null، أو الرمز مش موجود في signals، مفيش سطر ترتيب خالص — ولا رقم مخترع ولا شرطة. */
+  function normSym(s) { return String(s || "").toUpperCase().replace(/\.CA$/, ""); }
+  function rankLine(card, signals) {
     const c = card || {};
-    const rank = num(c.score_rank);
-    if (rank === null) return null;
-    const score = num(c.score);
-    const n = num(total) !== null ? num(total) : num(c.score_total);
-    const of = n !== null ? " من " + n : "";
-    return "ترتيب الإشارة: " + rank + of + (score !== null ? " · النتيجة " + f2(score) : "");
+    if (!Array.isArray(signals) || !signals.length) return null;
+    const want = normSym(c.symbol);
+    const hit = signals.filter(function (x) { return x && normSym(x.symbol) === want; })[0] || null;
+    if (!hit) return null;
+    const rank = num(hit.rank), score = num(hit.score);
+    if (rank === null || score === null) return null;
+    /* M = عدد إشارات الجلسة اللي ليها نتيجة، مش عدد الكروت — الكروت أول الترتيب بس. */
+    const scored = signals.filter(function (x) { return x && num(x.score) !== null; }).length;
+    if (!scored) return null;
+    return "ترتيب الإشارة: " + rank + " من " + scored;
   }
 
   /* البلوك نفسه: مفيش فيه ولا وسم HTML. */
@@ -166,7 +173,7 @@
       priceLine: "السعر " + (price !== null ? f2(price) : "—") + (session ? " · " + session : "")
         + (entry !== null ? " · سعر حساب المستويات " + f2(entry) : ""),
       kind: kind,
-      rank: rankLine(c, opts.total),
+      rank: rankLine(c, opts.signals),
       plain: (function () {
         const line = moveLine(opts.row, session, cairoToday()) || plainLine(c, price, zlo, zhi, opts.name || labelOf(c, opts.names));
         return line ? ((kind ? kind + " — " : "") + line) : null;
@@ -255,7 +262,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
     const rows = (market && market.rows) || [];
     const blocks = cards.map(function (c) {
       const row = rows.filter(function (r) { return String(r.symbol) === String(c.symbol); })[0] || null;
-      return SC.block(c, { record: file.record, session: (file.asof || {}).session_date, names: names, row: row, total: cards.length });
+      return SC.block(c, { record: file.record, session: (file.asof || {}).session_date, names: names, row: row, signals: file.signals || [] });
     });
     if (args.indexOf("--json") >= 0) {
       /* نفس البلوك، بصيغة يقراها أي مولّد صور أو تقرير. */
