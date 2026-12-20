@@ -1090,7 +1090,7 @@ function renderStrip(){
     +(b.dn>b.up? " — أغلب السوق نازل." : (b.up>b.dn? " — أغلب السوق طالع." : " — متعادل تقريبًا."));
   $("stripSentence").textContent = sameSession
     ? (head+". و"+breadth)
-    : (head+" في قراءة "+idxWhen+"، ودي قراءة مش إغلاق جلسة. "+breadth+" — وده من جلسة "+rowDate+".");
+    : (head+" في قراءة "+idxWhen+"، ودي قراءة مش إغلاق جلسة. "+breadth+"، وده من جلسة "+rowDate+".");
   const stale=$("stripStale");
   const marketDate=rowDate, session=(PRICES&&PRICES.asof? String(PRICES.asof).slice(0,10):marketDate);
   const gap=marketDate&&session? tradingDaysAfter(marketDate,session):null;
