@@ -1449,9 +1449,8 @@ function learnVars(){
   let sym=null, qty=null, value=null, weight=null, price=null, pct=null, fallback=false;
   if(withHist.length){
     const r=withHist[0]; sym=r.sym; qty=r.qty; value=r.value; weight=r.weight; price=r.price;
-  } else if(MARKET && MARKET.rows && HIST && HIST.symbols){
-    const mk=MARKET.rows.filter(function(r){ return HIST.symbols[r.symbol]; })
-                        .sort(function(a,b){ return (b.price*b.volume||0)-(a.price*a.volume||0); });
+  } else if(MARKET && MARKET.rows){
+    const mk=MARKET.rows.slice().sort(function(a,b){ return (b.price*b.volume||0)-(a.price*a.volume||0); });
     if(mk.length){ sym=mk[0].symbol; price=mk[0].price; pct=mk[0].pct; fallback=true; }
   }
   if(!sym) return null;
@@ -1497,7 +1496,7 @@ function renderLearn(){
     }).join("");
   }
   const ls=$("learnSrc");
-  if(ls){ ls.textContent="الدروس والأرقام من تاريخ الأسعار في الصفحة ("+((HIST&&HIST.asof)||"—")+") ومحفظتك انت · مفيش نصايح، شرح بس."; }
+  if(ls){ ls.textContent="الدروس من ملف learn.json في الصفحة، والأرقام بتتحسب من history.json ومحفظتك انت · مفيش نصايح، شرح بس."; }
 }
 function openSheet(html){
   $("sheetBody").innerHTML=html;
@@ -1529,7 +1528,8 @@ function lessonSheet(id){
     return;
   }
   if(!HIST){
-    openSheet(head+'<p>تاريخ الأسعار لسه بيتحمّل. اقفل وافتح الدرس تاني بعد ثانية.</p>');
+    openSheet(head+'<p>بنجيب تاريخ الأسعار دلوقتي…</p>');
+    ensureHist().then(function(d){ if(d){ lessonSheet(id); } else { openSheet(head+'<p>تاريخ الأسعار مفتحش. جرّب تاني بعد شوية.</p>'); } });
     return;
   }
   let body='<ol>'+l.steps.map(function(st){
