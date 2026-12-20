@@ -1403,7 +1403,7 @@ function tvInit(){
     width:box.clientWidth||320, height:200,
     layout:{background:{color:"transparent"},textColor:"#8fa3b8",fontSize:11},
     grid:{vertLines:{color:"#182231"},horzLines:{color:"#182231"}},
-    rightPriceScale:{borderColor:"#24303d",scaleMargins:{top:0.12,bottom:0.12}},
+    rightPriceScale:{borderColor:"#24303d",scaleMargins:{top:0.22,bottom:0.14}},
     timeScale:{borderColor:"#24303d",fixLeftEdge:true,fixRightEdge:true,minBarSpacing:0.5},
     crosshair:{mode:LightweightCharts.CrosshairMode.Magnet,
       vertLine:{color:"#4c9aff",width:1,labelBackgroundColor:"#1d4f8f"},
@@ -1416,6 +1416,8 @@ function tvInit(){
   TVSER=TV.addLineSeries({color:"#4c9aff",lineWidth:2,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:true,crosshairMarkerRadius:4});
   TV.subscribeCrosshairMove(function(param){
     const out=$("heroTVRead"); if(!out) return;
+    /* لمّا الكروس هير شغّال، بنخفي ليبل آخر سعر عشان مايتلخبطش مع ليبل الكروس هير. */
+    if(TVSER) TVSER.applyOptions({lastValueVisible:!(param&&param.time&&param.point)});
     if(!param||!param.time||!param.point||!param.seriesData){ out.textContent=""; return; }
     const d=param.seriesData.get(TVSER); if(!d){ out.textContent=""; return; }
     const t=param.time;
