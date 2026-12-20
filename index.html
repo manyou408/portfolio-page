@@ -116,7 +116,7 @@
 <body>
 <div class="wrap">
   <h1>رادار البورصة</h1>
-  <div class="sub">كل السوق في شاشة واحدة: المؤشر والحركة وإشارات النهاردة، وكل رقم جنبه جملة تفهمها.<br>أسهمك محفوظة على الجهاز ده بس — مفيش تسجيل، ومفيش حاجة بتتبعت لمكان، ومفيش نصايح.</div>
+  <div class="sub">كل السوق في شاشة واحدة، وكل رقم جنبه جملة تفهمها.</div>
 
   <div id="hero">
     <div class="card" id="heroSayCard">
@@ -127,7 +127,7 @@
     <div class="card" id="heroChartCard">
       <div class="chip">شارت السهم</div>
       <div id="heroName" style="font-size:17px;font-weight:700;margin:8px 0 2px">—</div>
-      <div class="hint" id="heroWhat">—</div>
+      <div class="hint" id="heroWhat" style="font-size:11.5px;line-height:1.6">—</div>
       <div class="hstats" id="heroStats"></div>
       <div class="ranges" id="heroRanges">
         <button type="button" data-r="1m">شهر</button>
@@ -135,7 +135,7 @@
         <button type="button" data-r="1y">سنة</button>
         <button type="button" data-r="all">الكل</button>
       </div>
-      <div class="svgwrap"><svg id="heroChart" height="230" role="img" aria-label="شارت السهم"></svg><div class="tip hidden" id="heroTip"></div></div>
+      <div class="svgwrap"><svg id="heroChart" height="176" role="img" aria-label="شارت السهم"></svg><div class="tip hidden" id="heroTip"></div></div>
       <div class="src" id="heroChartNote"></div>
     </div>
 
@@ -175,7 +175,7 @@
 
   <div class="card" id="restBar">
     <button type="button" class="btn" id="restBtn">شوف السوق كله</button>
-    <div class="src">فوق ده أهم ٣ حاجات بس: السوق عمل إيه، وشارت سهم واحد، وأهم حاجة النهاردة. الزرار بيفتح خريطة السوق، وكل إشارات النهاردة، والدروس، وجدول ٢١٠ سهم والبحث.</div>
+    <div class="src">فوق ده أهم ٣ حاجات بس: السوق عمل إيه، وشارت سهم واحد، وأهم حاجة النهاردة. الزرار بيفتح خريطة السوق، وكل إشارات النهاردة، والدروس، وجدول ٢١٠ سهم والبحث.<br>أسهمك محفوظة على الجهاز ده بس — مفيش تسجيل، ومفيش حاجة بتتبعت لمكان، ومفيش نصايح.</div>
   </div>
 
   <div id="rest" class="hidden">
@@ -1473,7 +1473,7 @@ function heroTopHtml(){
       +'<div>الهدف التاني</div><div class="ltr">'+(t2!==null? fmt2(t2):"—")+'</div>'
       +'<div>منطقة الوقف</div><div class="ltr">'+stop+'</div></div>'
       +(recTxt? '<div class="sigrec">'+recTxt+'</div>':'')
-      +'<div class="src">المستويات من signals_public.json، والسجل بيتحدّث بعد ما الإشارة تتقفل. النسب اللي تحت المسافات بين مستويين، مش توقعات.</div>';
+'';;
   }
   const top=rows.slice().sort(function(a,b){ return Math.abs(b.pct)-Math.abs(a.pct); })[0];
   if(!top) return "";
@@ -1488,8 +1488,8 @@ function renderHero(){
   $("heroSaySrc").textContent="من market.json · جلسة "+rowDate+" · الأرقام دي اللي عندنا، وكل رقم مكتوب جنبه جلسته.";
   HERO_SYM=HERO_SYM||featuredSymbol();
   const row=(MARKET.rows||[]).filter(function(r){ return r.symbol===HERO_SYM; })[0]||null;
-  $("heroName").textContent=label(HERO_SYM)+(row? " · "+fmt2(row.price)+" جنيه ("+(row.pct>=0?"+":"")+row.pct.toFixed(2)+"%)" : "");
-  $("heroWhat").textContent="ده سهم واحد، مش المؤشر: المؤشر مفيش عندنا سلسلة أسعار ليه، فبنحط شارت سهم حقيقي بدل ما نرسم خط مش موجود.";
+  $("heroName").innerHTML=label(HERO_SYM)+(row? ' <span class="ltr" style="font-size:14px;font-weight:600;color:#9fb0c0">'+fmt2(row.price)+' جنيه · '+(row.pct>=0?"+":"")+row.pct.toFixed(2)+'%</span>' : "");
+  $("heroWhat").textContent="شارت سهم واحد حقيقي — المؤشر مفيش عندنا سلسلة أسعار ليه، فمش بنرسم خط مش موجود.";
   $("heroStats").innerHTML=heroStatsHtml(row);
   $("heroTopBody").innerHTML=heroTopHtml();
   document.querySelectorAll("#heroRanges button").forEach(function(b){ b.classList.toggle("on", b.dataset.r===heroRange); });
