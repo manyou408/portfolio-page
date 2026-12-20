@@ -18,7 +18,7 @@ h2{font-size:16px;margin:0 0 8px}
 a{color:var(--acc);text-decoration:none}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:12px 0}
 .mono{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
-.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .counts .stat:first-child{grid-column:1/-1}
 .stat{background:#0e1620;border:1px solid var(--bd);border-radius:10px;padding:9px 11px}
 .stat b{display:block;font-size:22px;font-weight:700;line-height:1.15}
@@ -130,7 +130,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   $("counts").innerHTML=stat(buys.length,'buy signals in the ledger')
     +stat(buysPub,'with a recorded publication time')
     +stat(buysRec,'reconstructed, no publication time')
-    +stat(waits.length+holds.length+others,'wait or hold decisions')
+    +stat(waits.length,'wait decisions')
+    +stat(holds.length,'hold decisions')
+    +(others?stat(others,'other decisions'):'')
     +'<div class="note" style="grid-column:1/-1">Out of '+num(sigs.length)+' decisions, '+num(buys.length)+' are buys; the rest are not recommendations to buy. '
       +(buysPub===0
         ? 'Not one buy carries a publication timestamp, so we do not claim any of them was published: they are rebuilt from our internal record and sealed on the date above. '
