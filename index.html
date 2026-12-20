@@ -41,6 +41,18 @@
   .seg button{background:transparent;border:0;border-radius:9px;padding:9px 6px;font-size:14px;color:var(--muted);font-weight:600;cursor:pointer}
   .seg button.on{background:#243346;color:#e8edf3}
   .seg button:focus-visible{outline:2px solid var(--accent)}
+  .ranges{display:flex;gap:6px;margin:0 0 8px}
+  .ranges button{flex:1 1 0;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:9px;padding:7px 4px;font-size:13px;cursor:pointer;width:auto}
+  .ranges button.on{background:#243346;color:#e8edf3;border-color:#2f4359}
+  .charthead{font-size:13px;color:var(--muted);margin:2px 0 6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .charthead b{color:var(--ink);font-size:15px}
+  .svgwrap{position:relative;width:100%}
+  .svgwrap svg{display:block;width:100%;height:230px;touch-action:pan-y}
+  .svgwrap text{fill:#8fa0b3;font-size:10px;font-family:inherit}
+  .tip{position:absolute;pointer-events:none;background:#0b1016;border:1px solid #2a3644;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.5;color:#e8eef3;white-space:nowrap;transform:translate(-50%,0);z-index:5}
+  .mini{background:transparent;border:0;color:#7aa7ff;font-size:11px;padding:0;width:auto;cursor:pointer;text-decoration:underline}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-left:5px;vertical-align:-1px}
   .rowline{display:flex;gap:8px;flex-wrap:wrap}
   .rowline .btn{width:auto;flex:1 1 140px}
   @media (max-width:520px){ .grid4{grid-template-columns:1fr 1fr} }
@@ -85,6 +97,41 @@
         <div class="chip">شكل المحفظة</div>
         <div class="kv" id="shape"></div>
         <div class="src" id="shapeSrc"></div>
+      </div>
+      <div class="card" id="chartCard">
+        <div class="chip">شارت سهم</div>
+        <div class="grid2" style="margin-bottom:8px">
+          <div><label for="chartSym">رمز السهم</label><input id="chartSym" placeholder="COMI.CA" autocomplete="off" autocapitalize="characters"></div>
+          <div><button class="btn ghost" id="chartGo">اعرض الشارت</button></div>
+        </div>
+        <div class="ranges" id="ranges">
+          <button type="button" data-r="1m">شهر</button>
+          <button type="button" data-r="3m">٣ شهور</button>
+          <button type="button" data-r="1y">سنة</button>
+          <button type="button" data-r="all">الكل</button>
+        </div>
+        <div id="chartHead" class="charthead"></div>
+        <div class="svgwrap" id="chartWrap">
+          <svg id="chart" height="230" role="img" aria-label="شارت سعر السهم"></svg>
+          <div class="tip hidden" id="tip"></div>
+        </div>
+        <div class="src" id="chartNote"></div>
+      </div>
+
+      <div class="card" id="pfCard">
+        <div class="chip">محفظتك مع الوقت مقابل السوق</div>
+        <div class="ranges" id="ranges2">
+          <button type="button" data-r="1m">شهر</button>
+          <button type="button" data-r="3m">٣ شهور</button>
+          <button type="button" data-r="1y">سنة</button>
+          <button type="button" data-r="all">الكل</button>
+        </div>
+        <div id="pfHead" class="charthead"></div>
+        <div class="svgwrap" id="pfWrap">
+          <svg id="pfChart" height="230" role="img" aria-label="قيمة المحفظة مع الوقت"></svg>
+          <div class="tip hidden" id="pfTip"></div>
+        </div>
+        <div class="src" id="pfNote"></div>
       </div>
     </div>
 
@@ -216,7 +263,10 @@ const num2=n=>(n===null||n===undefined||isNaN(n))?"—":n.toLocaleString("en-US"
 const pct=(n,d=1)=>(n===null||n===undefined||isNaN(n))?"—":"\u200E"+(n>=0?"+":"")+n.toFixed(d)+"%";
 
 let state={cash:0,holdings:[]};
-let PRICES=null, NOTE=null, LEVEL="simple", EXAMPLE=false, EDITING=false;
+let PRICES=null, NOTE=null, NAMES=null, LEVEL="simple", EXAMPLE=false, EDITING=false;
+function nm(sym){ const r=NAMES&&NAMES[sym]; return (r&&r.verified&&r.ar)? r.ar : null; }
+function tick(sym){ return String(sym||"").replace(/\.CA$/,""); }
+function label(sym){ return nm(sym) || tick(sym); }
 
 function loadState(){
   try{ const o=JSON.parse(localStorage.getItem(KEY)||"null"); if(o&&Array.isArray(o.holdings)) return o; }catch(e){}
@@ -267,7 +317,7 @@ function compute(){
 /* ---- level 1: three plain sentences, no terms ---- */
 function simpleSentences(c){
   const n=c.rows.length;
-  const names=c.rows.map(h=>h.sym);
+  const names=c.rows.map(h=>label(h.sym));
   const nameTxt = n<=4? names.join(" و") : names.slice(0,4).join(" و")+" وغيرهم";
   const cashTxt=c.cash? " و"+money(c.cash)+" جنيه كاش":"";
   const s1="محفظتك فيها "+n+(n===1?" سهم":" أسهم")+" ("+nameTxt+")"+cashTxt+".";
@@ -300,7 +350,11 @@ function renderMid(c){
   const tb=$("positions").querySelector("tbody"); tb.innerHTML="";
   c.rows.forEach(r=>{
     const tr=document.createElement("tr");
-    tr.innerHTML='<td>'+r.sym+(r.sector?'<div class="hint">'+r.sector+'</div>':'')+'</td>'
+    const known=!!nm(r.sym);
+    tr.innerHTML='<td>'+(known? nm(r.sym) : '<span class="muted">'+tick(r.sym)+'</span>')
+      +' <button type="button" class="mini" data-sym="'+r.sym+'">شارت</button>'
+      +'<div class="hint">'+tick(r.sym)+(r.sector? ' · '+r.sector : '')+'</div>'
+      +(known? '' : '<div class="hint">اسم الشركة مش متحقق من البورصة</div>')+'</td>'
       +'<td class="num">'+money(r.qty)+'</td>'
       +'<td class="num">'+(r.priced? money(r.value)+'<div class="hint">'+r.date+'</div>' : '<span class="muted">مفيش سعر</span>')+'</td>'
       +'<td class="num">'+(r.weight===null?'—':r.weight.toFixed(1)+'%')+'</td>'
@@ -369,17 +423,17 @@ function renderExpert(c){
 function verdictSentence(c){
   if(!c.priced.length) return "مفيش سهم بسعر، فمفيش حاجة تتقاس. اكتب السعر أو استنى آخر إغلاق.";
   const worst=c.priced.reduce((a,r)=>r.pnl<a.pnl?r:a,c.priced[0]);
-  const drag=worst.pnl<0? ('أكبر شد لتحت '+worst.sym+' بـ '+money(Math.abs(worst.pnl))+' جنيه') : "مفيش سهم خاسر دلوقتي";
+  const drag=worst.pnl<0? ('أكبر شد لتحت '+label(worst.sym)+' بـ '+money(Math.abs(worst.pnl))+' جنيه') : "مفيش سهم خاسر دلوقتي";
   const biggest=c.byValue[0];
   const start=parseFloat($("idxStart").value), now=parseFloat($("idxNow").value);
   const bench=(start>0&&now>0&&c.ret!==null)? ('، ومحفظتك '+pct(c.ret)+' مقابل المؤشر '+pct((now/start-1)*100)) : "";
   const cashPart=c.cash? (' وكاش '+money(c.cash)+' جنيه ('+pctPlain(c.equity? c.cash/c.equity*100 : 0)+' من المحفظة)') : "";
   const miss=c.missing.length? (' · '+c.missing.length+' سهم من غير سعر ومش داخل في الحساب ('+c.missing.join("، ")+')') : "";
   if(c.priced.length<=2){
-    return 'المحفظة كلها في '+c.priced.length+' أسهم ('+c.priced.map(r=>r.sym).join(" و")+')'+cashPart+' — مفيش تنويع، و'+drag+bench+miss+'.';
+    return 'المحفظة كلها في '+c.priced.length+' أسهم ('+c.priced.map(r=>label(r.sym)).join(" و")+')'+cashPart+' — مفيش تنويع، و'+drag+bench+miss+'.';
   }
   const conc=c.top3>=60? "تركيز عالي" : (c.top3>=40? "تركيز متوسط" : "توزيع معقول");
-  return c.priced.length+' أسهم'+cashPart+'، أعلى 3 أسماء '+c.top3.toFixed(0)+'% من قيمة الأسهم ('+conc+') وأكبرهم '+biggest.sym+' '+(biggest.value/c.totalValue*100).toFixed(0)+'% من قيمة الأسهم، و'+drag+bench+miss+'.';
+  return c.priced.length+' أسهم'+cashPart+'، أعلى 3 أسماء '+c.top3.toFixed(0)+'% من قيمة الأسهم ('+conc+') وأكبرهم '+label(biggest.sym)+' '+(biggest.value/c.totalValue*100).toFixed(0)+'% من قيمة الأسهم، و'+drag+bench+miss+'.';
 }
 
 /* ---- history-based figures: only from series the visitor pastes ---- */
@@ -563,6 +617,226 @@ function fallbackCopy(t){
   document.body.removeChild(ta);
 }
 
+
+/* ---- charts: drawn by hand from the daily closes we publish, no library ---- */
+const SVGNS="http://www.w3.org/2000/svg";
+const RANGE_DAYS={"1m":31,"3m":93,"1y":366,"all":0};
+let HIST=null, HIST_P=null, chartSym=null, chartRange="3m", pfRange="1y";
+let chartPts=[], pfPort=[], pfMkt=[];
+
+function ensureHist(){
+  if(HIST_P) return HIST_P;
+  HIST_P=fetch("history.json?ts="+Date.now(),{cache:"no-store"})
+    .then(function(r){ return r.ok? r.json():null; })
+    .then(function(d){ HIST=d; return d; })
+    .catch(function(){ HIST=null; return null; });
+  return HIST_P;
+}
+function dayMs(iso){ return Date.parse(iso+"T00:00:00Z"); }
+function isoShort(iso){ return iso.slice(5); }
+function fmt2(v){ return v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; }
+
+function stockPoints(sym){
+  if(!HIST||!HIST.symbols||!HIST.symbols[sym]) return null;
+  const arr=HIST.symbols[sym], out=[];
+  for(let i=0;i<HIST.dates.length;i++){
+    const v=arr[i];
+    if(v!==null&&v!==undefined&&isFinite(v)) out.push({d:HIST.dates[i],v:v});
+  }
+  return out;
+}
+function sliceRange(pts,range){
+  if(!pts||!pts.length) return [];
+  const days=RANGE_DAYS[range];
+  if(!days) return pts.slice();
+  const cut=dayMs(pts[pts.length-1].d)-days*86400000;
+  return pts.filter(function(p){ return dayMs(p.d)>=cut; });
+}
+
+/* draws one or two lines; each series is {pts:[{d,v}], color, name, fmt} */
+function drawChart(svg,tip,series,opts){
+  opts=opts||{};
+  while(svg.firstChild) svg.removeChild(svg.firstChild);
+  const W=Math.max(240,svg.parentElement.clientWidth||320), H=+svg.getAttribute("height")||230;
+  const padT=10, padB=20, padR=48, padL=8;
+  const all=[]; series.forEach(function(s){ s.pts.forEach(function(p){ all.push(p); }); });
+  if(!all.length){
+    const t=el("text",{x:W/2,y:H/2,"text-anchor":"middle"}); t.textContent=opts.empty||"مفيش بيانات للفترة دي"; svg.appendChild(t);
+    return null;
+  }
+  const t0=Math.min.apply(null,all.map(function(p){return dayMs(p.d);}));
+  const t1=Math.max.apply(null,all.map(function(p){return dayMs(p.d);}));
+  let vmin=Math.min.apply(null,all.map(function(p){return p.v;}));
+  let vmax=Math.max.apply(null,all.map(function(p){return p.v;}));
+  if(vmax===vmin){ vmax=vmin+Math.max(1,Math.abs(vmin)*0.01); vmin=vmin-Math.max(1,Math.abs(vmin)*0.01); }
+  const span=vmax-vmin; vmin-=span*0.08; vmax+=span*0.08;
+  const x=function(iso){ const t=dayMs(iso); return padL+(W-padL-padR)*((t1===t0)?0.5:(t-t0)/(t1-t0)); };
+  const y=function(v){ return padT+(H-padT-padB)*(1-(v-vmin)/(vmax-vmin)); };
+
+  /* grid + value axis (values on the right, the reading side in Arabic) */
+  for(let i=0;i<=4;i++){
+    const v=vmin+(vmax-vmin)*i/4, yy=y(v);
+    svg.appendChild(el("line",{x1:padL,y1:yy,x2:W-padR,y2:yy,stroke:"#1c242e","stroke-width":1}));
+    const tx=el("text",{x:W-padR+6,y:yy+3.5,"text-anchor":"start"});
+    tx.textContent=(opts.pct? (v>=0?"+":"")+v.toFixed(0)+"%" : fmt2(v));
+    svg.appendChild(tx);
+  }
+  /* date axis: real dates taken from the points we actually have */
+  const first=series[0].pts[0], lastPts=series[0].pts[series[0].pts.length-1];
+  const n=Math.max(2,Math.min(4,Math.floor((W-padL-padR)/90)));
+  const idxs=[]; for(let i=0;i<n;i++) idxs.push(Math.round(i*(series[0].pts.length-1)/(n-1)));
+  idxs.forEach(function(ix){
+    const p=series[0].pts[ix];
+    const tx=el("text",{x:x(p.d),y:H-6,"text-anchor":(ix===0?"start":(ix===series[0].pts.length-1?"end":"middle"))});
+    tx.textContent=isoShort(p.d);
+    svg.appendChild(tx);
+  });
+  /* the lines: a gap longer than a week breaks the stroke instead of being smoothed over */
+  series.forEach(function(s){
+    let d="", prev=null;
+    s.pts.forEach(function(p){
+      const px=x(p.d), py=y(p.v);
+      if(prev===null||(dayMs(p.d)-dayMs(prev))>7*86400000) d+="M"+px.toFixed(1)+" "+py.toFixed(1);
+      else d+="L"+px.toFixed(1)+" "+py.toFixed(1);
+      prev=p.d;
+    });
+    if(s.fill&&series.length===1){
+      const base=H-padB;
+      let area=d+"L"+x(s.pts[s.pts.length-1].d).toFixed(1)+" "+base+"L"+x(s.pts[0].d).toFixed(1)+" "+base+"Z";
+      svg.appendChild(el("path",{d:area,fill:s.color,opacity:"0.10",stroke:"none"}));
+    }
+    svg.appendChild(el("path",{d:d,fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+  });
+  /* crosshair + hover/tap readout */
+  const cross=el("line",{x1:0,y1:padT,x2:0,y2:H-padB,stroke:"#3a4a5e","stroke-width":1,opacity:"0"});
+  svg.appendChild(cross);
+  const dots=series.map(function(s){ const c=el("circle",{r:3.5,fill:s.color,opacity:"0"}); svg.appendChild(c); return c; });
+  const hit=el("rect",{x:padL,y:padT,width:W-padL-padR,height:H-padT-padB,fill:"transparent"});
+  svg.appendChild(hit);
+  function show(ev){
+    const rect=svg.getBoundingClientRect();
+    const px=(ev.clientX!==undefined? ev.clientX-rect.left : 0)*(W/rect.width);
+    let best=null, bestD=1e9;
+    series[0].pts.forEach(function(p){ const d=Math.abs(x(p.d)-px); if(d<bestD){ bestD=d; best=p; } });
+    if(!best){ return; }
+    const bx=x(best.d);
+    cross.setAttribute("x1",bx); cross.setAttribute("x2",bx); cross.setAttribute("opacity","1");
+    series.forEach(function(s,si){
+      const hitP=s.pts.filter(function(p){return p.d===best.d;})[0];
+      if(hitP){ dots[si].setAttribute("cx",x(hitP.d)); dots[si].setAttribute("cy",y(hitP.v)); dots[si].setAttribute("opacity","1"); }
+      else { dots[si].setAttribute("opacity","0"); }
+    });
+    const rows=[best.d];
+    series.forEach(function(s){
+      const hitP=s.pts.filter(function(p){return p.d===best.d;})[0];
+      if(hitP) rows.push(s.name+": "+(opts.pct? (hitP.v>=0?"+":"")+hitP.v.toFixed(1)+"%" : fmt2(hitP.v)));
+    });
+    tip.textContent=rows.join(" · ");
+    tip.classList.remove("hidden");
+    const left=(bx/W)*100;
+    tip.style.left=Math.min(78,Math.max(22,left))+"%";
+    tip.style.top="0px";
+  }
+  function hide(){ cross.setAttribute("opacity","0"); dots.forEach(function(d){ d.setAttribute("opacity","0"); }); tip.classList.add("hidden"); }
+  hit.addEventListener("pointermove",show);
+  hit.addEventListener("pointerdown",show);
+  hit.addEventListener("pointerleave",hide);
+  return {first:first,last:lastPts};
+}
+
+function renderStock(){
+  const svg=$("chart"), tip=$("tip");
+  if(!svg) return;
+  if(!HIST){ $("chartNote").textContent="تاريخ الأسعار لسه بيتحمّل..."; return; }
+  const sym=chartSym||((state.holdings[0]||{}).sym)||null;
+  if(!sym){ $("chartNote").textContent="مفيش سهم معروف."; return; }
+  const all=stockPoints(sym);
+  const head=$("chartHead");
+  if(!all||!all.length){
+    drawChart(svg,tip,[{pts:[],color:"#4c9aff",name:sym}],{empty:"مفيش تاريخ للرمز "+sym+" عندنا"});
+    head.innerHTML="<span><b>"+sym+"</b></span><span>مفيش تاريخ عندنا للرمز ده</span>";
+    $("chartNote").textContent="الرمز ده مش في قائمة الأسهم اللي بننزّل تاريخها، فمش بنرسم حاجة بدل ما نخترعها.";
+    return;
+  }
+  const pts=sliceRange(all,chartRange);
+  chartPts=pts;
+  const lastP=pts.length? pts[pts.length-1] : null;
+  const firstP=pts.length? pts[0] : null;
+  const chg=(pts.length>1&&firstP.v)? (lastP.v/firstP.v-1)*100 : null;
+  head.innerHTML="<span><b>"+(nm(sym)||tick(sym))+"</b> <span class=\"hint\">"+tick(sym)+"</span> "+(lastP? fmt2(lastP.v)+" جنيه":"")+"</span>"
+    +"<span>"+(chg===null? "" : (chg>=0?"+":"")+chg.toFixed(1)+"% خلال الفترة")+"</span>";
+  if(pts.length<2){
+    drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:sym}],{empty:"الفترة دي فيها "+pts.length+" يوم بس — مش كفاية لرسم خط"});
+    $("chartNote").textContent="مفيش رسم: عندنا "+pts.length+" يوم في الفترة دي. الرينج الأكبر فيه "+all.length+" يوم.";
+    return;
+  }
+  drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:sym,fill:true}],{});
+  $("chartNote").textContent="من "+pts[0].d+" لـ "+pts[pts.length-1].d+" · "+pts.length+" يوم إغلاق عندنا"
+    +(pts.length<all.length? " من أصل "+all.length+" في السلسلة الكاملة":"")
+    +" · الأيام اللي مفيش فيها إغلاق بتتقفل الخط، مش بتتصل.";
+}
+
+function portfolioSeries(){
+  const rows=state.holdings.map(function(h){ return {sym:h.sym,qty:h.qty}; });
+  if(!HIST||!HIST.dates) return {dates:[],port:[],mkt:[],missing:[]};
+  const usable=[], missing=[];
+  rows.forEach(function(r){ if(HIST.symbols[r.sym]) usable.push(r); else missing.push(r.sym); });
+  if(!usable.length) return {dates:[],port:[],mkt:[],missing:missing};
+  const cash=Math.max(0,state.cash||0);
+  const port=[];
+  for(let i=0;i<HIST.dates.length;i++){
+    let v=cash, any=false;
+    usable.forEach(function(r){ const c=HIST.symbols[r.sym][i]; if(c!==null&&c!==undefined){ v+=r.qty*c; any=true; } });
+    port.push(any? v : null);
+  }
+  return {dates:HIST.dates,port:port,mkt:HIST.market||[],missing:missing};
+}
+function renderPortfolio(){
+  const svg=$("pfChart"), tip=$("pfTip");
+  if(!svg) return;
+  if(!HIST){ $("pfNote").textContent="تاريخ الأسعار لسه بيتحمّل..."; return; }
+  const s=portfolioSeries();
+  const head=$("pfHead");
+  if(!s.port.filter(function(v){return v!==null;}).length){
+    drawChart(svg,tip,[{pts:[],color:"#3ecf8e",name:"محفظتك"}],{empty:"مفيش تاريخ لأسهمك عندنا"});
+    head.innerHTML="<span>مفيش خط</span>";
+    $("pfNote").textContent="مفيش تاريخ لأسهم محفظتك في الملف اللي بننزّله، فمش بنرسم حاجة."
+      +(s.missing.length? " من غير تاريخ: "+s.missing.join("، "):"");
+    return;
+  }
+  const allPort=[], allMkt=[];
+  for(let i=0;i<s.dates.length;i++){ if(s.port[i]!==null) allPort.push({d:s.dates[i],v:s.port[i]}); if(s.mkt[i]!==null) allMkt.push({d:s.dates[i],v:s.mkt[i]}); }
+  const pPts=sliceRange(allPort,pfRange), mPts=sliceRange(allMkt,pfRange);
+  const p0=pPts.length?pPts[0].v:null, m0=mPts.length?mPts[0].v:null;
+  const pPct=pPts.map(function(p){ return {d:p.d,v:(p.v/p0-1)*100}; });
+  const mPct=mPts.map(function(p){ return {d:p.d,v:(p.v/m0-1)*100}; });
+  pfPort=pPct; pfMkt=mPct;
+  const pLast=pPct.length?pPct[pPct.length-1].v:null, mLast=mPct.length?mPct[mPct.length-1].v:null;
+  head.innerHTML="<span><b>محفظتك</b> "+(pLast===null?"—":(pLast>=0?"+":"")+pLast.toFixed(1)+"%")+"</span>"
+    +"<span>السوق "+(mLast===null?"—":(mLast>=0?"+":"")+mLast.toFixed(1)+"%")+"</span>";
+  if(pPct.length<2){
+    drawChart(svg,tip,[{pts:[],color:"#3ecf8e",name:"محفظتك"}],{empty:"الفترة دي فيها "+pPct.length+" يوم بس — مش كفاية لرسم خط"});
+  } else {
+    drawChart(svg,tip,[{pts:pPct,color:"#3ecf8e",name:"محفظتك"},{pts:mPct,color:"#93a1b1",name:"السوق"}],{pct:true});
+  }
+  const gap=(pLast!==null&&mLast!==null)? (pLast-mLast):null;
+  $("pfNote").innerHTML="التغيير من أول يوم في الفترة ("+(pPts.length?pPts[0].d:"—")+") لآخر إغلاق ("+(pPts.length?pPts[pPts.length-1].d:"—")+")"
+    +(gap===null? "" : " · الفرق "+((gap>=0?"+":"")+gap.toFixed(1))+" نقطة مئوية "+(gap>=0?"لصالحك":"ضدك"))
+    +"<div class=\"legend\"><span><i style=\"background:#3ecf8e\"></i>محفظتك</span><span><i style=\"background:#93a1b1\"></i>السوق</span></div>"
+    +"<div style=\"margin-top:6px\">السوق هنا متوسط متساوي الأوزان من نفس الأسهم اللي بنتابعها، مش مؤشر EGX30 — تاريخ المؤشر مش منشور من المصدر اللي بنستخدمه.</div>"
+    +(s.missing.length? "<div style=\"margin-top:6px\">مش داخل في الخط (مفيش تاريخ عندنا): "+s.missing.join("، ")+"</div>":"");
+}
+const CHARTS_ON=false;   /* flipped on when history.json is published */
+function renderCharts(){
+  if(!CHARTS_ON){ const a=$("chartCard"),b=$("pfCard"); if(a)a.classList.add("hidden"); if(b)b.classList.add("hidden"); return; }
+  if(LEVEL==="simple"||!state.holdings.length) return;
+  if(!chartSym){ const c=compute(); chartSym=(c.byValue[0]||{}).sym||state.holdings[0].sym; }
+  document.querySelectorAll("#ranges button").forEach(function(b){ b.classList.toggle("on", b.dataset.r===chartRange); });
+  document.querySelectorAll("#ranges2 button").forEach(function(b){ b.classList.toggle("on", b.dataset.r===pfRange); });
+  ensureHist().then(function(){ renderStock(); renderPortfolio(); });
+}
+
 /* ---- one control, three positions ---- */
 const LVL_SRC={
   simple:"ده الوضع البسيط: تلات جمل وبس، من غير أي مصطلح. تقدر تنزّل مستوى التفاصيل في أي وقت.",
@@ -640,6 +914,7 @@ function render(){
   renderNote();
   renderMid(c);
   if(EDITING) renderList();
+  renderCharts();
   if(LEVEL==="expert") renderExpert(c);
 }
 function setLevel(l){
@@ -730,6 +1005,28 @@ $("sumBtn").addEventListener("click",function(){
   copyText(summaryText(),function(){ $("sumSrc").textContent="اتنسخ. النسخة دي هي السجل الوحيد — مفيش تخزين عندنا."; });
 });
 
+/* ---- chart controls ---- */
+function setRange(which,val){
+  if(which==="chart"){ chartRange=val; } else { pfRange=val; }
+  document.querySelectorAll("#"+(which==="chart"?"ranges":"ranges2")+" button").forEach(function(b){
+    b.classList.toggle("on", b.dataset.r===val);
+  });
+  if(which==="chart") renderStock(); else renderPortfolio();
+}
+if($("ranges")) $("ranges").addEventListener("click",function(e){ const b=e.target.closest("button[data-r]"); if(b) setRange("chart",b.dataset.r); });
+if($("ranges2")) $("ranges2").addEventListener("click",function(e){ const b=e.target.closest("button[data-r]"); if(b) setRange("pf",b.dataset.r); });
+if($("positions")) $("positions").addEventListener("click",function(e){
+  const b=e.target.closest("button.mini[data-sym]"); if(!b) return;
+  chartSym=b.dataset.sym; ensureHist().then(function(){ renderStock(); const card=$("chartCard"); if(card&&card.scrollIntoView) card.scrollIntoView({behavior:"smooth",block:"start"}); });
+});
+if($("chartGo")) $("chartGo").addEventListener("click",function(){
+  const sym=normalizeSym($("chartSym").value);
+  if(!sym) return;
+  chartSym=sym; ensureHist().then(renderStock);
+});
+if($("chartSym")) $("chartSym").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); $("chartGo").click(); }});
+window.addEventListener("resize",function(){ if(LEVEL!=="simple"&&state.holdings.length){ renderStock(); renderPortfolio(); } });
+
 /* ---- boot ---- */
 function boot(){
   LEVEL=loadLevel();
@@ -739,7 +1036,8 @@ function boot(){
     : fetch("data.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const prP=fetch("prices.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const noP=fetch("note.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
-  Promise.all([exP,prP,noP]).then(function(res){
+  const naP=fetch("names.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+  Promise.all([exP,prP,noP,naP]).then(function(res){
     const ex=res[0], pr=res[1];
     PRICES=pr||{prices:{}};
     if(ex&&ex.holdings&&!state.holdings.length){
@@ -750,6 +1048,7 @@ function boot(){
       if(ex.prices){ Object.keys(ex.prices).forEach(function(k){ if(!PRICES.prices[k]) PRICES.prices[k]=ex.prices[k]; }); }
     }
     NOTE=res[2]||null;
+    NAMES=(res[3]&&res[3].names)? res[3].names : null;
     applyPrices();
     if($("cash")&&!CASH_TOUCHED) $("cash").value=state.cash||"";
     render();
