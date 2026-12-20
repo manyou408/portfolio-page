@@ -181,6 +181,7 @@
      node signal_card.js signals_public.json COMI          // كارت واحد بس
      node signal_card.js signals_public.json --compact     // سطر لكل إشارة
      node signal_card.js signals_public.json --compact --skip-lead   // من غير الكارت الرئيسي
+     node signal_card.js signals_public.json --json        // نفس البلوك بصيغة JSON (لمولّد الصور)
    عشان القناة والصفحة ما يبقوش نسختين. */
 if (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) {
   const fs = require("fs");
@@ -216,6 +217,11 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       const row = rows.filter(function (r) { return String(r.symbol) === String(c.symbol); })[0] || null;
       return SC.block(c, { record: file.record, session: (file.asof || {}).session_date, names: names, row: row });
     });
+    if (args.indexOf("--json") >= 0) {
+      /* نفس البلوك، بصيغة يقراها أي مولّد صور أو تقرير. */
+      process.stdout.write(JSON.stringify(blocks, null, 1) + "\n");
+      return;
+    }
     if (compactMode) {
       /* سطر لكل إشارة، وتحته عنوان واحد بدل ما نكرر نوع الإشارة على كل سطر.
          --skip-lead بيشيل أول واحدة، لأنها اللي بتتنشر كارت كامل. */
