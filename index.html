@@ -74,8 +74,8 @@
   .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
   #heat{position:relative;height:330px;border-radius:10px;overflow:hidden;background:#0c1014;margin-top:8px}
   .htile{position:absolute;box-sizing:border-box;border:1px solid #0f1216;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.2;padding:2px}
-  .htile .hn{font-size:11px;font-weight:600;color:#eef3f8;max-width:100%;overflow:hidden}
-  .htile .hp{font-size:10px;color:#dfe8f1;opacity:.9}
+  .htile .hn{font-size:11px;font-weight:600;color:#eef3f8;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+  .htile .hp{font-size:10px;color:#dfe8f1;opacity:.9;margin-top:1px}
   .htile.tiny .hn{font-size:9px;font-weight:500}
   .htile.tiny .hp{display:none}
   .heatlegend{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--muted);margin-top:8px}
@@ -166,10 +166,8 @@
     <p class="hint" style="font-size:12.5px;margin:8px 0 0">كل مربع سهم. مساحته على قيمة التداول، ولونه على التغيّر. دوس على أي مربع يفتح صفحة السهم.</p>
     <div id="heat"></div>
     <div class="heatlegend">
-      <span><span class="sw" style="background:rgba(62,207,142,.75)"></span>طالع</span>
-      <span><span class="sw" style="background:#1c232c"></span>ثابت</span>
-      <span><span class="sw" style="background:rgba(255,107,107,.75)"></span>نازل</span>
-      <span>الأغمق = حركة أكبر</span>
+      <span>الأخضر يعني السهم طالع<span class="sw" style="background:rgba(62,207,142,.75)"></span>، والأحمر يعني نازل<span class="sw" style="background:rgba(255,107,107,.75)"></span>، والرمادي يعني مااتحركش<span class="sw" style="background:#1c232c"></span>.</span>
+      <span>وكل ما اللون يغمق، كل ما الحركة كانت أكبر.</span>
     </div>
     <div class="src" id="heatSrc"></div>
   </div>
@@ -184,7 +182,8 @@
 
   <div class="card" id="mktCard">
     <div class="chip">السوق كله</div>
-    <input id="mq" placeholder="ابحث بالاسم العربي أو الرمز" autocomplete="off">
+    <input id="mq" placeholder="ابحث باسم السهم العربي أو الإنجليزي أو الرمز أو لقبه" autocomplete="off" enterkeyhint="go">
+    <div class="hint" style="font-size:11.5px;margin-top:6px">البحث بيفهم العربي والإنجليزي والرمز واللقب زي «كومي» أو «فوري» · Enter بيفتح أول نتيجة.</div>
     <div class="sortbar" id="sortBar" style="margin-top:8px">
       <button type="button" data-sort="move" class="on">أكبر حركة</button>
       <button type="button" data-sort="pct">النسبة</button>
@@ -402,6 +401,37 @@ function nm(sym){ const r=NAMES&&NAMES[sym]; return (r&&(r.ar_verified||r.verifi
 function tick(sym){ return String(sym||"").replace(/\.CA$/,""); }
 function en(sym){ const r=NAMES&&NAMES[sym]; return (r&&r.en)? r.en : null; }
 function label(sym){ return nm(sym) || en(sym) || tick(sym); }
+let NICKS=null;
+function normAr(x){
+  return String(x||"")
+    .replace(/[\u064B-\u0652\u0670\u0640]/g,"")
+    .replace(/[\u0623\u0625\u0622]/g,"\u0627")
+    .replace(/\u0649/g,"\u064A").replace(/\u0629/g,"\u0647")
+    .replace(/\u0624/g,"\u0648").replace(/\u0626/g,"\u064A")
+    .replace(/[\u200e\u200f\u2066-\u2069]/g,"")
+    .replace(/\s+/g," ").trim().toLowerCase();
+}
+function haystack(sym){
+  const parts=[nm(sym)||"", en(sym)||"", tick(sym), String(sym)];
+  const nk=NICKS&&NICKS.symbols? NICKS.symbols[sym]:null;
+  if(nk) parts.push(nk.join(" "));
+  return normAr(parts.join(" "));
+}
+function searchHits(q){
+  const needle=normAr(q);
+  if(!needle) return [];
+  const rows=(MARKET&&MARKET.rows)||[];
+  const out=[];
+  rows.forEach(function(r){
+    const h=haystack(r.symbol);
+    if(h.indexOf(needle)>=0){
+      const starts = normAr(label(r.symbol)).indexOf(needle)===0 || normAr(tick(r.symbol)).indexOf(needle)===0;
+      out.push({row:r, rank: starts?0:1, at:h.indexOf(needle)});
+    }
+  });
+  out.sort(function(a,b){ return a.rank-b.rank || a.at-b.at || (b.row.price*b.row.volume||0)-(a.row.price*a.row.volume||0); });
+  return out.map(function(x){ return x.row; });
+}
 
 function loadState(){
   try{ const o=JSON.parse(localStorage.getItem(KEY)||"null"); if(o&&Array.isArray(o.holdings)) return o; }catch(e){}
@@ -1097,12 +1127,13 @@ function renderHeat(){
     const t=o.it, pct=t.pct||0;
     const a=0.16+0.5*Math.min(Math.abs(pct)/4,1);
     const bg = pct>0? "rgba(62,207,142,"+a.toFixed(2)+")" : (pct<0? "rgba(255,107,107,"+a.toFixed(2)+")" : "#1c232c");
-    const showName = o.w>62 && o.h>34, showPct = o.w>46 && o.h>26;
-    const tiny = o.w<44 || o.h<22;
-    const nmv=nm(t.sym), lab=nmv||tick(t.sym);
-    return '<div class="htile'+(tiny?" tiny":"")+'" data-sym="'+t.sym+'" style="left:'+o.x.toFixed(1)+'px;top:'+o.y.toFixed(1)+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px;background:'+bg+'">'
-      +(showName? '<div class="hn">'+lab+'</div>' : (o.w>30&&o.h>18? '<div class="hn">'+tick(t.sym)+'</div>':""))
-      +(showPct? '<div class="hp ltr">'+(pct>=0?"+":"")+pct.toFixed(1)+'%</div>':"")
+    const fitsBoth = o.w>=66 && o.h>=46;      /* room for two lines of name and the number */
+    const fitsSmall = o.w>=34 && o.h>=20;     /* room for the ticker and the number */
+    const nmv=nm(t.sym);
+    const label = fitsBoth? nmv : (fitsSmall? tick(t.sym) : "");
+    return '<div class="htile" data-sym="'+t.sym+'" style="left:'+o.x.toFixed(1)+'px;top:'+o.y.toFixed(1)+'px;width:'+o.w.toFixed(1)+'px;height:'+o.h.toFixed(1)+'px;background:'+bg+'">'
+      +(label? '<div class="hn">'+label+'</div>' : "")
+      +(fitsSmall? '<div class="hp ltr">'+(pct>=0?"+":"")+pct.toFixed(1)+'%</div>':"")
       +'</div>';
   }).join("");
   box.innerHTML=html;
@@ -1118,13 +1149,8 @@ function renderHeat(){
 function renderTable(){
   if(!MARKET){ return; }
   const rows=(MARKET.rows||[]).slice();
-  const q=MKT_Q.trim().toLowerCase();
-  let list=rows.filter(function(r){
-    if(!q) return true;
-    const nmAr=(NAMES&&NAMES[r.symbol]&&NAMES[r.symbol].ar)||"";
-    const nmEn=(NAMES&&NAMES[r.symbol]&&NAMES[r.symbol].en)||"";
-    return r.symbol.toLowerCase().indexOf(q)>=0 || nmAr.indexOf(MKT_Q.trim())>=0 || nmEn.toLowerCase().indexOf(q)>=0;
-  });
+  const q=MKT_Q.trim();
+  let list = q? searchHits(q) : rows;
   const key=function(r){
     if(MKT_SORT==="pct") return -Math.abs(r.pct);
     if(MKT_SORT==="volume") return -r.volume;
@@ -1146,6 +1172,7 @@ function renderTable(){
     tr.addEventListener("click",function(){ location.href="?symbol="+encodeURIComponent(r.symbol); });
     tb.appendChild(tr);
   });
+  if(!list.length && q){ tb.innerHTML='<tr><td colspan="3" class="hint" style="padding:14px 4px">مفيش سهم بالاسم أو اللقب ده. جرّب جزء من الاسم، أو الرمز زي COMI.</td></tr>'; }
   $("mktSrc").textContent=list.length+" من "+rows.length+" سهم · جلسة "+(MARKET.asof||"—")
     +" · الأسعار والتغير والكمية من نفس مصدر الأسعار، وكل رقم جنبه تاريخ جلسته.";
   document.querySelectorAll("#sortBar button").forEach(function(b){ b.classList.toggle("on", b.dataset.sort===MKT_SORT); });
@@ -1447,6 +1474,11 @@ window.addEventListener("resize",function(){ if(LEVEL!=="simple"&&state.holdings
 /* ---- market controls ---- */
 if($("stkRanges")) $("stkRanges").addEventListener("click",function(e){ const b=e.target.closest("button[data-r]"); if(!b) return; chartRange=b.dataset.r; document.querySelectorAll("#stkRanges button").forEach(function(x){ x.classList.toggle("on", x.dataset.r===chartRange); }); drawStockPage(); });
 if($("mq")) $("mq").addEventListener("input",function(e){ MKT_Q=e.target.value; renderTable(); });
+if($("mq")) $("mq").addEventListener("keydown",function(e){
+  if(e.key!=="Enter") return;
+  const hits=searchHits(MKT_Q);
+  if(hits.length) location.href="?symbol="+encodeURIComponent(hits[0].symbol);
+});
 if($("sortBar")) $("sortBar").addEventListener("click",function(e){ const b=e.target.closest("button[data-sort]"); if(!b) return; MKT_SORT=b.dataset.sort; renderTable(); });
 if($("mktTable")) $("mktTable").addEventListener("click",function(e){ const th=e.target.closest("th[data-sort]"); if(!th) return; MKT_SORT=th.dataset.sort; renderTable(); });
 
@@ -1463,7 +1495,8 @@ function boot(){
   const sgP=fetch("signals_public.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const mkP=loadMarket();
   const lnP=fetch("learn.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
-  Promise.all([exP,prP,noP,naP,sgP,mkP,lnP]).then(function(res){
+  const nkP=fetch("nicknames.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+  Promise.all([exP,prP,noP,naP,sgP,mkP,lnP,nkP]).then(function(res){
     const ex=res[0], pr=res[1];
     PRICES=pr||{prices:{}};
     if(ex&&ex.holdings&&!state.holdings.length){
@@ -1478,6 +1511,7 @@ function boot(){
     SIGNALS=res[4]||null;
     MARKET=res[5]||null;
     LEARN=res[6]||null;
+    NICKS=res[7]||null;
     applyPrices();
     if($("cash")&&!CASH_TOUCHED) $("cash").value=state.cash||"";
     render();
