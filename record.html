@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>السجل — رادار البورصة</title>
+<style>
+:root{--bg:#0b0f14;--card:#121a23;--bd:#22303d;--ink:#f2f6fa;--soft:#c9d6e2;--muted:#8fa3b8;--acc:#4c9aff;--pos:#37d07f;--neg:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 60px}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+a{color:var(--acc);text-decoration:none}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.counts{font-size:16px;font-weight:700;line-height:1.9}
+.note{color:var(--muted);font-size:12.5px;margin-top:6px}
+.row{border-bottom:1px solid var(--bd);padding:12px 0}
+.row:last-child{border-bottom:0}
+.rname{font-size:15px;font-weight:700}
+.rmeta{color:var(--muted);font-size:12px;margin-top:2px}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:8px;font-size:13px}
+.levels b{font-weight:700}
+.hap{font-size:13px;margin-top:8px}
+.open{color:var(--muted)}
+h2{font-size:16px;margin:0 0 8px}
+#disclosure p{font-size:13.5px;color:var(--soft);margin:0 0 10px}
+.foot{color:var(--muted);font-size:11.5px;text-align:center;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>السجل</h1>
+  <div class="sub">كل إشارة اتنشرت هنا، ونتيجتها. مفيش إشارة بتتشال ومفيش رقم بيتعدل بعد النشر. <a href="index.html">رجع للسوق</a></div>
+
+  <div class="card counts" id="counts">…</div>
+
+  <div class="card" id="rows"><div class="note">بنقرا ملف الإشارات…</div></div>
+
+  <div class="card" id="disclosure">
+    <h2>الإفصاح</h2>
+    <p>محدش بيدفع لنا. مفيش وسيط بيدفع لنا عمولة، ومفيش شركة ولا صندوق بيدفع عشان اسمه يظهر على الصفحة، وإحنا مش بناخد فلوس من حد النهاردة. لو ده اتغير في يوم، هيتكتب هنا بنفس حجم الخط ده، مش في سطر صغير في الآخر.</p>
+    <p>الأسعار: إغلاق جلسة يومي من Yahoo Finance، يعني مش سعر لحظي. كل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منها.</p>
+    <p>المحفظة الورقية مش منشورة. بنعرض الإشارة ومستوياتها ونتيجتها، ومش بنقول لحد يشتري إيه.</p>
+    <p>السجل ده مش بنعدله بعد النشر: الإشارة بتفضل بتاريخها زي ما نزلت، والنتيجة بتتضاف عليها. مفيش إشارة بتتشال عشان خسرت.</p>
+    <p>وده مش نصيحة استثمارية ولا توصية شخصية. القرار قرارك.</p>
+  </div>
+
+  <div class="foot">الأرقام من ملف الإشارات المنشور · manyou408.github.io/portfolio-page</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
+const iso=s=>'<span class="ltr">'+String(s||"").replace(/[<>&]/g,"")+'</span>';
+const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
+
+function levelLines(c){
+  const e=c.entry||{}, t1=c.target1, t2=c.target2, st=c.stop||{};
+  return '<div class="levels">'
+    +'<div>منطقة التجميع: <b class="ltr">'+rng(e.from,e.to)+'</b></div>'
+    +'<div>منطقة الوقف: <b class="ltr">'+rng(st.from,st.to)+'</b></div>'
+    +'<div>الهدف الأول: <b class="ltr">'+num(t1)+'</b></div>'
+    +'<div>الهدف التاني: <b class="ltr">'+num(t2)+'</b></div>'
+    +'</div>';
+}
+
+Promise.all([
+  fetch("signals_public.json?t="+Date.now()).then(r=>r.json()),
+  fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
+  fetch("market.json?t="+Date.now()).then(r=>r.json()).catch(()=>null)
+]).then(([sig,names,market])=>{
+  const cards=(sig&&sig.cards)||[];
+  const rec=(sig&&sig.record)||{};
+  const issued=rec.issued!=null?rec.issued:cards.length;
+  const won=rec.hit_target||0, lost=rec.hit_stop||0, open=rec.open!=null?rec.open:cards.length;
+  const closed=won+lost;
+  $("counts").innerHTML = num(issued)+' توصيات اتنشرت · '+num(won)+' وصلوا الهدف · '+num(lost)+' وقفوا · '+num(open)+' لسه مفتوحة'
+    +'<div class="note">'+(closed<20
+      ? 'لسه العدد صغير: '+num(closed)+' إشارة مقفولة بس. أقل من ٢٠ إشارة الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
+      : 'العدد دلوقتي '+num(closed)+' إشارة مقفولة.')+'</div>';
+
+  const rows=cards.map(c=>{
+    const sym=(c.symbol||"").replace(".CA","");
+    const nm=(names&&names[c.symbol]&&names[c.symbol].ar)||c.title||sym;
+    const px=market&&market.rows?market.rows.find(r=>r.symbol===c.symbol):null;
+    return {c, sym, nm, px};
+  }).sort((a,b)=>{
+    const ra=a.c.result&&a.c.result.return_pct, rb=b.c.result&&b.c.result.return_pct;
+    if(ra==null&&rb==null) return 0;
+    if(ra==null) return 1;
+    if(rb==null) return -1;
+    return rb-ra;
+  });
+
+  $("rows").innerHTML = rows.length ? rows.map(({c,sym,nm,px})=>{
+    const d=(c.issued||c.date||(sig.asof&&sig.asof.session_date)||"");
+    const done=c.result&&c.result.return_pct!=null;
+    const hap=done
+      ? '<div class="hap">النتيجة: <b class="ltr">'+(c.result.return_pct>=0?"+":"")+num(c.result.return_pct)+'%</b> — '+(c.result.closed_how||"")+'</div>'
+      : '<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.</div>';
+    return '<div class="row">'
+      +'<div class="rname">'+nm+'</div>'
+      +'<div class="rmeta">'+iso(sym)+' · نزلت '+iso(d)+'</div>'
+      +levelLines(c)
+      +hap
+      +'</div>';
+  }).join("") : '<div class="note">مفيش إشارات منشورة لحد دلوقتي.</div>';
+}).catch(e=>{
+  $("counts").textContent="ملف الإشارات مش راضي يتحمّل.";
+  $("rows").innerHTML='<div class="note">جرّب تحديث الصفحة.</div>';
+});
+</script>
+</body>
+</html>
