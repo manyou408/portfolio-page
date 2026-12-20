@@ -929,21 +929,24 @@ function sigCardHtml(sig){
     }
   }
   const pctLine=[];
-  if(p1!==null) pctLine.push("العائد المحتمل (هدف أول): "+((p1>=0?"+":"")+p1.toFixed(1)+"%"));
-  if(p2!==null) pctLine.push("العائد المحتمل (هدف تاني): "+((p2>=0?"+":"")+p2.toFixed(1)+"%"));
-  if(ps!==null) pctLine.push("الخسارة المحتملة: "+((ps>=0?"+":"")+ps.toFixed(1)+"%"));
+  if(p1!==null) pctLine.push("العائد المحتمل (مسافة) — هدف أول: "+((p1>=0?"+":"")+p1.toFixed(1)+"%"));
+  if(p2!==null) pctLine.push("هدف تاني: "+((p2>=0?"+":"")+p2.toFixed(1)+"%"));
+  if(ps!==null) pctLine.push("الخسارة المحتملة (مسافة) — الوقف: "+((ps>=0?"+":"")+ps.toFixed(1)+"%"));
+  const analysis=pick(sig,["analysis","analysis_text","analysis_ar","note"]);
   return '<div class="sigcard">'
-    +'<div class="sighead"><b>'+name+'</b><span class="hint">'+tick(sig.symbol)+(sig.kind? ' · '+sig.kind:'')+'</span></div>'
-    +'<div class="sigrow"><div>السعر</div><div>'+(price!==null? fmt2(price):"—")+(pdate? ' <span class="hint">'+pdate+'</span>':'')+'</div>'
+    +'<div class="sighead"><b>'+tick(sig.symbol)+'</b><span class="hint">'+name+(sig.kind? ' · '+sig.kind:'')+'</span></div>'
+    +(price!==null? '<div class="hint" style="margin-bottom:6px">السعر '+fmt2(price)+(pdate? ' · '+pdate:'')+'</div>':'')
+    +'<div class="sigrow">'
     +'<div>منطقة التجميع</div><div>'+zoneTxt+'</div>'
     +'<div>الهدف الأول</div><div>'+(t1v!==null? fmt2(t1v):"—")+'</div>'
     +'<div>الهدف الثاني</div><div>'+(t2v!==null? fmt2(t2v):"—")+'</div>'
     +'<div>منطقة الوقف</div><div>'+(stopv!==null? fmt2(stopv):"—")+'</div>'
-    +((pick(sig,["risk_note","risk","risk_line"]))? '<div>المخاطرة</div><div style="text-align:right;direction:rtl">'+pick(sig,["risk_note","risk","risk_line"])+'</div>':'')
+    +((pick(sig,["risk_note","risk","risk_line"]))? '<div>إدارة المخاطرة</div><div style="text-align:right;direction:rtl">'+pick(sig,["risk_note","risk","risk_line"])+'</div>':'')
     +'</div>'
     +'<div class="sigsep"></div>'
     +'<div class="sigpct">'+pctLine.join(" · ")+'</div>'
     +'<div class="src">النسب دي المسافة بين مستويين على الشارت، مش توقع ولا وعد.</div>'
+    +(analysis? '<div class="sigsep"></div><div style="font-size:14px;line-height:1.8">'+String(analysis)+'</div>' : '')
     +recTxt
     +'</div>';
 }
