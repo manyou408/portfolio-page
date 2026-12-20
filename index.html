@@ -34,6 +34,7 @@
   .kv div:nth-child(odd){white-space:nowrap}
   .kv div:nth-child(even){font-variant-numeric:tabular-nums;text-align:left}
   .src{font-size:11px;color:var(--muted);margin-top:6px}
+  .chartSay{font-size:12.5px;line-height:1.7;color:#c8d4e0;margin-bottom:2px}
   .hidden{display:none}
   .warn{background:#2a1d1d;border:1px solid #5a2b2b;border-radius:10px;padding:9px 12px;font-size:13px;margin:10px 0 0;color:#f0d0d0}
   .foot{color:var(--muted);font-size:12px;margin-top:20px;text-align:center}
@@ -128,7 +129,8 @@
     </div>
 
     <div class="card" id="heroChartCard">
-      <div id="heroName" style="font-size:17px;font-weight:700;margin:8px 0 2px">—</div>
+      <div id="heroName" style="font-size:17px;font-weight:700;margin:8px 0 1px;line-height:1.45;overflow-wrap:anywhere">—</div>
+      <div id="heroMeta" style="font-size:13px;font-weight:600;color:#9fb0c0;margin:0 0 2px">—</div>
       <div class="hstats" id="heroStats"></div>
       <div class="ranges" id="heroRanges">
         <button type="button" data-r="1m">شهر</button>
@@ -1417,6 +1419,13 @@ function heroStatsHtml(row){
     +'<div class="st"><b class="ltr '+(row.pct>=0?"pos":"neg")+'">'+(row.pct>=0?"+":"")+row.pct.toFixed(2)+'%</b><span>التغير ('+((row.change>=0?"+":"")+fmt2(row.change))+')</span></div>'
     +'<div class="hsub">مدى الجلسة <span class="ltr">'+range+'</span> · الكمية <span class="ltr">'+Number(row.volume||0).toLocaleString("en-US")+'</span> سهم</div>';
 }
+function chartSay(f,l){
+  const what = heroRange==="1m"? "في آخر شهر"
+             : heroRange==="3m"? "في آخر 3 شهور"
+             : heroRange==="1y"? "في آخر سنة"
+             : "من أول ما عندنا بيانات عنه (<span class=\"ltr\">"+f.d+"</span>) لحد <span class=\"ltr\">"+l.d+"</span>";
+  return "الخط ده سعر السهم "+what+". طالع يعني السهم غالي عن الأول، ونازل يعني رخص.";
+}
 function drawHeroChart(){
   const svg=$("heroChart"), tip=$("heroTip");
   if(!svg||!HERO_SYM) return;
@@ -1435,7 +1444,8 @@ function drawHeroChart(){
   }
   drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:HERO_SYM,fill:true}],{});
   const f=pts[0], l=pts[pts.length-1], chg=(l.v/f.v-1)*100;
-  $("heroChartNote").textContent="شارت سهم واحد، مش المؤشر · من "+f.d+" لـ "+l.d+" · التغير "+((chg>=0?"+":"")+chg.toFixed(1))+"%";
+  $("heroChartNote").innerHTML='<div class="chartSay">'+chartSay(f,l)+'</div>'
+    +'<div style="margin-top:5px">شارت سهم واحد، مش المؤشر · من <span class="ltr">'+f.d+'</span> لـ <span class="ltr">'+l.d+'</span> · التغير <span class="ltr">'+((chg>=0?"+":"")+chg.toFixed(1))+'%</span></div>';
 }
 function heroTopHtml(){
   const card=(SIGNALS&&(SIGNALS.cards||[])[0])||null;
@@ -1488,7 +1498,8 @@ function renderHero(){
   $("heroSaySrc").textContent="جلسة "+rowDate+" · من market.json";
   HERO_SYM=HERO_SYM||featuredSymbol();
   const row=(MARKET.rows||[]).filter(function(r){ return r.symbol===HERO_SYM; })[0]||null;
-  $("heroName").innerHTML=label(HERO_SYM)+(row? ' <span style="font-size:14px;font-weight:600;color:#9fb0c0">· <span class="ltr">'+fmt2(row.price)+'</span> جنيه · <span class="ltr">'+(row.pct>=0?"+":"")+row.pct.toFixed(2)+'%</span></span>' : "");
+  $("heroName").textContent=label(HERO_SYM);
+  $("heroMeta").innerHTML=row? ('<span class="ltr">'+fmt2(row.price)+'</span> جنيه · <span class="ltr '+(row.pct>=0?"pos":"neg")+'">'+(row.pct>=0?"+":"")+row.pct.toFixed(2)+'%</span>') : "";
 
   $("heroStats").innerHTML=heroStatsHtml(row);
   $("heroTopBody").innerHTML=heroTopHtml();
