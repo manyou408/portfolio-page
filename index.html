@@ -64,6 +64,20 @@
   .mt .nm{font-size:13px;line-height:1.5}
   .qname{font-size:11.5px;color:#8b98a6}
   .mt .nm.q{font-size:11.5px;color:#8b98a6;font-weight:400;letter-spacing:.2px}
+  .term{font:inherit;color:#7fb6ff;background:none;border:0;border-bottom:1px dashed rgba(127,182,255,.5);padding:0;cursor:pointer}
+  .terms{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+  .terms .term{border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--ink);background:#141b24}
+  .lesson{display:flex;justify-content:space-between;gap:8px;align-items:center;border:0;border-top:1px solid var(--line);padding:10px 0;font-size:13.5px;cursor:pointer;width:100%;background:none;color:var(--ink);font-family:inherit;text-align:right}
+  .lesson .min{font-size:11px;color:var(--muted);white-space:nowrap}
+  .sheet{position:fixed;inset:0;background:rgba(6,9,13,.74);display:flex;align-items:flex-end;z-index:80}
+  .sheet.hidden{display:none}
+  .sheetbox{background:#171c23;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;padding:20px 16px 30px;max-height:84vh;overflow:auto;width:100%;max-width:680px;margin:0 auto;position:relative}
+  .sheetx{position:absolute;top:8px;left:10px;background:none;border:0;color:var(--muted);font-size:24px;line-height:1;cursor:pointer}
+  .sheet h3{margin:0 0 2px;font-size:17px}
+  .sheet .en{font-size:11px;color:var(--muted);letter-spacing:.4px;margin-bottom:10px}
+  .sheet p{margin:0 0 8px;font-size:14.5px;line-height:1.8}
+  .sheet ol{margin:6px 0 0;padding-inline-start:20px}
+  .sheet ol li{margin-bottom:10px;font-size:14px;line-height:1.8}
   .mt th:nth-child(2),.mt td:nth-child(2),.mt th:nth-child(3),.mt td:nth-child(3){text-align:left;width:21%}
   .sortbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
   .sortbar button{width:auto;flex:0 0 auto;padding:6px 10px;font-size:12px;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;cursor:pointer}
@@ -137,6 +151,14 @@
     <div class="src" id="sigTopSrc"></div>
   </div>
 
+  <div class="card" id="learnCard">
+    <div class="chip">اتعلم من الصفر</div>
+    <p class="hint" style="font-size:13.5px;margin:9px 0 0">أي مصطلح في الصفحة تقدر تدوس عليه وتلاقي جملتين بالبلدي تفهمهم من غير ما تسأل حد. والدروس تحت، دقيقتين للدرس، والأرقام فيها بتتحسب على أسهمك انت.</p>
+    <div class="terms" id="learnTerms"></div>
+    <div id="learnLessons"></div>
+    <div class="src" id="learnSrc"></div>
+  </div>
+
   <div class="card" id="mktCard">
     <div class="chip">السوق كله</div>
     <input id="mq" placeholder="ابحث بالاسم العربي أو الرمز" autocomplete="off">
@@ -173,7 +195,7 @@
     <div id="midCard" class="hidden">
       <div class="card">
         <div class="chip">بالسهم</div>
-        <table id="positions"><thead><tr><th>السهم</th><th>الكمية</th><th>القيمة</th><th>الوزن</th><th>الفرق</th></tr></thead><tbody></tbody></table>
+        <table id="positions"><thead><tr><th>السهم</th><th>الكمية</th><th>القيمة</th><th><button type="button" class="term" data-term="weight">الوزن</button></th><th>الفرق</th></tr></thead><tbody></tbody></table>
         <p class="src" id="positionsSrc">الوزن من إجمالي المحفظة (أسهم + كاش). القيمة بسعر آخر إغلاق، ومكتوب جنب كل سهم تاريخه.</p>
       </div>
       <div class="card">
@@ -259,7 +281,7 @@
       </div>
 
       <div class="card">
-        <div class="chip">التقلّب وأقصى هبوط وبيتا</div>
+        <div class="chip"><button type="button" class="term" data-term="volatility">التقلّب</button> · <button type="button" class="term" data-term="maxdd">أقصى هبوط</button> · <button type="button" class="term" data-term="beta">بيتا</button></div>
         <p class="src">الأرقام دي محتاجة سلسلة أسعار، والصفحة مش بتنزّل تاريخ من عندها. لو لصقت تواريخك، بتحسب منها وخلاص — مفيش بعت ولا تخزين. لو ناقصة، بتقول ناقص كام يوم.</p>
         <details>
           <summary>الصق تاريخ الأسعار</summary>
@@ -286,7 +308,7 @@
           <li><strong>التضخم:</strong> مش بنحسب عائد حقيقي من عندنا؛ النسبة اللي تكتبها إنت هي اللي تتحسب.</li>
           <li><strong>الكاش:</strong> بيدخل في أوزان المحفظة، ومش بيدخل في العائد (مفيش له تكلفة شراء).</li>
           <li><strong>العملة:</strong> الصفحة مش بتحوّل عملات. محفظة بأكتر من عملة تتعمل أداة لكل عملة.</li>
-          <li><strong>التوزيعات والتجزئة:</strong> لو حصل تجزئة، اكتب سعر ما بعد التجزئة وعدّل الكمية. أي حركة يوم أكبر من 35% في سلسلة ملزوقة بتستبعد ومكتوب اسمها.</li>
+          <li><strong><button type="button" class="term" data-term="dividend">التوزيعات</button> والتجزئة:</strong> لو حصل تجزئة، اكتب سعر ما بعد التجزئة وعدّل الكمية. أي حركة يوم أكبر من 35% في سلسلة ملزوقة بتستبعد ومكتوب اسمها.</li>
         </ul>
       </div>
     </div>
@@ -636,7 +658,7 @@ function renderRisk(){
       let cov=0, vari=0, varp=0;
       for(let i=0;i<both.length;i++){ cov+=(pv[i]-mp)*(iv[i]-mi); varp+=(pv[i]-mp)*(pv[i]-mp); vari+=(iv[i]-mi)*(iv[i]-mi); }
       const beta=cov/vari, corr=cov/Math.sqrt(varp*vari);
-      list.push('<div class="kv"><div>بيتا مقابل المؤشر</div><div>'+beta.toFixed(2)+'</div></div>'
+      list.push('<div class="kv"><div><button type="button" class="term" data-term="beta">بيتا</button> مقابل المؤشر</div><div>'+beta.toFixed(2)+'</div></div>'
         +'<div class="kv"><div>ارتباط</div><div>'+corr.toFixed(2)+'</div></div>'
         +'<p class="src">على '+both.length+' يوم مشترك بين محفظتك والمؤشر.</p>');
     } else {
@@ -1362,7 +1384,8 @@ function boot(){
   const naP=fetch("names.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const sgP=fetch("signals_public.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const mkP=loadMarket();
-  Promise.all([exP,prP,noP,naP,sgP,mkP]).then(function(res){
+  const lnP=fetch("learn.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+  Promise.all([exP,prP,noP,naP,sgP,mkP,lnP]).then(function(res){
     const ex=res[0], pr=res[1];
     PRICES=pr||{prices:{}};
     if(ex&&ex.holdings&&!state.holdings.length){
@@ -1376,12 +1399,170 @@ function boot(){
     NAMES=(res[3]&&res[3].names)? res[3].names : null;
     SIGNALS=res[4]||null;
     MARKET=res[5]||null;
+    LEARN=res[6]||null;
     applyPrices();
     if($("cash")&&!CASH_TOUCHED) $("cash").value=state.cash||"";
     render();
+    renderLearn();
   });
 }
+
+/* ---- learning pillar: terms and two-minute lessons ---- */
+let LEARN=null;
+function _mean(a){ return a.reduce((x,y)=>x+y,0)/a.length; }
+function _sd(a){ const m=_mean(a); return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/(a.length-1)); }
+function histStats(sym){
+  if(!HIST||!HIST.symbols||!HIST.dates||!HIST.symbols[sym]) return null;
+  const p=HIST.symbols[sym], mk=HIST.market||[], ds=HIST.dates;
+  const r=[], rm=[];
+  for(let i=1;i<p.length;i++){
+    const a=p[i-1], b=p[i];
+    r.push((a>0&&b>0&&isFinite(a)&&isFinite(b))? b/a-1 : null);
+    const x=mk[i-1], y=mk[i];
+    rm.push((x>0&&y>0&&isFinite(x)&&isFinite(y))? y/x-1 : null);
+  }
+  const clean=r.filter(v=>v!==null);
+  const vol = clean.length>20? _sd(clean)*Math.sqrt(252)*100 : null;
+  let peak=-Infinity, dd=0, ddFrom=null, peakDate=null;
+  for(let i=0;i<p.length;i++){
+    const v=p[i]; if(!(v>0)) continue;
+    if(v>peak){ peak=v; peakDate=ds[i]; }
+    const d=(peak-v)/peak;
+    if(d>dd){ dd=d; ddFrom=peakDate; }
+  }
+  const pairs=[]; for(let i=0;i<r.length;i++){ if(r[i]!==null&&rm[i]!==null) pairs.push([r[i],rm[i]]); }
+  let beta=null;
+  if(pairs.length>20){
+    const mx=_mean(pairs.map(q=>q[1])), my=_mean(pairs.map(q=>q[0]));
+    let cov=0, vx=0; pairs.forEach(function(q){ cov+=(q[0]-my)*(q[1]-mx); vx+=(q[1]-mx)*(q[1]-mx); });
+    beta = vx? cov/vx : null;
+  }
+  const mclean=rm.filter(v=>v!==null);
+  return {vol:vol, dd:dd*100, ddFrom:ddFrom, beta:beta,
+          mktvol:(mclean.length>20? _sd(mclean)*Math.sqrt(252)*100 : null),
+          from:ds[0], to:ds[ds.length-1]};
+}
+function learnVars(){
+  const c=compute(), out={};
+  const withHist=c.rows.filter(function(r){ return r.priced && HIST && HIST.symbols && HIST.symbols[r.sym]; })
+                      .sort(function(a,b){ return b.value-a.value; });
+  let sym=null, qty=null, value=null, weight=null, price=null, pct=null, fallback=false;
+  if(withHist.length){
+    const r=withHist[0]; sym=r.sym; qty=r.qty; value=r.value; weight=r.weight; price=r.price;
+  } else if(MARKET && MARKET.rows && HIST && HIST.symbols){
+    const mk=MARKET.rows.filter(function(r){ return HIST.symbols[r.symbol]; })
+                        .sort(function(a,b){ return (b.price*b.volume||0)-(a.price*a.volume||0); });
+    if(mk.length){ sym=mk[0].symbol; price=mk[0].price; pct=mk[0].pct; fallback=true; }
+  }
+  if(!sym) return null;
+  const st=histStats(sym)||{};
+  const p=PRICES&&PRICES.prices? PRICES.prices[sym]:null;
+  if(pct===null){ pct = (p&&p.pct!==undefined)? p.pct : null; }
+  out.sym=sym;
+  out.name=label(sym);
+  out.fallback=fallback;
+  out.session=(MARKET&&MARKET.asof)||(PRICES&&PRICES.asof)||st.to||"—";
+  out.price=(price!==null&&isFinite(price))? fmt2(price) : "—";
+  out.pct=(pct===null||pct===undefined)? "من غير تغيّر مسجّل" : ((pct>=0?"+":"")+Number(pct).toFixed(2)+"%");
+  out.qty=qty? money(qty) : null;
+  out.value=value? money(value) : null;
+  out.weight=(weight!==null&&weight!==undefined)? weight.toFixed(1)+"%" : null;
+  out.weight1=(weight!==null&&weight!==undefined)? (weight*0.01).toFixed(2)+"%" : null;
+  out.vol=(st.vol!==null&&st.vol!==undefined)? st.vol.toFixed(1)+"%" : null;
+  out.dailyvol=(st.vol)? (st.vol/Math.sqrt(252)).toFixed(2)+"%" : null;
+  out.mktvol=(st.mktvol)? st.mktvol.toFixed(1)+"%" : null;
+  out.dd=(st.dd!==null&&st.dd!==undefined)? st.dd.toFixed(1)+"%" : null;
+  out.beta=(st.beta!==null&&st.beta!==undefined)? st.beta.toFixed(2) : null;
+  out.from=st.from||"—";
+  out.limitup=(price&&isFinite(price))? fmt2(price*1.02)+" جنيه" : "—";
+  return out;
+}
+function fillTpl(t,v){
+  return String(t).replace(/\{(\w+)\}/g,function(m,k){
+    const x=v[k];
+    return (x===null||x===undefined)? "—" : x;
+  });
+}
+function renderLearn(){
+  if(!LEARN){ return; }
+  const tw=$("learnTerms"), lw=$("learnLessons");
+  if(tw){
+    tw.innerHTML=(LEARN.terms||[]).map(function(t){
+      return '<button type="button" class="term" data-term="'+t.id+'">'+t.ar+'</button>';
+    }).join("");
+  }
+  if(lw){
+    lw.innerHTML=(LEARN.lessons||[]).map(function(l){
+      return '<button type="button" class="lesson" data-lesson="'+l.id+'"><span>'+l.title+'</span><span class="min">دقيقتين ›</span></button>';
+    }).join("");
+  }
+  const ls=$("learnSrc");
+  if(ls){ ls.textContent="الدروس والأرقام من تاريخ الأسعار في الصفحة ("+((HIST&&HIST.asof)||"—")+") ومحفظتك انت · مفيش نصايح، شرح بس."; }
+}
+function openSheet(html){
+  $("sheetBody").innerHTML=html;
+  $("sheet").classList.remove("hidden");
+  document.body.style.overflow="hidden";
+}
+function closeSheet(){
+  $("sheet").classList.add("hidden");
+  $("sheetBody").innerHTML="";
+  document.body.style.overflow="";
+}
+function termSheet(id){
+  if(!LEARN) return;
+  const t=(LEARN.terms||[]).filter(function(x){ return x.id===id; })[0];
+  if(!t) return;
+  const lessons=(LEARN.lessons||[]).filter(function(l){ return (l.terms||[]).indexOf(id)>=0; });
+  openSheet('<h3 id="sheetTitle">'+t.ar+'</h3><div class="en">'+t.en+'</div>'
+    +'<p>'+t.s1+'</p><p>'+t.s2+'</p>'
+    +(lessons.length? '<div class="src" style="margin-top:12px">بيتشرح في: '+lessons.map(function(l){ return '<button type="button" class="term" data-lesson="'+l.id+'">'+l.title+'</button>'; }).join(" · ")+'</div>' : ''));
+}
+function lessonSheet(id){
+  if(!LEARN) return;
+  const l=(LEARN.lessons||[]).filter(function(x){ return x.id===id; })[0];
+  if(!l) return;
+  const v=learnVars();
+  let head='<h3 id="sheetTitle">'+l.title+'</h3><div class="en">دقيقتين</div>';
+  if(!v){
+    openSheet(head+'<p>مفيش أسعار متحمّلة دلوقتي، فالدرس محتاج الصفحة تكون فتحت مرة واحدة كاملة. اقفل وافتح الدرس تاني.</p>');
+    return;
+  }
+  if(!HIST){
+    openSheet(head+'<p>تاريخ الأسعار لسه بيتحمّل. اقفل وافتح الدرس تاني بعد ثانية.</p>');
+    return;
+  }
+  let body='<ol>'+l.steps.map(function(st){
+    let txt=fillTpl(st,v);
+    return '<li>'+txt+'</li>';
+  }).join("")+'</ol>';
+  body+='<div class="src" style="margin-top:12px">المثال على '+v.name+' ('+tick(v.sym)+')'
+    +(v.fallback? ' — سهم من السوق، لأن محفظتك فاضية' : ' — أكبر سهم في محفظتك')
+    +'. أرقام التقلّب وأقصى تراجع وبيتا محسوبة من history.json من '+v.from+' لـ'+v.session+'.</div>';
+  if((l.terms||[]).length){
+    body+='<div class="terms">'+l.terms.map(function(tid){
+      const t=(LEARN.terms||[]).filter(function(x){ return x.id===tid; })[0];
+      return t? '<button type="button" class="term" data-term="'+t.id+'">'+t.ar+'</button>' : "";
+    }).join("")+'</div>';
+  }
+  openSheet(head+body);
+}
+document.addEventListener("click",function(e){
+  const t=e.target.closest? e.target.closest("[data-term]"):null;
+  if(t){ e.preventDefault(); termSheet(t.getAttribute("data-term")); return; }
+  const l=e.target.closest? e.target.closest("[data-lesson]"):null;
+  if(l){ e.preventDefault(); lessonSheet(l.getAttribute("data-lesson")); return; }
+  if(e.target && e.target.id==="sheet"){ closeSheet(); }
+});
+document.addEventListener("keydown",function(e){ if(e.key==="Escape" && !$("sheet").classList.contains("hidden")) closeSheet(); });
+
 boot();
 </script>
+<div id="sheet" class="sheet hidden">
+  <div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button type="button" class="sheetx" id="sheetX" aria-label="اقفل">×</button>
+    <div id="sheetBody"></div>
+  </div>
+</div>
 </body>
 </html>
