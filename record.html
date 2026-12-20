@@ -71,7 +71,7 @@ const iso=s=>'<span class="ltr">'+String(s||"").replace(/[<>&]/g,"")+'</span>';
 const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
 const day=d=>String(d||"").slice(0,10);
 const AR_MONTH=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-const ACT={BUY:"شراء",WAIT:"انتظار",SELL:"بيع"};
+const ACT={BUY:"شراء",WAIT:"انتظار",HOLD:"إمساك",SELL:"بيع"};
 function arDate(iso){
   const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||"")); if(!m) return String(iso||"");
   return Number(m[3])+" "+AR_MONTH[Number(m[2])-1]+" "+m[1];
@@ -130,7 +130,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   $("counts").innerHTML=stat(buys.length,'شراء في السجل')
     +stat(buysPub,'ليها وقت نشر مسجّل')
     +stat(buysRec,'معاد بناؤها من غير وقت نشر')
-    +stat(waits.length+holds.length+others,'قرارات انتظار أو إمساك')
+    +stat(waits.length+holds.length+others,'قرار انتظار أو إمساك')
     +'<div class="note" style="grid-column:1/-1">'
       +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
       +(buysPub===0
