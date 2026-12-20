@@ -69,6 +69,7 @@ const iso=s=>'<span class="ltr">'+String(s||"").replace(/[<>&]/g,"")+'</span>';
 const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
 const day=d=>String(d||"").slice(0,10);
 const AR_MONTH=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const ACT={BUY:"شراء",WAIT:"انتظار",SELL:"بيع"};
 function arDate(iso){
   const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||"")); if(!m) return String(iso||"");
   return Number(m[3])+" "+AR_MONTH[Number(m[2])-1]+" "+m[1];
@@ -79,7 +80,7 @@ function levelLines(s){
     +'<div>منطقة التجميع: <b class="ltr">'+rng(s.entry_low,s.entry_high)+'</b></div>'
     +'<div>الوقف: <b class="ltr">'+num(s.invalidation)+'</b></div>'
     +'<div>الهدف الأول: <b class="ltr">'+num(s.target1)+'</b></div>'
-    +'<div>السعر وقت النشر: <b class="ltr">'+num(s.price)+'</b></div>'
+    +'<div>سعر الجلسة: <b class="ltr">'+num(s.price)+'</b></div>'
     +'</div>'+(s.stop_basis?'<div class="basis">الوقف محسوب على: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>':'');
 }
 
@@ -139,7 +140,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       : '<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+'</div>';
     return '<div class="row">'
       +'<div class="rname">'+nm+'</div>'
-      +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+String(s.action).replace(/[<>&]/g,""):'')+'</div>'
+      +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+(ACT[String(s.action).toUpperCase()]||String(s.action).replace(/[<>&]/g,"")):'')+'</div>'
       +levelLines(s)
       +hap
       +'</div>';
