@@ -138,3 +138,20 @@
 
   return { block: block, text: text, MIN_CLOSED: MIN_CLOSED };
 });
+
+/* CLI: أي لغة تقدر تنادي نفس الدالة.
+     node signal_card.js signals_public.json        // نص كل الكروت، مفصولة بسطر فاضي
+     node signal_card.js signals_public.json COMI   // كارت واحد بس
+   عشان القناة والصفحة ما يبقوش نسختين. */
+if (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) {
+  const fs = require("fs");
+  const SC = module.exports;
+  const file = JSON.parse(fs.readFileSync(process.argv[2] || "signals_public.json", "utf8"));
+  const only = process.argv[3] ? String(process.argv[3]).toUpperCase() : null;
+  const cards = (file.cards || []).filter(function (c) {
+    return !only || String(c.symbol || "").toUpperCase().indexOf(only) === 0;
+  });
+  process.stdout.write(cards.map(function (c) {
+    return SC.text(SC.block(c, { record: file.record, session: (file.asof || {}).session_date }));
+  }).join("\n\n") + "\n");
+}
