@@ -1314,10 +1314,10 @@ function sigCardHtml(card){
     +'<div class="hint" style="margin-bottom:6px">السعر '+((price!==null)? fmt2(price):"—")+(session? " · "+session:"")
       +((entryPrice!==null)? ' · سعر حساب المستويات '+fmt2(entryPrice):'')+'</div>'
     +'<div class="sigrow">'
-    +'<div>منطقة التجميع</div><div>'+zoneTxt+'</div>'
-    +'<div>الهدف الأول</div><div>'+(t1!==null? fmt2(t1):"—")+'</div>'
-    +'<div>الهدف الثاني</div><div>'+(t2!==null? fmt2(t2):"—")+'</div>'
-    +'<div>منطقة الوقف</div><div>'+stopTxt+'</div>'
+    +'<div>'+ct("منطقة التجميع")+'</div><div>'+zoneTxt+'</div>'
+    +'<div>'+ct("الهدف الأول")+'</div><div>'+(t1!==null? fmt2(t1):"—")+'</div>'
+    +'<div>'+ct("الهدف الثاني")+'</div><div>'+(t2!==null? fmt2(t2):"—")+'</div>'
+    +'<div>'+ct("منطقة الوقف")+'</div><div>'+stopTxt+'</div>'
     +(trigger? '<div>إدارة المخاطرة</div><div style="text-align:right;direction:rtl">'+trigger+'</div>':'')
     +'</div>'
     +'<div class="sigsep"></div>'
@@ -1447,6 +1447,8 @@ function drawHeroChart(){
   $("heroChartNote").innerHTML='<div class="chartSay">'+chartSay(f,l)+'</div>'
     +'<div style="margin-top:5px">شارت سهم واحد، مش المؤشر · من <span class="ltr">'+f.d+'</span> لـ <span class="ltr">'+l.d+'</span> · التغير <span class="ltr">'+((chg>=0?"+":"")+chg.toFixed(1))+'%</span></div>';
 }
+const CARD_TERMS={"منطقة التجميع":"accum","الهدف الأول":"target1","الهدف التاني":"target2","الهدف الثاني":"target2","منطقة الوقف":"stop","الوقف":"stop"};
+function ct(txt){ const id=CARD_TERMS[txt]; return id? '<button type="button" class="term" data-term="'+id+'">'+txt+'</button>' : txt; }
 function heroTopHtml(){
   const card=(SIGNALS&&(SIGNALS.cards||[])[0])||null;
   const rows=(MARKET&&MARKET.rows)||[];
@@ -1478,10 +1480,10 @@ function heroTopHtml(){
     }
     return '<div style="font-size:16px;font-weight:700;margin:8px 0 2px">'+label(sym)+' <span class="hint">'+tick(sym)+'</span></div>'
       +'<div style="font-size:14px;line-height:1.85;margin:4px 0 8px">'+(row? rowSentence(row) : "")+'</div>'
-      +'<div class="sigrow"><div>منطقة التجميع</div><div class="ltr">'+zone+'</div>'
-      +'<div>الهدف الأول</div><div class="ltr">'+(t1!==null? fmt2(t1):"—")+'</div>'
-      +'<div>الهدف التاني</div><div class="ltr">'+(t2!==null? fmt2(t2):"—")+'</div>'
-      +'<div>منطقة الوقف</div><div class="ltr">'+stop+'</div></div>'
+      +'<div class="sigrow"><div>'+ct("منطقة التجميع")+'</div><div class="ltr">'+zone+'</div>'
+      +'<div>'+ct("الهدف الأول")+'</div><div class="ltr">'+(t1!==null? fmt2(t1):"—")+'</div>'
+      +'<div>'+ct("الهدف التاني")+'</div><div class="ltr">'+(t2!==null? fmt2(t2):"—")+'</div>'
+      +'<div>'+ct("منطقة الوقف")+'</div><div class="ltr">'+stop+'</div></div>'
       +(recTxt? '<div class="sigrec">'+recTxt+'</div>':'')
 '';;
   }
