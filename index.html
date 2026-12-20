@@ -1485,7 +1485,7 @@ function renderHero(){
   if(!MARKET) return;
   $("heroSay").textContent=heroSentence();
   const rowDate=(MARKET.asof||"").slice(0,10);
-  $("heroSaySrc").textContent="من market.json · جلسة "+rowDate+" · وكل رقم في الصفحة مكتوب جنبه جلسته.";
+  $("heroSaySrc").textContent="جلسة "+rowDate+" · من market.json";
   HERO_SYM=HERO_SYM||featuredSymbol();
   const row=(MARKET.rows||[]).filter(function(r){ return r.symbol===HERO_SYM; })[0]||null;
   $("heroName").innerHTML=label(HERO_SYM)+(row? ' <span style="font-size:14px;font-weight:600;color:#9fb0c0">· <span class="ltr">'+fmt2(row.price)+'</span> جنيه · <span class="ltr">'+(row.pct>=0?"+":"")+row.pct.toFixed(2)+'%</span></span>' : "");
