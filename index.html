@@ -266,7 +266,8 @@ let state={cash:0,holdings:[]};
 let PRICES=null, NOTE=null, NAMES=null, LEVEL="simple", EXAMPLE=false, EDITING=false;
 function nm(sym){ const r=NAMES&&NAMES[sym]; return (r&&r.verified&&r.ar)? r.ar : null; }
 function tick(sym){ return String(sym||"").replace(/\.CA$/,""); }
-function label(sym){ return nm(sym) || tick(sym); }
+function en(sym){ const r=NAMES&&NAMES[sym]; return (r&&r.en)? r.en : null; }
+function label(sym){ return nm(sym) || en(sym) || tick(sym); }
 
 function loadState(){
   try{ const o=JSON.parse(localStorage.getItem(KEY)||"null"); if(o&&Array.isArray(o.holdings)) return o; }catch(e){}
@@ -317,7 +318,7 @@ function compute(){
 /* ---- level 1: three plain sentences, no terms ---- */
 function simpleSentences(c){
   const n=c.rows.length;
-  const names=c.rows.map(h=>label(h.sym));
+  const names=c.rows.map(h=>nm(h.sym)||tick(h.sym));
   const nameTxt = n<=4? names.join(" و") : names.slice(0,4).join(" و")+" وغيرهم";
   const cashTxt=c.cash? " و"+money(c.cash)+" جنيه كاش":"";
   const s1="محفظتك فيها "+n+(n===1?" سهم":" أسهم")+" ("+nameTxt+")"+cashTxt+".";
@@ -350,11 +351,11 @@ function renderMid(c){
   const tb=$("positions").querySelector("tbody"); tb.innerHTML="";
   c.rows.forEach(r=>{
     const tr=document.createElement("tr");
-    const known=!!nm(r.sym);
-    tr.innerHTML='<td>'+(known? nm(r.sym) : '<span class="muted">'+tick(r.sym)+'</span>')
+    const known=!!nm(r.sym), eng=en(r.sym);
+    tr.innerHTML='<td>'+(known? nm(r.sym) : (eng? eng : '<span class="muted">'+tick(r.sym)+'</span>'))
       +' <button type="button" class="mini" data-sym="'+r.sym+'">شارت</button>'
       +'<div class="hint">'+tick(r.sym)+(r.sector? ' · '+r.sector : '')+'</div>'
-      +(known? '' : '<div class="hint">اسم الشركة مش متحقق من البورصة</div>')+'</td>'
+      +(known? '' : '<div class="hint">'+(eng? 'الاسم الإنجليزي من السكانر · الاسم العربي مش متحقق من البورصة' : 'من غير اسم متحقق')+'</div>')+'</td>'
       +'<td class="num">'+money(r.qty)+'</td>'
       +'<td class="num">'+(r.priced? money(r.value)+'<div class="hint">'+r.date+'</div>' : '<span class="muted">مفيش سعر</span>')+'</td>'
       +'<td class="num">'+(r.weight===null?'—':r.weight.toFixed(1)+'%')+'</td>'
@@ -374,7 +375,7 @@ function renderMid(c){
     : (c.top3>=40? "تركيز متوسط" : "توزيع معقول"));
   let html="";
   html+='<div>عدد الأسهم</div><div>'+c.rows.length+(c.missing.length? ' ('+c.missing.length+' من غير سعر)':'')+'</div>';
-  if(big) html+='<div>أكبر سهم</div><div>'+label(big.sym)+' — '+bigShare.toFixed(1)+'% من قيمة الأسهم</div>';
+  if(big) html+='<div>أكبر سهم</div><div>'+(nm(big.sym)||en(big.sym)||tick(big.sym))+' — '+bigShare.toFixed(1)+'% من قيمة الأسهم</div>';
   html+='<div>أعلى 3 أسهم</div><div>'+c.top3.toFixed(1)+'% من قيمة الأسهم</div>';
   if(c.cash) html+='<div>كاش</div><div>'+cashShare.toFixed(1)+'% من المحفظة</div>';
   html+='<div>الحكم</div><div>'+verdict+'</div>';
@@ -423,17 +424,17 @@ function renderExpert(c){
 function verdictSentence(c){
   if(!c.priced.length) return "مفيش سهم بسعر، فمفيش حاجة تتقاس. اكتب السعر أو استنى آخر إغلاق.";
   const worst=c.priced.reduce((a,r)=>r.pnl<a.pnl?r:a,c.priced[0]);
-  const drag=worst.pnl<0? ('أكبر شد لتحت '+label(worst.sym)+' بـ '+money(Math.abs(worst.pnl))+' جنيه') : "مفيش سهم خاسر دلوقتي";
+  const drag=worst.pnl<0? ('أكبر شد لتحت '+(nm(worst.sym)||tick(worst.sym))+' بـ '+money(Math.abs(worst.pnl))+' جنيه') : "مفيش سهم خاسر دلوقتي";
   const biggest=c.byValue[0];
   const start=parseFloat($("idxStart").value), now=parseFloat($("idxNow").value);
   const bench=(start>0&&now>0&&c.ret!==null)? ('، ومحفظتك '+pct(c.ret)+' مقابل المؤشر '+pct((now/start-1)*100)) : "";
   const cashPart=c.cash? (' وكاش '+money(c.cash)+' جنيه ('+pctPlain(c.equity? c.cash/c.equity*100 : 0)+' من المحفظة)') : "";
   const miss=c.missing.length? (' · '+c.missing.length+' سهم من غير سعر ومش داخل في الحساب ('+c.missing.join("، ")+')') : "";
   if(c.priced.length<=2){
-    return 'المحفظة كلها في '+c.priced.length+' أسهم ('+c.priced.map(r=>label(r.sym)).join(" و")+')'+cashPart+' — مفيش تنويع، و'+drag+bench+miss+'.';
+    return 'المحفظة كلها في '+c.priced.length+' أسهم ('+c.priced.map(r=>nm(r.sym)||tick(r.sym)).join(" و")+')'+cashPart+' — مفيش تنويع، و'+drag+bench+miss+'.';
   }
   const conc=c.top3>=60? "تركيز عالي" : (c.top3>=40? "تركيز متوسط" : "توزيع معقول");
-  return c.priced.length+' أسهم'+cashPart+'، أعلى 3 أسماء '+c.top3.toFixed(0)+'% من قيمة الأسهم ('+conc+') وأكبرهم '+label(biggest.sym)+' '+(biggest.value/c.totalValue*100).toFixed(0)+'% من قيمة الأسهم، و'+drag+bench+miss+'.';
+  return c.priced.length+' أسهم'+cashPart+'، أعلى 3 أسماء '+c.top3.toFixed(0)+'% من قيمة الأسهم ('+conc+') وأكبرهم '+(nm(biggest.sym)||tick(biggest.sym))+' '+(biggest.value/c.totalValue*100).toFixed(0)+'% من قيمة الأسهم، و'+drag+bench+miss+'.';
 }
 
 /* ---- history-based figures: only from series the visitor pastes ---- */
@@ -764,7 +765,8 @@ function renderStock(){
   const lastP=pts.length? pts[pts.length-1] : null;
   const firstP=pts.length? pts[0] : null;
   const chg=(pts.length>1&&firstP.v)? (lastP.v/firstP.v-1)*100 : null;
-  head.innerHTML="<span><b>"+(nm(sym)||tick(sym))+"</b> <span class=\"hint\">"+tick(sym)+"</span> "+(lastP? fmt2(lastP.v)+" جنيه":"")+"</span>"
+  const cname=nm(sym)||en(sym)||null;
+  head.innerHTML="<span><b>"+(cname||tick(sym))+"</b> "+(cname? '<span class="hint">'+tick(sym)+'</span> ':"")+(lastP? fmt2(lastP.v)+" جنيه":"")+"</span>"
     +"<span>"+(chg===null? "" : (chg>=0?"+":"")+chg.toFixed(1)+"% خلال الفترة")+"</span>";
   if(pts.length<2){
     drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:sym}],{empty:"الفترة دي فيها "+pts.length+" يوم بس — مش كفاية لرسم خط"});
@@ -827,7 +829,7 @@ function renderPortfolio(){
     +"<div style=\"margin-top:6px\">السوق هنا متوسط متساوي الأوزان من نفس الأسهم اللي بنتابعها، مش مؤشر EGX30 — تاريخ المؤشر مش منشور من المصدر اللي بنستخدمه.</div>"
     +(s.missing.length? "<div style=\"margin-top:6px\">مش داخل في الخط (مفيش تاريخ عندنا): "+s.missing.join("، ")+"</div>":"");
 }
-const CHARTS_ON=false;   /* flipped on when history.json is published */
+const CHARTS_ON=true;
 function renderCharts(){
   if(!CHARTS_ON){ const a=$("chartCard"),b=$("pfCard"); if(a)a.classList.add("hidden"); if(b)b.classList.add("hidden"); return; }
   if(LEVEL==="simple"||!state.holdings.length) return;

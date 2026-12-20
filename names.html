@@ -14,7 +14,7 @@
   h2{font-size:16px;margin:22px 0 8px}
   .sub{color:var(--muted);font-size:14px;margin-bottom:16px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
-  .big{font-size:28px;font-weight:700;margin:0}
+  .big{font-size:26px;font-weight:700;margin:0}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px}
   .kv div:nth-child(even){font-variant-numeric:tabular-nums}
   table{width:100%;border-collapse:collapse;font-size:13px}
@@ -30,7 +30,7 @@
 </head>
 <body><div class="wrap">
   <h1>أسماء الأسهم — التحقق</h1>
-  <div class="sub">الأسماء هنا من قائمة البورصة المصرية المنشورة على موقعها، مربوطة بالرمز عن طريق كود رويترز اللي البورصة نفسها بتكتبه في صفحة كل شركة. مفيش اسم مكتوب من عندنا.</div>
+  <div class="sub">كل صف بيقول اسمه جاي منين. الاسم العربي بننشره بس لما صفحة البورصة المصرية نفسها تأكده. الاسم الإنجليزي من نفس السكانر اللي بيجيب قائمة الرموز، ومكتوب جنبه إنه منه.</div>
 
   <div class="card">
     <p class="big" id="rate">—</p>
@@ -39,7 +39,7 @@
   </div>
 
   <div class="card">
-    <h2 style="margin-top:0">الرموز اللي من غير اسم مؤكد</h2>
+    <h2 style="margin-top:0">الرموز اللي مستنية اسم عربي مؤكد</h2>
     <div id="unverified" class="muted">—</div>
   </div>
 
@@ -47,45 +47,50 @@
     <h2 style="margin-top:0">الجدول</h2>
     <input id="q" placeholder="فلتر بالرمز أو الاسم">
     <div style="margin-top:8px;overflow-x:auto">
-      <table id="tbl"><thead><tr><th>الرمز</th><th>الاسم العربي</th><th>الاسم الإنجليزي</th><th>القطاع</th><th>فحص تاني</th></tr></thead><tbody></tbody></table>
+      <table id="tbl"><thead><tr><th>الرمز</th><th>الاسم الإنجليزي (المصدر)</th><th>الاسم العربي</th><th>القطاع (المصدر)</th><th>فحص تاني</th></tr></thead><tbody></tbody></table>
     </div>
     <div class="src" id="sources"></div>
   </div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let DATA=null;
 function esc(s){ return (s||"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
 fetch("names.json?ts="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{
   if(!d){ $("rate").textContent="مفيش names.json"; return; }
-  DATA=d;
-  $("rate").innerHTML='<span class="'+(d.match_rate>=90?"good":(d.match_rate>=60?"":"bad"))+'">'+d.match_rate+'%</span> <span class="muted" style="font-size:15px">مطابق لاسم من البورصة</span>';
+  $("rate").innerHTML='<span class="'+(d.ar_match_rate>=90?"good":(d.ar_match_rate>=50?"":"bad"))+'">'+d.ar_verified+' من '+d.total+'</span> <span class="muted" style="font-size:15px">عندهم اسم عربي مؤكد من البورصة ('+d.ar_match_rate+'%)</span>';
   $("summary").innerHTML=
      '<div>الرموز اللي بنعرضها</div><div>'+d.total+'</div>'
-    +'<div>مطابق باسم عربي وإنجليزي من البورصة</div><div>'+d.verified+'</div>'
-    +'<div>من غير اسم مؤكد</div><div>'+d.unverified+'</div>'
+    +'<div>اسم إنجليزي من السكانر، بمصدره</div><div class="good">'+d.en_covered+' من '+d.total+'</div>'
+    +'<div>اسم عربي مؤكد من البورصة</div><div>'+d.ar_verified+'</div>'
+    +'<div>لسه من غير اسم عربي مؤكد</div><div>'+d.unverified_ar.length+'</div>'
     +'<div>فحص تاني (صندوق حماية المستثمر) متوافق</div><div>'+d.second_check.agree+'</div>'
     +'<div>فحص تاني مختلف في الكتابة</div><div>'+d.second_check.differs+'</div>'
     +'<div>مش موجود في الفحص التاني</div><div>'+d.second_check.absent+'</div>';
   $("generated").textContent="اتولد في "+d.generated;
-  $("unverified").innerHTML = d.unverified_symbols.length
-    ? '<div class="warn">الرموز دي بتتعرض بالرمز بس، من غير اسم، لأن البورصة مش منشورة لها كود رويترز يطابقه: <span class="tick">'+d.unverified_symbols.join(" · ")+'</span></div>'
-    : "كل الرموز مطابقة.";
+  $("unverified").innerHTML = d.unverified_ar.length
+    ? '<div class="warn">الرموز دي بتتعرض باسمها الإنجليزي من السكانر، من غير اسم عربي، لحد ما صفحة البورصة تأكد الاسم: <span class="tick">'+d.unverified_ar.join(" · ")+'</span></div>'
+    : "كل الرموز عندها اسم عربي مؤكد.";
   const rows=Object.keys(d.names).map(k=>({sym:k,...d.names[k]}));
-  rows.sort((a,b)=>(b.verified?1:0)-(a.verified?1:0)||a.sym.localeCompare(b.sym));
+  rows.sort((a,b)=>(b.ar_verified?1:0)-(a.ar_verified?1:0)||a.sym.localeCompare(b.sym));
   function draw(filter){
     const f=(filter||"").trim().toLowerCase();
-    const body=$("tbl").querySelector("tbody");
-    body.innerHTML="";
+    const body=$("tbl").querySelector("tbody"); body.innerHTML="";
     rows.filter(r=>!f||r.sym.toLowerCase().includes(f)||(r.ar||"").includes(filter)||(r.en||"").toLowerCase().includes(f)).forEach(r=>{
       const tr=document.createElement("tr");
-      const chk = r.verified? (r.second_check==="agree"?'<span class="good">متوافق</span>':(r.second_check==="differs"?'<span class="muted">كتابة مختلفة</span>':'<span class="muted">—</span>')) : '<span class="bad">من غير اسم</span>';
-      tr.innerHTML='<td class="tick">'+esc(r.sym)+'</td><td>'+(r.ar?esc(r.ar):'<span class="bad">—</span>')+'</td><td class="muted">'+esc(r.en||"")+'</td><td class="muted">'+esc(r.sector_ar||"")+'</td><td>'+chk+'</td>';
+      const chk = r.ar_verified? (r.second_check==="agree"?'<span class="good">متوافق</span>':(r.second_check==="differs"?'<span class="muted">كتابة مختلفة</span>':'<span class="muted">—</span>')) : '<span class="muted">—</span>';
+      tr.innerHTML='<td class="tick">'+esc(r.sym)+'</td>'
+        +'<td>'+esc(r.en||"—")+'<div class="src">'+(r.en? 'من السكانر':'')+'</div></td>'
+        +'<td>'+(r.ar?esc(r.ar):'<span class="bad">مش متحقق</span>')+'</td>'
+        +'<td class="muted">'+esc(r.sector||"")+'<div class="src">'+(r.sector_source==="exchange"?"من البورصة":(r.sector_source==="scanner"?"من السكانر":""))+'</div></td>'
+        +'<td>'+chk+'</td>';
       body.appendChild(tr);
     });
   }
   draw("");
   $("q").addEventListener("input",e=>draw(e.target.value));
-  $("sources").innerHTML="الأسماء والقطاعات: "+esc(d.sources.names_en_ar_sector)+"<br>ربط الرمز بكود الشركة: "+esc(d.sources.ticker_to_isin)+"<br>الفحص التاني: "+esc(d.sources.second_check);
+  $("sources").innerHTML="الاسم الإنجليزي والقطاع: "+esc(d.sources.en_name_sector)
+    +"<br>الاسم العربي والقطاع الرسمي: "+esc(d.sources.ar_name_sector)
+    +"<br>ربط الرمز بكود الشركة: "+esc(d.sources.ticker_to_isin)
+    +"<br>الفحص التاني: "+esc(d.sources.second_check);
 }).catch(()=>{ $("rate").textContent="فشل تحميل names.json"; });
 </script></body></html>
