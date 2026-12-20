@@ -83,7 +83,7 @@ p:last-child{margin:0}
 const $=id=>document.getElementById(id);
 const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
 const day=d=>String(d||"").slice(0,10);
-const esc=s=>String(s==null?"":s).replace(/[<>&]/g,"");
+const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
 
 fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
