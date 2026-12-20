@@ -58,13 +58,13 @@ p:last-child{margin:0}
 
   <div class="card">
     <h2>What this is</h2>
-    <p>We look at the Egyptian market every session and publish decisions: a <b>buy</b> with an entry zone, a first target and a stop, or a <b>wait</b> when nothing qualifies. A wait is not a recommendation and cannot win or lose, so only buys are counted as open or closed below. The paper portfolio that sits behind this is not published.</p>
+    <p>We look at the Egyptian market every session and write a decision to the ledger: a <b>buy</b> with an entry zone, a first target and a stop, or a <b>wait</b> when nothing qualifies. A wait is not a recommendation and cannot win or lose, so only buys are counted as open or closed below. The paper portfolio that sits behind this is not published.</p>
     <p>The whole record is a file in a public repository, sealed with a hash and a timestamp, so anyone can check that a given row existed on a given day and has not changed since. That is the only claim we make about the seal: see what it proves, and what it does not, below.</p>
   </div>
 
   <div class="card">
     <h2>The method, in one paragraph</h2>
-    <p>Each session we screen the listed market for stocks with enough traded value to enter and exit without moving the price. A buy names an entry zone, a first target and a stop; the stop is set from the stock's own volatility, and when we cannot measure that volatility we say so in the row rather than invent a number. Targets and stops are distances from the entry, not forecasts. Signals are published before the outcome is known, and the outcome is added later without touching the original levels.</p>
+    <p>Each session we screen the listed market for stocks with enough traded value to enter and exit without moving the price. A buy names an entry zone, a first target and a stop; the stop is set from the stock's own volatility, and when we cannot measure that volatility we say so in the row rather than invent a number. Targets and stops are distances from the entry, not forecasts. Each decision is written to the ledger before its outcome is known, and the outcome is added later without touching the original levels.</p>
   </div>
 
   <div class="card">
@@ -81,11 +81,11 @@ p:last-child{margin:0}
     <h2>Disclosure</h2>
     <p>Nobody pays us. No broker pays us a commission, no company or fund pays for a name to appear on this page, and we take no money from anyone today. If that ever changes it appears in this block, in this type size, not in a footnote.</p>
     <p>Prices are daily closes from Yahoo Finance, not live quotes. Every number on the page carries the session it comes from.</p>
-    <p>The paper portfolio is not published. We publish the signal, its levels and its outcome; we do not tell anyone what to buy.</p>
+    <p>The paper portfolio is not published. We show the decision, its levels and its outcome; we do not tell anyone what to buy.</p>
     <p>This is not investment advice and not a personal recommendation. The decision is yours.</p>
   </div>
 
-  <div class="foot">Numbers come from the published ledger file<span class="u">manyou408.github.io/portfolio-page</span></div>
+  <div class="foot">Numbers come from the sealed ledger file<span class="u">manyou408.github.io/portfolio-page</span></div>
 </div>
 
 <script>
@@ -107,7 +107,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     return (n&&(n.en||n.ticker))||String(sym||"").replace(".CA","");
   };
   if(!led){
-    $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>No sealed ledger file published yet</span></div>';
+    $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>No sealed ledger file exists yet</span></div>';
     $("rows").innerHTML='<div class="note">There is no ledger file for the current session. This page reads <span class="mono">ledger/</span> and does not guess.</div>';
     return;
   }
