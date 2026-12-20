@@ -72,6 +72,10 @@
   .sheet{position:fixed;inset:0;background:rgba(6,9,13,.74);display:flex;align-items:flex-end;z-index:80}
   .sheet.hidden{display:none}
   .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+  .hstats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 6px}
+  .hstats .st{background:#121820;border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+  .hstats .st b{display:block;font-size:14.5px;font-weight:700}
+  .hstats .st span{font-size:10.5px;color:var(--muted)}
   #heat{position:relative;height:330px;border-radius:10px;overflow:hidden;background:#0c1014;margin-top:8px}
   .htile{position:absolute;box-sizing:border-box;border:1px solid #0f1216;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.2;padding:2px}
   .htile .hn{font-size:11px;font-weight:600;color:#eef3f8;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
@@ -114,6 +118,33 @@
   <h1>رادار البورصة</h1>
   <div class="sub">كل السوق في شاشة واحدة: المؤشر والحركة وإشارات النهاردة، وكل رقم جنبه جملة تفهمها.<br>أسهمك محفوظة على الجهاز ده بس — مفيش تسجيل، ومفيش حاجة بتتبعت لمكان، ومفيش نصايح.</div>
 
+  <div id="hero">
+    <div class="card" id="heroSayCard">
+      <p id="heroSay" style="font-size:16px;line-height:1.8;margin:0">…</p>
+      <div class="src" id="heroSaySrc"></div>
+    </div>
+
+    <div class="card" id="heroChartCard">
+      <div class="chip">شارت السهم</div>
+      <div id="heroName" style="font-size:17px;font-weight:700;margin:8px 0 2px">—</div>
+      <div class="hint" id="heroWhat">—</div>
+      <div class="hstats" id="heroStats"></div>
+      <div class="ranges" id="heroRanges">
+        <button type="button" data-r="1m">شهر</button>
+        <button type="button" data-r="3m" class="on">٣ شهور</button>
+        <button type="button" data-r="1y">سنة</button>
+        <button type="button" data-r="all">الكل</button>
+      </div>
+      <div class="svgwrap"><svg id="heroChart" height="230" role="img" aria-label="شارت السهم"></svg><div class="tip hidden" id="heroTip"></div></div>
+      <div class="src" id="heroChartNote"></div>
+    </div>
+
+    <div class="card" id="heroTopCard">
+      <div class="chip">أهم حاجة النهاردة</div>
+      <div id="heroTopBody"></div>
+    </div>
+  </div>
+
   <div class="card">
     <div class="seg" id="seg" role="group" aria-label="مستوى التفاصيل">
       <button type="button" data-lvl="simple">بسيط</button>
@@ -122,6 +153,7 @@
     </div>
     <div class="src" id="lvlSrc"></div>
   </div>
+
 
   <div class="card hidden" id="stockPage">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap">
@@ -140,6 +172,13 @@
     <div class="src" id="stkNote"></div>
     <div id="stkSig"></div>
   </div>
+
+  <div class="card" id="restBar">
+    <button type="button" class="btn" id="restBtn">شوف السوق كله</button>
+    <div class="src">فوق ده أهم ٣ حاجات بس: السوق عمل إيه، وشارت سهم واحد، وأهم حاجة النهاردة. الزرار بيفتح خريطة السوق، وكل إشارات النهاردة، والدروس، وجدول ٢١٠ سهم والبحث.</div>
+  </div>
+
+  <div id="rest" class="hidden">
 
   <div class="card" id="marketCard">
     <div class="strip">
@@ -198,6 +237,7 @@
       </tr></thead><tbody></tbody></table>
     </div>
     <div class="src" id="mktSrc"></div>
+  </div>
   </div>
 
   <div id="out" class="hidden">
@@ -1016,10 +1056,10 @@ function renderStockPage(){
   const sym=stockSymbol();
   const page=$("stockPage");
   if(!page) return;
-  if(!sym){ page.classList.add("hidden"); $("marketCard").classList.remove("hidden"); $("mktCard").classList.remove("hidden"); $("sigTopCard").classList.remove("hidden"); return; }
+  if(!sym){ page.classList.add("hidden"); $("marketCard").classList.remove("hidden"); $("mktCard").classList.remove("hidden"); $("sigTopCard").classList.remove("hidden"); applyRest(); return; }
   STK=sym;
   page.classList.remove("hidden");
-  $("marketCard").classList.add("hidden"); $("mktCard").classList.add("hidden"); $("sigTopCard").classList.add("hidden");
+  $("marketCard").classList.add("hidden"); $("mktCard").classList.add("hidden"); $("sigTopCard").classList.add("hidden"); applyRest();
   $("stkName").textContent=label(sym);
   $("stkTick").textContent=tick(sym);
   const row=MARKET&&MARKET.rows? MARKET.rows.filter(function(r){return r.symbol===sym;})[0]:null;
@@ -1344,10 +1384,130 @@ function renderNote(){
   else { if(out.firstElementChild!==box) out.insertBefore(box, out.firstElementChild); }
 }
 
+
+/* ---- the first screen: three things, nothing else ---- */
+let REST_OPEN=false, heroRange="3m", HERO_SYM=null;
+function fmt0(v){ return v.toLocaleString("en-US",{maximumFractionDigits:0}); }
+function featuredSymbol(){
+  const card=(SIGNALS&&(SIGNALS.cards||[])[0])||null;
+  if(card&&card.symbol) return card.symbol;
+  const rows=(MARKET&&MARKET.rows)||[];
+  if(!rows.length) return null;
+  return rows.slice().sort(function(a,b){ return Math.abs(b.pct)-Math.abs(a.pct); })[0].symbol;
+}
+function heroSentence(){
+  const m=MARKET, b=breadthOf(m), idx=m.index||{}, n=(m.rows||[]).length;
+  const rowDate=(m.asof||"").slice(0,10), idxDate=(idx.asof||"").slice(0,10);
+  const same=!!(rowDate&&idxDate&&rowDate===idxDate);
+  const mood = b.dn>b.up? "نازل" : (b.up>b.dn? "طالع" : "متعادل");
+  const mean = b.dn>b.up? "يعني أغلب اللي معاهم أسهم لقوا أسهمهم نازلة."
+             : (b.up>b.dn? "يعني أغلب اللي معاهم أسهم لقوا أسهمهم طالعة."
+                         : "يعني السوق قفل زي ما كان تقريبًا.");
+  if(same && idx.level){
+    return "النهاردة السوق "+mood+": "+b.up+" سهم طلع و"+b.dn+" نزل من "+n
+      +"، والمؤشر قفل عند "+fmt0(idx.level)+" ("+(idx.pct>=0?"+":"")+Math.abs(idx.pct).toFixed(2)+"%). "+mean;
+  }
+  return "آخر جلسة عندنا ("+rowDate+"): السوق كان "+mood+"، "+b.up+" سهم طلع و"+b.dn+" نزل من "+n+" — "+mean;
+}
+function heroStatsHtml(row){
+  if(!row) return "";
+  const range=(row.low!=null&&row.high!=null)? (fmt2(row.low)+" – "+fmt2(row.high)) : "—";
+  return '<div class="st"><b class="ltr">'+fmt2(row.price)+'</b><span>آخر سعر · جنيه</span></div>'
+    +'<div class="st"><b class="ltr '+(row.pct>=0?"pos":"neg")+'">'+(row.pct>=0?"+":"")+row.pct.toFixed(2)+'%</b><span>التغير ('+((row.change>=0?"+":"")+fmt2(row.change))+')</span></div>'
+    +'<div class="st"><b class="ltr">'+range+'</b><span>مدى الجلسة</span></div>'
+    +'<div class="st"><b class="ltr">'+Number(row.volume||0).toLocaleString("en-US")+'</b><span>الكمية المتداولة</span></div>';
+}
+function drawHeroChart(){
+  const svg=$("heroChart"), tip=$("heroTip");
+  if(!svg||!HERO_SYM) return;
+  if(!HIST){ $("heroChartNote").textContent="تاريخ الأسعار لسه بيتحمّل…"; return; }
+  const all=stockPoints(HERO_SYM);
+  if(!all||!all.length){
+    drawChart(svg,tip,[{pts:[],color:"#4c9aff",name:HERO_SYM}],{empty:"مفيش تاريخ عندنا للسهم ده"});
+    $("heroChartNote").textContent="الرمز ده مش في قائمة الأسهم اللي بننزّل تاريخها.";
+    return;
+  }
+  const pts=sliceRange(all,heroRange);
+  if(pts.length<2){
+    drawChart(svg,tip,[{pts:[],color:"#4c9aff",name:HERO_SYM}],{empty:"الفترة دي فيها "+pts.length+" يوم بس"});
+    $("heroChartNote").textContent="عندنا "+pts.length+" يوم في الفترة دي من أصل "+all.length+".";
+    return;
+  }
+  drawChart(svg,tip,[{pts:pts,color:"#4c9aff",name:HERO_SYM,fill:true}],{});
+  const f=pts[0], l=pts[pts.length-1], chg=(l.v/f.v-1)*100;
+  $("heroChartNote").textContent="من "+f.d+" لـ "+l.d+" · "+pts.length+" يوم إغلاق · التغير خلال الفترة "+((chg>=0?"+":"")+chg.toFixed(1))+"%";
+}
+function heroTopHtml(){
+  const card=(SIGNALS&&(SIGNALS.cards||[])[0])||null;
+  const rows=(MARKET&&MARKET.rows)||[];
+  const rowFor=function(sym){ return rows.filter(function(r){ return r.symbol===sym; })[0]||null; };
+  if(card && sigFresh()){
+    const sym=String(card.symbol||""), row=rowFor(sym);
+    const zlo=sigNum(card.entry_low), zhi=sigNum(card.entry_high);
+    const t1=sigNum(card.target1), t2=sigNum(card.target2);
+    const slo=sigNum(card.stop_low), shi=sigNum(card.stop_high);
+    const zone=(zlo!==null&&zhi!==null)? fmt2(zlo)+" – "+fmt2(zhi) : "—";
+    const stop=(slo!==null&&shi!==null)? fmt2(slo)+" – "+fmt2(shi) : "—";
+    const rec=SIGNALS.record||null;
+    let recTxt="";
+    if(rec){
+      const from=rec.from? String(rec.from).slice(0,10):null, to=rec.to? String(rec.to).slice(0,10):null;
+      const issued=sigNum(rec.issued), hit=sigNum(rec.hit_target), stopped=sigNum(rec.hit_stop), open=sigNum(rec.open);
+      const closed=(hit!==null&&stopped!==null)? hit+stopped : null;
+      if(!from||!to){ recTxt="السجل: الملف مش فيه فترة، فمش بنعرض أعداد من غير فترة."; }
+      else {
+        const bits=[];
+        if(issued!==null) bits.push(issued+" إشارة");
+        if(hit!==null) bits.push(hit+" وصلوا الهدف");
+        if(stopped!==null) bits.push(stopped+" وقفوا");
+        if(open!==null) bits.push(open+" لسه مفتوحة");
+        recTxt="السجل"+(rec.kind? " ("+rec.kind+")":"")+" "+(from===to? from : "من "+from+" لـ "+to)+": "+bits.join(" · ")
+          +((closed!==null&&closed>=MIN_CLOSED)? " · نسبة الوصول للهدف "+((hit/closed)*100).toFixed(0)+"% من "+closed+" مقفولة."
+                                                : " · العدد لسه صغير، مش كفاية نحكم عليه.");
+      }
+    }
+    return '<div style="font-size:16px;font-weight:700;margin:8px 0 2px">'+label(sym)+' <span class="hint">'+tick(sym)+'</span></div>'
+      +'<div style="font-size:14px;line-height:1.85;margin:4px 0 8px">'+(row? rowSentence(row) : "")+'</div>'
+      +'<div class="sigrow"><div>منطقة التجميع</div><div class="ltr">'+zone+'</div>'
+      +'<div>الهدف الأول</div><div class="ltr">'+(t1!==null? fmt2(t1):"—")+'</div>'
+      +'<div>الهدف التاني</div><div class="ltr">'+(t2!==null? fmt2(t2):"—")+'</div>'
+      +'<div>منطقة الوقف</div><div class="ltr">'+stop+'</div></div>'
+      +(recTxt? '<div class="sigrec">'+recTxt+'</div>':'')
+      +'<div class="src">المستويات من signals_public.json، والسجل بيتحدّث بعد ما الإشارة تتقفل. النسب اللي تحت المسافات بين مستويين، مش توقعات.</div>';
+  }
+  const top=rows.slice().sort(function(a,b){ return Math.abs(b.pct)-Math.abs(a.pct); })[0];
+  if(!top) return "";
+  return '<div style="font-size:16px;font-weight:700;margin:8px 0 2px">'+label(top.symbol)+' <span class="hint">'+tick(top.symbol)+'</span></div>'
+    +'<div style="font-size:14px;line-height:1.85;margin:4px 0 8px">'+rowSentence(top)+'</div>'
+    +'<div class="sigrec">مفيش إشارة مفتوحة النهاردة، فالكارت بيوري أكبر حركة في السوق.</div>';
+}
+function renderHero(){
+  if(!MARKET) return;
+  $("heroSay").textContent=heroSentence();
+  const rowDate=(MARKET.asof||"").slice(0,10);
+  $("heroSaySrc").textContent="من market.json · جلسة "+rowDate+" · الأرقام دي اللي عندنا، وكل رقم مكتوب جنبه جلسته.";
+  HERO_SYM=HERO_SYM||featuredSymbol();
+  const row=(MARKET.rows||[]).filter(function(r){ return r.symbol===HERO_SYM; })[0]||null;
+  $("heroName").textContent=label(HERO_SYM)+(row? " · "+fmt2(row.price)+" جنيه ("+(row.pct>=0?"+":"")+row.pct.toFixed(2)+"%)" : "");
+  $("heroWhat").textContent="ده سهم واحد، مش المؤشر: المؤشر مفيش عندنا سلسلة أسعار ليه، فبنحط شارت سهم حقيقي بدل ما نرسم خط مش موجود.";
+  $("heroStats").innerHTML=heroStatsHtml(row);
+  $("heroTopBody").innerHTML=heroTopHtml();
+  document.querySelectorAll("#heroRanges button").forEach(function(b){ b.classList.toggle("on", b.dataset.r===heroRange); });
+  ensureHist().then(function(){ drawHeroChart(); });
+}
+function applyRest(){
+  const onStock=!!stockSymbol();
+  const hero=$("hero"), bar=$("restBar"), rest=$("rest"), btn=$("restBtn");
+  if(hero) hero.classList.toggle("hidden", onStock);
+  if(bar) bar.classList.toggle("hidden", onStock);
+  if(rest) rest.classList.toggle("hidden", onStock || !REST_OPEN);
+  if(btn) btn.textContent = REST_OPEN? "اقفل السوق كله" : "شوف السوق كله";
+}
+
 function render(){
   const has=state.holdings.length>0;
   const c=compute();
-  renderStrip(); renderTable(); renderTopSignals(); renderStockPage(); renderHeat();
+  renderStrip(); renderTable(); renderTopSignals(); renderStockPage(); renderHeat(); renderHero();
   $("out").classList.toggle("hidden",!has);
   $("editBtn").classList.toggle("hidden",!has);
   $("editBtn").textContent=EDITING? "خلاص، ارجع" : "تعديل محفظتي";
@@ -1492,6 +1652,8 @@ window.addEventListener("resize",function(){ if(LEVEL!=="simple"&&state.holdings
 
 /* ---- market controls ---- */
 if($("stkRanges")) $("stkRanges").addEventListener("click",function(e){ const b=e.target.closest("button[data-r]"); if(!b) return; chartRange=b.dataset.r; document.querySelectorAll("#stkRanges button").forEach(function(x){ x.classList.toggle("on", x.dataset.r===chartRange); }); drawStockPage(); });
+if($("restBtn")) $("restBtn").addEventListener("click",function(){ REST_OPEN=!REST_OPEN; applyRest(); if(REST_OPEN&&$("rest")){ $("rest").scrollIntoView({behavior:"smooth",block:"start"}); } });
+if($("heroRanges")) $("heroRanges").addEventListener("click",function(e){ const b=e.target.closest("button[data-r]"); if(!b) return; heroRange=b.dataset.r; document.querySelectorAll("#heroRanges button").forEach(function(x){ x.classList.toggle("on", x.dataset.r===heroRange); }); drawHeroChart(); });
 if($("mq")) $("mq").addEventListener("input",function(e){ MKT_Q=e.target.value; renderTable(); });
 if($("mq")) $("mq").addEventListener("keydown",function(e){
   if(e.key!=="Enter") return;
