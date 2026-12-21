@@ -120,7 +120,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     fetch("market.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
   ]);
-}).then(([sig,names,market,led])=>{
+}).then(async ([sig,names,market,led])=>{
   const nameOf=sym=>{
     const n=(names&&names.names&&names.names[sym]&&names.names[sym].ar);
     if(n) return n;
@@ -186,8 +186,20 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const sealed=day(led.generated_at||"");
   const proof=$("proof"); proof.hidden=false;
   proof.innerHTML='<p>السجل ده اتختم في '+iso(sealed)+'، والجلسة اللي جواه '+iso(led.session)+'. يعني السجل مضمون من يوم الختم ورايح؛ أي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>'
-    +'<p>الختم بيثبت إن الملف كان موجود قبل الوقت المسجّل، ومش بيثبت إننا صادقين. البصمة بيثبت إن المحتوى ماتغيّرش بعد كده.</p>'
-    +(led.proof&&led.proof.pending?'<p>'+String(led.proof.pending).replace(/[<>&]/g,"")+'</p>':'');
+    +'<p>الختم بيثبت إن الملف كان موجود قبل الوقت المسجّل، ومش بيثبت إننا صادقين. البصمة بيثبت إن المحتوى ماتغيّرش بعد كده.</p>';
+  /* سطر التوقيت بيتكتب بس لو فيه إثبات .ots جنب الملف فعلاً.
+     إثبات مش موجود أو مش بيتحمّل = بنقول إن فيه بصمة ومفيش توقيت، مش بنقول "معلّق". */
+  const otsMissing='<p>الملف ده فيه بصمة بس، ومفيش إثبات توقيت جنبه لحد دلوقتي. التوقيت بيتضاف لما الإثبات يتصدر من جديد، ووقتها هيتكتب هنا.</p>';
+  try{
+    const ots=await fetch("ledger/"+day(led.session)+".json.ots?t="+Date.now(),{cache:"no-store"});
+    if(ots.ok){
+      proof.innerHTML+='<p>'+(led.proof&&led.proof.pending?String(led.proof.pending).replace(/[<>&]/g,""):"إثبات التوقيت (.ots) موجود جنب الملف، وبيفضل معلّق لحد ما بلوك بيتكوين يأكّده.")+'</p>';
+    } else {
+      proof.innerHTML+=otsMissing;
+    }
+  }catch(e){
+    proof.innerHTML+=otsMissing;
+  }
 
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
