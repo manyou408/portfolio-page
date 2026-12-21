@@ -47,19 +47,36 @@ def quote(sym):
 
 
 def index_bars():
-    """إغلاقات المؤشر من نفس المصدر: {تاريخ: مستوى}. فاضي لو ما قدرناش نقراه."""
+    """إغلاقات المؤشر اليومية من ملفات المستودع نفسه: index_history.json.
+
+    ملف السوق (market.json) فيه قراءة مؤشر لحظية مش إغلاق جلسة، فمش بنستخدمها
+    هنا: قراءة الساعة ١٠ صباحاً مش إغلاق، ومينفعش تتكتب كإنها إغلاق.
+    الشكل المقبول: {"2026-12-20": 50302.88, ...} أو {"dates": [...], "closes": [...]}.
+    لو الملف مش موجود أو شكله غير معروف، بنرجع فاضي وبنرفض النشر.
+    """
+    p = ROOT / "index_history.json"
+    if not p.exists():
+        return {}, "مفيش index_history.json في المستودع — مفيش إغلاق مؤشر نتحقق بيه"
     try:
-        res = chart(INDEX_SYMBOL)
-        ts = res.get("timestamp") or []
-        cl = res["indicators"]["quote"][0].get("close") or []
-        out = {}
-        for t, c in zip(ts, cl):
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}, "index_history.json مش مقروء"
+    out = {}
+    if isinstance(doc, dict) and isinstance(doc.get("dates"), list) and isinstance(doc.get("closes"), list):
+        for d, c in zip(doc["dates"], doc["closes"]):
             if c is None:
                 continue
-            out[datetime.datetime.utcfromtimestamp(t).date().isoformat()] = round(float(c), 2)
-        return out
-    except Exception:
-        return {}
+            day = str(d)[:10]
+            if len(day) == 10:
+                out[day] = round(float(c), 2)
+    elif isinstance(doc, dict):
+        for k, v in doc.items():
+            day = str(k)[:10]
+            if len(day) == 10 and day[4] == "-" and isinstance(v, (int, float)):
+                out[day] = round(float(v), 2)
+    if not out:
+        return {}, "index_history.json مفيهوش إغلاقات بشكل معروف"
+    return out, None
 
 
 def published_asof():
@@ -104,19 +121,15 @@ def main():
     session_rows = {s: prices[s] for s in by_date[session]}
     later = {s: prices[s]["date"] for s, v in prices.items() if v["date"] > session}
 
-    # المؤشر مصدره نقطة واحدة، مش سلسلة: بيحمل يومه هو بس. فمش بنطلب إن تاريخه
-    # يساوي تاريخ الجلسة، بنكتب تاريخه ومستواه زي ما هما جنب الجلسة.
-    bars = index_bars()
-    if not bars:
-        print("مفيش قراءة للمؤشر (%s) — بنكتب الجلسة %s من غير رقم مؤشر، ومش بنخترع واحد."
-              % (INDEX_SYMBOL, session))
-        index_close = None
-    else:
-        idx_date = sorted(bars)[-1]
-        index_close = {"symbol": INDEX_SYMBOL, "date": idx_date, "level": bars[idx_date]}
-        if idx_date != session:
-            print("تنبيه: المؤشر بتاريخ %s والمستوى %s، والجلسة اللي بننشرها %s — التاريخين مختلفين ومكتوبين في الملف."
-                  % (idx_date, bars[idx_date], session))
+    # شرط النشر: إغلاق المؤشر بتاع الجلسة دي بالذات، من ملف في المستودع.
+    # مش قراءة لحظية، ومش إغلاق يوم تاني مدموج على الجلسة.
+    bars, why = index_bars()
+    if session not in bars:
+        have = " · ".join(sorted(bars)[-5:]) if bars else "مفيش"
+        print("مفيش إغلاق مؤشر لجلسة %s (%s). عندنا: %s. مش بنكتب."
+              % (session, why or "الملف مفيهوش اليوم ده", have))
+        sys.exit(1)
+    index_close = {"symbol": INDEX_SYMBOL, "date": session, "level": bars[session]}
 
     prev = published_asof()
     if prev == session:
