@@ -167,11 +167,11 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* A post that went out and was removed: the signal stays in the ledger and its state is told with both dates.
      Read from the file: withdrawn_at (or withdrawn.at / withdrawn.date), plus an optional reason. */
   function withdrawnAt(s){ const w=s&&(s.withdrawn_at||(s.withdrawn&&(s.withdrawn.at||s.withdrawn.date))); return w? day(w) : null; }
-  function withdrawnWhy(s){ const r=s&&(s.withdrawn_reason||(s.withdrawn&&(s.withdrawn.reason||s.withdrawn.note))); return r? esc(r) : null; }
   function withdrawLine(s){
     const w=withdrawnAt(s); if(!w) return '';
-    return 'Published '+esc(day(s.published_at))+'; the post was removed '+esc(w)+' because it contained something that should not have been public. The signal itself is unchanged - no level was edited.'
-      +(withdrawnWhy(s)? ' '+withdrawnWhy(s) : '');
+    /* This sentence is fixed and no text from the file is printed with it: an internal reason
+       written into the file cannot reach a public page from here, even by mistake. */
+    return 'Published '+esc(day(s.published_at))+'; the post was removed '+esc(w)+' because it contained information that should not have been published. The signal itself is unchanged - no level was edited.';
   }
   const buysPubLive=buys.filter(s=>hasPub(s)&&!withdrawnAt(s)).length;
   const buysWithdrawn=buys.filter(s=>hasPub(s)&&withdrawnAt(s)).length;
