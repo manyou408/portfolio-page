@@ -144,7 +144,18 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const buys=sigs.filter(s=>act(s)==="BUY");
   const waits=sigs.filter(s=>act(s)==="WAIT");
   const holds=sigs.filter(s=>act(s)==="HOLD");
-  const others=sigs.length-buys.length-waits.length-holds.length;
+  /* Any decision that is not a buy, wait or hold is named for what it is - no "other" bucket.
+     The file carries decisions from more than one session, so the note says how many came from each. */
+  const KNOWN={BUY:1,WAIT:1,HOLD:1};
+  const extra={};
+  sigs.forEach(s=>{ const a=act(s); if(!KNOWN[a]) extra[a]=(extra[a]||0)+1; });
+  const sessCount={};
+  sigs.forEach(s=>{ const d=day(s.session||led.session); sessCount[d]=(sessCount[d]||0)+1; });
+  const sessList=Object.keys(sessCount).sort();
+  const EN_ACT={BUY:'buy',WAIT:'wait',HOLD:'hold',SELL:'sell'};
+  const sessTxt=(sessList.length>1)
+    ? 'The file carries decisions from '+sessList.length+' sessions: '+sessList.map(d=>esc(d)+' ('+num(sessCount[d])+')').join(', ')+'. Each row is dated to the session it was made in.'
+    : 'Every decision here is from the session of '+esc(sessList[0]||led.session)+'.';
   const isClosed=s=>!!(s.outcome&&s.outcome.state&&s.outcome.state!=="open");
   const closedBuys=buys.filter(isClosed), openBuys=buys.filter(s=>!isClosed(s));
   const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
@@ -160,11 +171,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     +stat(buysRec,'reconstructed, no publication time')
     +stat(waits.length,'wait decisions')
     +stat(holds.length,'hold decisions')
-    +(others?stat(others,'other decisions'):'')
+    +Object.keys(extra).sort().map(a=>stat(extra[a],(EN_ACT[a]||esc(a))+' decisions')).join('')
     +'<div class="note" style="grid-column:1/-1">Out of '+num(sigs.length)+' decisions, '+num(buys.length)+' are buys; the rest are not recommendations to buy. '
       +(buysPub===0
         ? 'Not one buy carries a publication timestamp, so we do not claim any of them was published: they are rebuilt from our internal record and sealed on the date above. '
         : num(buysPub)+' of them carry a publication time; '+num(buysRec)+' were rebuilt without one. ')
+      +esc(sessTxt)+' '
       +(closedBuys.length<20
         ? num(closedBuys.length)+' buys have closed. Under twenty buys, these numbers do not mean much yet, and we publish no win rate.'
         : num(closedBuys.length)+' buys have closed: '+num(won)+' made money, '+num(lost)+' lost.')
