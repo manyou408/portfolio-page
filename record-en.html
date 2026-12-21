@@ -56,6 +56,8 @@ p:last-child{margin:0}
 
   <div class="card" id="seal" hidden></div>
 
+  <div class="card" id="fxidx" hidden></div>
+
   <div class="card">
     <h2>What this is</h2>
     <p>We look at the Egyptian market every session and write a decision to the ledger: a <b>buy</b> with an entry zone, a first target and a stop, or a <b>wait</b> when nothing qualifies. A wait is not a recommendation and cannot win or lose, so only buys are counted as open or closed below. The paper portfolio that sits behind this is not published.</p>
@@ -81,6 +83,7 @@ p:last-child{margin:0}
     <h2>Disclosure</h2>
     <p>Nobody pays us. No broker pays us a commission, no company or fund pays for a name to appear on this page, and we take no money from anyone today. If that ever changes it appears in this block, in this type size, not in a footnote.</p>
     <p>Prices are daily closes from Yahoo Finance, not live quotes. Every number on the page carries the session it comes from.</p>
+    <p>Prices come from a free third-party feed that occasionally loses an entire trading session: no closes for any stock, sometimes permanently. When that happens we record the gap in the ledger - the day traded, we have no prices for it, and we neither fill the number nor drop the day.</p>
     <p>The paper portfolio is not published. We show the decision, its levels and its outcome; we do not tell anyone what to buy.</p>
     <p>This is not investment advice and not a personal recommendation. The decision is yours.</p>
   </div>
@@ -88,12 +91,35 @@ p:last-child{margin:0}
   <div class="foot">Numbers come from the sealed ledger file<span class="u">manyou408.github.io/portfolio-page</span></div>
 </div>
 
+<script src="fx_index.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
 const day=d=>String(d||"").slice(0,10);
 const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
+
+function fmt1(n){ return Number(n).toLocaleString("en-US",{maximumFractionDigits:1}); }
+/* The index in pounds and in dollars: reads fx_index.js and leaves the card hidden when the ledger has no fx or index. */
+function renderFxIndex(led){
+  const box=$("fxidx"); if(!box) return;
+  if(typeof FxIndex==="undefined"){ box.hidden=true; return; }
+  const d=FxIndex.card(led);
+  if(!d){ box.hidden=true; return; }
+  let h='<h2>EGX30, in pounds and in dollars</h2><div class="levels">'
+    +'<div>In EGP: <b class="mono">'+fmt1(d.egp)+'</b></div>';
+  if(d.usd!==null) h+='<div>In USD: <b class="mono">'+fmt1(d.usd)+'</b></div>';
+  h+='</div>';
+  if(d.usd!==null){
+    h+='<div class="nm">In USD at '+Number(d.rate).toLocaleString("en-US",{maximumFractionDigits:4})
+      +' EGP per dollar, rate dated '+esc(d.rateDate)+(d.source?' ('+esc(d.source)+')':'')+'.</div>';
+  }
+  if(d.start&&d.start.gapPct!==null){
+    const f=v=>((v>=0?"+":"")+v.toFixed(1)+"%");
+    h+='<div class="nm">Since '+esc(d.start.date)+': <b class="mono">'+f(d.start.egpPct)+'</b> in EGP, <b class="mono">'+f(d.start.usdPct)+'</b> in USD.</div>';
+  }
+  box.innerHTML=h; box.hidden=false;
+}
 
 fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
   const session=day((sig&&sig.asof&&sig.asof.session_date)||"");
@@ -111,6 +137,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     $("rows").innerHTML='<div class="note">There is no ledger file for the current session. This page reads <span class="mono">ledger/</span> and does not guess.</div>';
     return;
   }
+  renderFxIndex(led);
+
   const sigs=(led.signals||[]).slice();
   const act=s=>String(s.action||"").toUpperCase();
   const buys=sigs.filter(s=>act(s)==="BUY");
@@ -153,6 +181,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
 
   let html='<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
+  if(led.gap&&typeof led.gap==="object"){
+    html+='<tr><td><div class="sym">'+esc(day(led.session))+'</div><div class="nm">session existed</div></td>'
+      +'<td class="mono" data-l="Session">'+esc(day(led.session))+'</td>'
+      +'<td data-l="Action">gap</td><td class="mono" data-l="Entry zone">—</td><td class="mono" data-l="Stop">—</td><td class="mono" data-l="Target">—</td>'
+      +'<td data-l="Outcome"><span class="open">the market traded and we have no prices for it - recorded as a gap, not filled</span></td></tr>';
+  }
+
   html+=rows.map(({s,ret})=>{
     const sym=String(s.symbol||"").replace(".CA","");
     const a=act(s);
