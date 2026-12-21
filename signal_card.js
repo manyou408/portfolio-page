@@ -150,6 +150,32 @@
     return "ترتيب الإشارة: " + rank + " من " + scored;
   }
 
+  /* تاريخ الكارت: الكارت هو اللي بيقول جلسته، وبعده تاريخ الإصدار، وبعده جلسة الملف.
+     مفيش قراءة من مصفوفة signals لتاريخ أو سعر — دي حقيقة الجلسة كلها، مش حقيقة الكارت. */
+  function cardSession(c, opts) {
+    const raw = c.session_date || c.date || c.issue_date || c.issued || (opts && opts.session) || null;
+    return raw ? String(raw).slice(0, 10) : null;
+  }
+  /* صف السوق بيتقبل بس لو تاريخه نفس تاريخ الكارت. غير كده بيفضّل بره،
+     عشان الكارت مايجيبش جملة من جلسة تانية. */
+  function rowForCard(row, session) {
+    if (!row) return null;
+    const d = row.date ? String(row.date).slice(0, 10) : null;
+    if (session && d && d !== session) return null;
+    return row;
+  }
+  /* نسبة المسافة من سعر الكارت نفسه لمستوى معيّن. */
+  function pctFrom(price, level) {
+    if (price === null || level === null || price <= 0) return null;
+    return (level / price - 1) * 100;
+  }
+  /* جملة الكارت لما مفيش حركة يوم معروفة: بتسمّي الجلسة وسعرها، ومابتخترعش حركة. */
+  function cardSessionLine(c, price, session, today) {
+    if (price === null) return null;
+    const w = session ? dayWord(session, today || cairoToday()) : null;
+    return "قفل عند " + f2(price) + " جنيه" + (w ? " " + w : "") + ".";
+  }
+
   /* البلوك نفسه: مفيش فيه ولا وسم HTML. */
   function block(card, opts) {
     opts = opts || {};
@@ -158,26 +184,44 @@
     const zlo = num(c.entry_low), zhi = num(c.entry_high);
     const t1 = num(c.target1), t2 = num(c.target2);
     const slo = num(c.stop_low), shi = num(c.stop_high);
-    const session = opts.session ? String(opts.session).slice(0, 10) : null;
+    const session = cardSession(c, opts);
 
     const kind = kindLabel(opts.record && opts.record.kind);
     const distances = [];
-    const p1 = signedPct(c.return1_pct), p2 = signedPct(c.return2_pct), ps = signedPct(c.loss_pct);
+    /* النسب بتتحسب من سعر الكارت هو، مش من سعر متخزّن لمصفوفة تانية.
+       لو الكارت مش فيه المستويات، بنرجع للقيمة المخزّنة زي ما هي. */
+    const p1 = signedPct(pctFrom(price, t1) !== null ? pctFrom(price, t1) : c.return1_pct);
+    const p2 = signedPct(pctFrom(price, t2) !== null ? pctFrom(price, t2) : c.return2_pct);
+    const ps = signedPct(pctFrom(price, shi !== null ? shi : slo) !== null ? pctFrom(price, shi !== null ? shi : slo) : c.loss_pct);
     if (p1 !== null) distances.push({ label: "العائد المحتمل — هدف أول (مسافة)", value: p1 });
     if (p2 !== null) distances.push({ label: "هدف تاني", value: p2 });
     if (ps !== null) distances.push({ label: "الخسارة المحتملة — الوقف (مسافة)", value: ps });
 
+    /* سطر الوصف: من الكارت نفسه. صف السوق بيتقبل بس لو تاريخه نفس جلسة الكارت،
+       ولو مفيش، بنقول سعر الكارت وجلسته بدل ما نستلف جملة من يوم تاني. */
+    const ownRow = rowForCard(opts.row, session);
+    const plainRaw = (ownRow ? moveLine(ownRow, session, cairoToday()) : null)
+      || (function () {
+        const pv = num(c.pct !== undefined ? c.pct : c.change_pct);
+        if (pv === null) return null;
+        const word = session ? dayWord(session, cairoToday()) : null;
+        const prev = num(c.prev);
+        return (pv > 0 ? "طلع" : (pv < 0 ? "نزل" : "قفل زي ما هو")) + " " + Math.abs(pv).toFixed(2) + "% "
+          + (word ? word + "، " : "") + (prev !== null ? "من " + f2(prev) + " لـ " : "") + f2(price) + " جنيه.";
+      })()
+      || cardSessionLine(c, price, session, cairoToday())
+      || plainLine(c, price, zlo, zhi, opts.name || labelOf(c, opts.names));
+
     return {
       symbol: ticker(c.symbol),
       title: opts.name || labelOf(c, opts.names),
+      session: session,
+      price: price,
       priceLine: "السعر " + (price !== null ? f2(price) : "—") + (session ? " · " + session : "")
-        + (entry !== null ? " · سعر حساب المستويات " + f2(entry) : ""),
+        + (entry !== null && entry !== price ? " · سعر حساب المستويات " + f2(entry) : ""),
       kind: kind,
       rank: rankLine(c, opts.signals),
-      plain: (function () {
-        const line = moveLine(opts.row, session, cairoToday()) || plainLine(c, price, zlo, zhi, opts.name || labelOf(c, opts.names));
-        return line ? ((kind ? kind + " — " : "") + line) : null;
-      })(),
+      plain: plainRaw ? ((kind ? kind + " — " : "") + plainRaw) : null,
       levels: [
         { key: "zone", label: "منطقة التجميع", value: span(zlo, zhi) },
         { key: "target1", label: "الهدف الأول", value: t1 !== null ? f2(t1) : "—" },
@@ -260,10 +304,23 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
     const market = local("market.json") || await remote("market.json");
     const names = (namesDoc && namesDoc.names) || null;
     const rows = (market && market.rows) || [];
+    const rowOf = function (sym) {
+      return rows.filter(function (r) { return String(r.symbol) === String(sym); })[0] || null;
+    };
+    const fileSession = (file.asof || {}).session_date || null;
     const blocks = cards.map(function (c) {
-      const row = rows.filter(function (r) { return String(r.symbol) === String(c.symbol); })[0] || null;
-      return SC.block(c, { record: file.record, session: (file.asof || {}).session_date, names: names, row: row, signals: file.signals || [] });
+      return SC.block(c, { record: file.record, session: fileSession, names: names, row: rowOf(c.symbol), signals: file.signals || [] });
     });
+    /* الوضع المختصر بيسرد كل إشارة طلعت من المسح، مش الكروت بس.
+       signals[] فيها كل اللي اتصدر، وكل واحد ليه تاريخه وسعره. */
+    const issued = (file.signals || []).filter(function (x) {
+      return !only || String(x.symbol || "").toUpperCase().indexOf(only) === 0;
+    });
+    const compactBlocks = issued.length
+      ? issued.map(function (x) {
+          return SC.block(x, { record: file.record, session: fileSession, names: names, row: rowOf(x.symbol), signals: file.signals || [] });
+        })
+      : blocks;
     if (args.indexOf("--json") >= 0) {
       /* نفس البلوك، بصيغة يقراها أي مولّد صور أو تقرير. */
       process.stdout.write(JSON.stringify(blocks, null, 1) + "\n");
@@ -272,7 +329,17 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
     if (compactMode) {
       /* سطر لكل إشارة، وتحته عنوان واحد بدل ما نكرر نوع الإشارة على كل سطر.
          --skip-lead بيشيل أول واحدة، لأنها اللي بتتنشر كارت كامل. */
-      const lines = (skipLead ? blocks.slice(1) : blocks).map(SC.compact);
+      const leadSym = cards.length ? String(cards[0].symbol || "") : null;
+      const pool = skipLead && leadSym
+        ? compactBlocks.filter(function (b) { return String(b.symbol || "") + ".CA" !== leadSym && String(b.symbol || "") !== String(leadSym).replace(/\.CA$/, ""); })
+        : compactBlocks;
+      /* لو السطر بتاع جلسة غير جلسة الملف (زي إشارة اتصدرت قبل كده)، تاريخها بيتكتب
+         جنب السعر — السعر مايتنسبش لجلسة مش بتاعته. */
+      const lines = pool.map(function (b) {
+        const line = SC.compact(b);
+        if (!b.session || !fileSession || b.session === fileSession) return line;
+        return line.replace(/^(.*?) · /, "$1 · " + b.session + " · ");
+      });
       const w = SC.dayWord((file.asof || {}).session_date ? String(file.asof.session_date).slice(0, 10) : null, SC.cairoToday());
       const head = lines.length ? ("باقي الفرص " + (w || "") + ":\n\n") : "";
       process.stdout.write(head + lines.join("\n") + (lines.length ? "\n" : ""));
