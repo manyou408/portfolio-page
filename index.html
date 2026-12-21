@@ -215,7 +215,7 @@
   </div>
 
   <div class="card hidden" id="sigTopCard">
-    <div class="chip" data-daylabel="إشارات {when}">إشارات النهاردة</div>
+    <div class="chip" data-siglabel="إشارات {when}">إشارات النهاردة</div>
     <div id="sigTopList"></div>
     <div class="src" id="sigTopSrc"></div>
   </div>
@@ -1189,9 +1189,15 @@ function dayWord(iso){
 function fillDayLabels(){
   const sd=(MARKET&&MARKET.asof)? String(MARKET.asof).slice(0,10) : null;
   const w=dayWord(sd);
-  if(!w) return;
-  document.querySelectorAll("[data-daylabel]").forEach(function(el){
+  if(w) document.querySelectorAll("[data-daylabel]").forEach(function(el){
     el.textContent=el.getAttribute("data-daylabel").replace("{when}", w);
+  });
+  /* شارة الإشارات بتاخد جلسة الإشارات نفسها، مش جلسة ملف السوق.
+     الملفين ممكن يبقوا من جلستين، والكارت بيعرض جلسته هو. */
+  const sigSd=(SIGNALS&&SIGNALS.asof&&SIGNALS.asof.session_date)? String(SIGNALS.asof.session_date).slice(0,10) : sd;
+  const sw=dayWord(sigSd);
+  if(sw) document.querySelectorAll("[data-siglabel]").forEach(function(el){
+    el.textContent=el.getAttribute("data-siglabel").replace("{when}", sw);
   });
 }
 function rowSentence(r){
