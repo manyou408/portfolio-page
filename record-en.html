@@ -193,12 +193,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   try{
     const ots=await fetch("ledger/"+day(led.session)+".json.ots?t="+Date.now(),{cache:"no-store"});
     if(ots.ok){
-      proof.innerHTML+='<p>'+(led.proof&&led.proof.pending?'The OpenTimestamps proof stays pending until a Bitcoin block confirms it; before that its state is pending, not anchored.':'An OpenTimestamps proof sits beside this file and stays pending until a Bitcoin block confirms it.')+'</p>';
+      seal.innerHTML+='<p>'+(led.proof&&led.proof.pending?'The OpenTimestamps proof stays pending until a Bitcoin block confirms it; before that its state is pending, not anchored.':'An OpenTimestamps proof sits beside this file and stays pending until a Bitcoin block confirms it.')+'</p>';
     } else {
-      proof.innerHTML+=otsMissing;
+      seal.innerHTML+=otsMissing;
     }
   }catch(e){
-    proof.innerHTML+=otsMissing;
+    seal.innerHTML+=otsMissing;
   }
 
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
