@@ -50,12 +50,15 @@ h2{font-size:16px;margin:0 0 8px}
 
   <div class="card proof" id="proof" hidden></div>
 
+  <div class="card" id="fxidx" hidden></div>
+
   <div class="card" id="rows"><div class="note">بنقرا ملف السجل…</div></div>
 
   <div class="card" id="disclosure">
     <h2>الإفصاح</h2>
     <p>محدش بيدفع لنا. مفيش وسيط بيدفع لنا عمولة، ومفيش شركة ولا صندوق بيدفع عشان اسمه يظهر على الصفحة، وإحنا مش بناخد فلوس من حد النهاردة. لو ده اتغير في يوم، هيتكتب هنا بنفس حجم الخط ده، مش في سطر صغير في الآخر.</p>
     <p>الأسعار: إغلاق جلسة يومي من Yahoo Finance، يعني مش سعر لحظي. كل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منها.</p>
+    <p>الأسعار جاية من مصدر مجاني طرف تالت، وبيحصل إنه يفقد جلسة تداول كاملة: مفيش إغلاقات للأسهم كلها، وأحياناً بتفضل ناقصة للأبد. لما ده يحصل بنسجّل الجلسة في السجل كفجوة — اليوم اتداول فعلاً، وإحنا معندناش أسعاره، ومش بنملا الرقم ومش بنشيل اليوم من السجل.</p>
     <p>المحفظة الورقية مش منشورة. بنعرض الإشارة ومستوياتها ونتيجتها، ومش بنقول لحد يشتري إيه.</p>
     <p>السجل ده مش بنعدله بعد الختم: القرار بيفضل بتاريخه زي ما اتسجل، والنتيجة بتتضاف عليه. مفيش قرار بيتشال عشان خسر.</p>
     <p>وده مش نصيحة استثمارية ولا توصية شخصية. القرار قرارك.</p>
@@ -64,6 +67,7 @@ h2{font-size:16px;margin:0 0 8px}
   <div class="foot">الأرقام من ملف السجل المختوم<span class="u">manyou408.github.io/portfolio-page</span></div>
 </div>
 
+<script src="fx_index.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
@@ -84,6 +88,28 @@ function levelLines(s){
     +'<div>الهدف الأول: <b class="ltr">'+num(s.target1)+'</b></div>'
     +'<div>سعر الجلسة: <b class="ltr">'+num(s.price)+'</b></div>'
     +'</div>'+(s.stop_basis?'<div class="basis">الوقف محسوب على: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>':'');
+}
+
+function fmt1(n){ return Number(n).toLocaleString("en-US",{maximumFractionDigits:1}); }
+/* المؤشر بالجنيه وبالدولار: بيقرا من fx_index.js، ولو الملف مش فيه fx أو index بيسيب الكارت مخفي. */
+function renderFxIndex(led){
+  const box=$("fxidx"); if(!box) return;
+  if(typeof FxIndex==="undefined"){ box.hidden=true; return; }
+  const d=FxIndex.card(led);
+  if(!d){ box.hidden=true; return; }
+  let h='<h2>المؤشر: بالجنيه وبالدولار</h2><div class="levels">'
+    +'<div>EGX30 بالجنيه: <b class="ltr">'+fmt1(d.egp)+'</b></div>';
+  if(d.usd!==null) h+='<div>EGX30 بالدولار: <b class="ltr">'+fmt1(d.usd)+'</b></div>';
+  h+='</div>';
+  if(d.usd!==null){
+    h+='<div class="basis">بالدولار بسعر '+Number(d.rate).toLocaleString("en-US",{maximumFractionDigits:4})
+      +' جنيه للدولار بتاريخ '+iso(d.rateDate)+(d.source?' — '+String(d.source).replace(/[<>&]/g,""):'')+'.</div>';
+  }
+  if(d.start&&d.start.gapPct!==null){
+    const f=v=>((v>=0?"+":"")+v.toFixed(1)+"%");
+    h+='<div class="basis">من '+iso(d.start.date)+': <b class="ltr">'+f(d.start.egpPct)+'</b> بالجنيه · <b class="ltr">'+f(d.start.usdPct)+'</b> بالدولار.</div>';
+  }
+  box.innerHTML=h; box.hidden=false;
 }
 
 fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
@@ -111,6 +137,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     $("rows").innerHTML='<div class="note">مفيش ملف سجل مختوم للجلسة دي لحد دلوقتي. الصفحة بتقرا من <span class="ltr">ledger/</span> ومش بتخمّن.</div>';
     return;
   }
+
+  renderFxIndex(led);
 
   const sigs=(led.signals||[]).slice();
   const act=s=>String(s.action||"").toUpperCase();
@@ -153,7 +181,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
 
-  $("rows").innerHTML=rows.map(({s,ret})=>{
+  const gapRow=(led.gap&&typeof led.gap==="object")
+    ? '<div class="row"><div class="rname">جلسة '+iso(day(led.session))+'</div><div class="rmeta">السوق اتداول فيها</div><div class="hap open">الجلسة دي موجودة في السجل، والمصدر ما نزّلش أسعارها. بنسجّلها فجوة — مش بنملا الرقم ومش بنشيل اليوم من السجل.</div></div>'
+    : '';
+  $("rows").innerHTML=gapRow+rows.map(({s,ret})=>{
     const sym=s.symbol||"", nm=nameOf(sym), px=priceOf(sym);
     const a=String(s.action||"").toUpperCase();
     let hap;
