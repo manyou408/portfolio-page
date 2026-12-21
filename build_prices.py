@@ -46,18 +46,20 @@ def quote(sym):
         return sym, None
 
 
-def index_session():
-    """تاريخ إغلاق المؤشر من نفس المصدر، أو None لو ما قدرناش نقراه."""
+def index_bars():
+    """إغلاقات المؤشر من نفس المصدر: {تاريخ: مستوى}. فاضي لو ما قدرناش نقراه."""
     try:
         res = chart(INDEX_SYMBOL)
         ts = res.get("timestamp") or []
         cl = res["indicators"]["quote"][0].get("close") or []
-        pts = [(t, c) for t, c in zip(ts, cl) if c is not None]
-        if not pts:
-            return None
-        return datetime.datetime.utcfromtimestamp(pts[-1][0]).date().isoformat()
+        out = {}
+        for t, c in zip(ts, cl):
+            if c is None:
+                continue
+            out[datetime.datetime.utcfromtimestamp(t).date().isoformat()] = round(float(c), 2)
+        return out
     except Exception:
-        return None
+        return {}
 
 
 def published_asof():
@@ -88,36 +90,61 @@ def main():
     for sym, got in prices.items():
         by_date.setdefault(got["date"], []).append(sym)
     dates = sorted(by_date)
+    split = " · ".join("%s: %d سهم" % (d, len(by_date[d])) for d in dates)
 
-    if len(dates) > 1:
-        split = " · ".join("%s: %d سهم" % (d, len(by_date[d])) for d in dates)
-        print("جلسة مخلوطة — مش بنكتب prices.json: " + split)
+    # الجلسة اللي ننشرها: أحدث يوم مغطّي 95% من الأسهم اللي رجع لها سعر.
+    # اليوم اللي لسه بيتداول بيدخل بسهم أو اتنين، فمش هو الجلسة اللي ننشرها،
+    # وبنحتفظ بيه للتشغيل اللي بعده بدل ما نخلط جلسة كاملة بيوم نصّه.
+    priced = len(prices)
+    covered = [d for d in dates if len(by_date[d]) >= 0.95 * priced]
+    if not covered:
+        print("مفيش جلسة مغطّية — مش بنكتب prices.json: " + split)
         sys.exit(1)
+    session = covered[-1]
+    session_rows = {s: prices[s] for s in by_date[session]}
+    later = {s: prices[s]["date"] for s, v in prices.items() if v["date"] > session}
 
-    session = dates[0]
-    idx = index_session()
-    if idx is None:
-        print("مفيش قراءة للمؤشر (%s) — مش بنكتب جلسة %s من غير ما نتأكد إن المؤشر معاها."
+    # المؤشر مصدره نقطة واحدة، مش سلسلة: بيحمل يومه هو بس. فمش بنطلب إن تاريخه
+    # يساوي تاريخ الجلسة، بنكتب تاريخه ومستواه زي ما هما جنب الجلسة.
+    bars = index_bars()
+    if not bars:
+        print("مفيش قراءة للمؤشر (%s) — بنكتب الجلسة %s من غير رقم مؤشر، ومش بنخترع واحد."
               % (INDEX_SYMBOL, session))
-        sys.exit(1)
-    if idx != session:
-        print("الأسهم جلسة %s والمؤشر جلسة %s — الاتنين مش من نفس اليوم، مش بنكتب."
-              % (session, idx))
-        sys.exit(1)
+        index_close = None
+    else:
+        idx_date = sorted(bars)[-1]
+        index_close = {"symbol": INDEX_SYMBOL, "date": idx_date, "level": bars[idx_date]}
+        if idx_date != session:
+            print("تنبيه: المؤشر بتاريخ %s والمستوى %s، والجلسة اللي بننشرها %s — التاريخين مختلفين ومكتوبين في الملف."
+                  % (idx_date, bars[idx_date], session))
 
     prev = published_asof()
     if prev == session:
-        print("مفيش جلسة جديدة: %s هو نفس اللي منشور بالفعل (%d سهم)." % (session, len(prices)))
+        print("مفيش جلسة جديدة: %s هو نفس اللي منشور بالفعل (%d سهم)." % (session, len(session_rows)))
         return
     if prev and session < prev:
         print("الجلسة اللي وصلت (%s) أقدم من المنشور (%s) — مش بنرجع لورا." % (session, prev))
         sys.exit(1)
 
-    out = {"asof": session, "count": len(prices), "prices": prices, "missing": missing}
+    out = {
+        "asof": session,
+        "count": len(session_rows),
+        "prices": session_rows,
+        "missing": missing,
+        "excluded_count": len(later),
+        "not_in_session": later,
+    }
+    if index_close:
+        out["index_close"] = index_close
     (ROOT / "prices.json").write_text(
         json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print("prices.json: %s · %d سهم · %d من غير سعر · المؤشر %s"
-          % (out["asof"], len(prices), len(missing), idx))
+    print("prices.json: %s · %d سهم · %d من غير سعر · %d سهم برّه الجلسة"
+          % (out["asof"], len(session_rows), len(missing), len(later)))
+    if later:
+        print("اتأجل للتشغيل الجاي (%d سهم ليهم شمعة أحدث): %s"
+              % (len(later), " · ".join("%s %s" % (k, v) for k, v in sorted(later.items()))))
+    if len(dates) > 1:
+        print("توزيع الشموع عند المصدر: " + split)
 
 
 if __name__ == "__main__":
