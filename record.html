@@ -145,7 +145,17 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const buys=sigs.filter(s=>act(s)==="BUY");
   const waits=sigs.filter(s=>act(s)==="WAIT");
   const holds=sigs.filter(s=>act(s)==="HOLD");
-  const others=sigs.length-buys.length-waits.length-holds.length;
+  /* أي قرار مش شراء/انتظار/إمساك بيتسمّى بنوعه، مفيش خانة "قرارات تانية".
+     والملف بيحمل قرارات من أكتر من جلسة، فبنقول كام قرار من كل جلسة. */
+  const KNOWN={BUY:1,WAIT:1,HOLD:1};
+  const extra={};
+  sigs.forEach(function(s){ const a=act(s); if(!KNOWN[a]) extra[a]=(extra[a]||0)+1; });
+  const sessCount={};
+  sigs.forEach(function(s){ const d=day(s.session||led.session); sessCount[d]=(sessCount[d]||0)+1; });
+  const sessList=Object.keys(sessCount).sort();
+  const sessTxt=(sessList.length>1)
+    ? 'الملف بيحمل قرارات من '+num(sessList.length)+' جلسات: '+sessList.map(function(d){ return iso(d)+' ('+num(sessCount[d])+' قرار)'; }).join(' · ')+'. وكل قرار في الجدول جنبه تاريخ الجلسة اللي اتاخد فيها.'
+    : 'كل القرارات دي من جلسة '+iso(sessList[0]||led.session)+'.';
   const isClosed=s=>!!(s.outcome&&s.outcome.state&&s.outcome.state!=="open");
   const closedBuys=buys.filter(isClosed), openBuys=buys.filter(s=>!isClosed(s));
   const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
@@ -160,12 +170,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     +stat(buysRec,'معاد بناؤها من غير وقت نشر')
     +stat(waits.length,'قرار انتظار')
     +stat(holds.length,'قرار إمساك')
-    +(others?stat(others,'قرارات تانية'):'')
+    +Object.keys(extra).sort().map(function(a){ return stat(extra[a],'قرار '+(ACT[a]||String(a).replace(/[<>&]/g,''))); }).join('')
     +'<div class="note" style="grid-column:1/-1">'
       +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
       +(buysPub===0
         ? 'مفيش شراء واحد فيه وقت نشر مسجّل، فإحنا مش بنقول إن أي شراء منهم اتنشر: دي إعادة بناء من السجل الداخلي، مختومة بتاريخ الختم اللي فوق. '
         : 'منهم '+num(buysPub)+' ليهم وقت نشر مسجّل، و'+num(buysRec)+' معاد بناؤهم من غير وقت نشر. ')
+      +sessTxt+' '
       +(closedBuys.length<20
         ? 'اتقفل منها '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
         : 'اتقفل منها '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا.')
