@@ -166,12 +166,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* البوست اللي اتنشر واتشال: الإشارة تفضل في السجل، وحالتها تتقال بتاريخين.
      المقروض من الملف: withdrawn_at (أو withdrawn.at / withdrawn.date) وسبب اختياري. */
   function withdrawnAt(s){ const w=s&&(s.withdrawn_at||(s.withdrawn&&(s.withdrawn.at||s.withdrawn.date))); return w? day(w) : null; }
-  function withdrawnWhy(s){ const r=s&&(s.withdrawn_reason||(s.withdrawn&&(s.withdrawn.reason||s.withdrawn.note))); return r? String(r).replace(/[<>&]/g,"") : null; }
   function withdrawLine(s){
     const w=withdrawnAt(s); if(!w) return '';
     const pub=day(s.published_at);
-    return 'اتنشر في '+iso(pub)+'، والبوست اتشال في '+iso(w)+' لأنه كان فيه حاجة مكانش المفروض تكون علنية. الإشارة نفسها زي ما هي، ومفيش رقم اتغيّر.'
-      +(withdrawnWhy(s)? ' '+withdrawnWhy(s) : '');
+    /* الجملة دي ثابتة، ومفيش نص من الملف بيتطبع معاها: سبب داخلي مكتوب في الملف
+       مايقدرش يوصل لصفحة عامة من هنا، حتى لو حد كتبه بالغلط. */
+    return 'اتنشر في '+iso(pub)+'، والبوست اتشال في '+iso(w)+' لأنه كان فيه معلومات مكانش المفروض تتنشر. الإشارة نفسها زي ما هي، ومفيش رقم اتغيّر.';
   }
   const buysPubLive=buys.filter(function(s){ return hasPub(s)&&!withdrawnAt(s); }).length;
   const buysWithdrawn=buys.filter(function(s){ return hasPub(s)&&withdrawnAt(s); }).length;
