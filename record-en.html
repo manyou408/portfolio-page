@@ -127,7 +127,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
   ]);
-}).then(([names,led])=>{
+}).then(async ([names,led])=>{
   const nameOf=sym=>{
     const n=(names&&names.names&&names.names[sym]);
     return (n&&(n.en||n.ticker))||String(sym||"").replace(".CA","");
@@ -187,7 +187,19 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   seal.innerHTML='<h2>When the seal starts</h2>'
     +'<p>This ledger covers the session of <b class="mono">'+esc(led.session)+'</b> but it was created and timestamped on <b class="mono">'+esc(sealed)+'</b>. The record is therefore sealed from '+esc(sealed)+' forward. Entries dated before that were reconstructed and sealed on the date shown, not on their session date.</p>'
     +'<p>What the seal proves: that this file existed before the recorded time, and that its contents have not changed since. What it does not prove: that we are honest. A timestamp is evidence of existence, not of good faith.</p>'
-    +(led.proof&&led.proof.pending?'<p>The OpenTimestamps proof stays pending until a Bitcoin block confirms it; before that its state is pending, not anchored.</p>':'');
+  /* The timestamp line appears only when a .ots actually sits beside the file.
+     A missing or unloadable proof means we say "a hash and no timestamp yet", not "pending". */
+  const otsMissing='<p>This file carries a hash and no timestamp yet. The timestamp is added when the proof is re-issued, and it will appear here.</p>';
+  try{
+    const ots=await fetch("ledger/"+day(led.session)+".json.ots?t="+Date.now(),{cache:"no-store"});
+    if(ots.ok){
+      proof.innerHTML+='<p>'+(led.proof&&led.proof.pending?'The OpenTimestamps proof stays pending until a Bitcoin block confirms it; before that its state is pending, not anchored.':'An OpenTimestamps proof sits beside this file and stays pending until a Bitcoin block confirms it.')+'</p>';
+    } else {
+      proof.innerHTML+=otsMissing;
+    }
+  }catch(e){
+    proof.innerHTML+=otsMissing;
+  }
 
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
