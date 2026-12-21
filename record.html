@@ -163,19 +163,34 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 
   /* الفرق المهم: شراء ليه وقت نشر مسجّل، وشراء معاد بناؤه من السجل الداخلي من غير وقت نشر. */
   const hasPub=s=>!!s.published_at;
-  const buysPub=buys.filter(hasPub).length, buysRec=buys.length-buysPub;
+  /* البوست اللي اتنشر واتشال: الإشارة تفضل في السجل، وحالتها تتقال بتاريخين.
+     المقروض من الملف: withdrawn_at (أو withdrawn.at / withdrawn.date) وسبب اختياري. */
+  function withdrawnAt(s){ const w=s&&(s.withdrawn_at||(s.withdrawn&&(s.withdrawn.at||s.withdrawn.date))); return w? day(w) : null; }
+  function withdrawnWhy(s){ const r=s&&(s.withdrawn_reason||(s.withdrawn&&(s.withdrawn.reason||s.withdrawn.note))); return r? String(r).replace(/[<>&]/g,"") : null; }
+  function withdrawLine(s){
+    const w=withdrawnAt(s); if(!w) return '';
+    const pub=day(s.published_at);
+    return 'اتنشر في '+iso(pub)+'، والبوست اتشال في '+iso(w)+' لأنه كان فيه حاجة مكانش المفروض تكون علنية. الإشارة نفسها زي ما هي، ومفيش رقم اتغيّر.'
+      +(withdrawnWhy(s)? ' '+withdrawnWhy(s) : '');
+  }
+  const buysPubLive=buys.filter(function(s){ return hasPub(s)&&!withdrawnAt(s); }).length;
+  const buysWithdrawn=buys.filter(function(s){ return hasPub(s)&&withdrawnAt(s); }).length;
+  const buysRec=buys.filter(function(s){ return !hasPub(s); }).length;
   const stat=(v,l)=>'<div class="stat"><b>'+num(v)+'</b><span>'+l+'</span></div>';
   $("counts").innerHTML=stat(buys.length,'شراء في السجل')
-    +stat(buysPub,'ليها وقت نشر مسجّل')
+    +stat(buysPubLive,'منشور ولسه موجود')
+    +(buysWithdrawn?stat(buysWithdrawn,'اتنشر واتشال'):'')
     +stat(buysRec,'معاد بناؤها من غير وقت نشر')
     +stat(waits.length,'قرار انتظار')
     +stat(holds.length,'قرار إمساك')
     +Object.keys(extra).sort().map(function(a){ return stat(extra[a],'قرار '+(ACT[a]||String(a).replace(/[<>&]/g,''))); }).join('')
     +'<div class="note" style="grid-column:1/-1">'
       +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
-      +(buysPub===0
+      +(buysPubLive+buysWithdrawn===0
         ? 'مفيش شراء واحد فيه وقت نشر مسجّل، فإحنا مش بنقول إن أي شراء منهم اتنشر: دي إعادة بناء من السجل الداخلي، مختومة بتاريخ الختم اللي فوق. '
-        : 'منهم '+num(buysPub)+' ليهم وقت نشر مسجّل، و'+num(buysRec)+' معاد بناؤهم من غير وقت نشر. ')
+        : 'منهم '+num(buysPubLive+buysWithdrawn)+' اتنشروا في بوست'
+          +(buysWithdrawn? '، و'+num(buysWithdrawn)+' منهم اتشال البوست بتاعهم بعد كده (التاريخين جنب كل إشارة)' : '')
+          +'، و'+num(buysRec)+' معاد بناؤهم من غير وقت نشر. ')
       +sessTxt+' '
       +(closedBuys.length<20
         ? 'اتقفل منها '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
@@ -219,7 +234,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     } else {
       hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+'</div>';
     }
-    const recTag=(a==="BUY"&&!hasPub(s))?'<div class="basis">معاد بناؤه من السجل الداخلي — مفيش وقت نشر مسجّل.</div>':'';
+    const wl=withdrawLine(s);
+    const recTag=(a!=="BUY")?'' : (wl? '<div class="basis">'+wl+'</div>'
+      : (hasPub(s)? '' : '<div class="basis">معاد بناؤه من السجل الداخلي — مفيش وقت نشر مسجّل.</div>'));
     return '<div class="row">'
       +'<div class="rname">'+nm+'</div>'
       +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+(ACT[String(s.action).toUpperCase()]||String(s.action).replace(/[<>&]/g,"")):'')+'</div>'
