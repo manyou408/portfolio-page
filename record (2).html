@@ -46,6 +46,29 @@ h2{font-size:16px;margin:0 0 8px}
   <div class="sub">كل قرار دخل السجل، ونتيجته. مفيش قرار بيتشال، ومفيش رقم بيتعدل بعد الختم.</div>
   <div class="sub" style="margin:-4px 0 14px"><a href="index.html">→ رجع للسوق</a> · <a href="record-en.html" lang="en">English</a></div>
 
+  <style>
+  #lvbar{display:flex;gap:8px;align-items:center;margin:0 0 14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  #lvbar .lvbtn{background:transparent;color:inherit;border:1px solid #2a323b;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+  #lvbar .lvbtn.on{background:#2a323b;color:#fff}
+  #chooser{margin:0 0 14px}
+  #chooser h2{margin:0 0 10px;font-size:16px}
+  #chooser .pick{display:block;width:100%;text-align:right;background:transparent;border:1px solid #2a323b;border-radius:12px;padding:12px 14px;margin:0 0 10px;color:inherit;font:inherit;cursor:pointer}
+  #chooser .pick b{display:block;font-size:15px;margin-bottom:4px}
+  #chooser .pick span{display:block;font-size:13px;color:var(--muted);line-height:1.7}
+  </style>
+  <div class="card" id="chooser" hidden>
+    <h2>قبل أي رقم: انت مين؟</h2>
+    <button type="button" class="pick" data-lv="beginner"><b>مبتدئ</b><span>مش عارف مصطلحات البورصة، وعايز تعرف تعمل إيه.</span></button>
+    <button type="button" class="pick" data-lv="mid"><b>متوسط</b><span>فاهم الأساسيات، وعايز المستويات والسبب.</span></button>
+    <button type="button" class="pick" data-lv="expert"><b>خبير</b><span>عايز الأرقام والسجل والطريقة.</span></button>
+  </div>
+
+  <div id="lvbar" hidden><span>مستوى التفاصيل:</span>
+    <button type="button" class="lvbtn" id="lv_beginner">مبتدئ</button>
+    <button type="button" class="lvbtn" id="lv_mid">متوسط</button>
+    <button type="button" class="lvbtn" id="lv_expert">خبير</button>
+  </div>
+
   <div class="card counts" id="counts">…</div>
 
   <div class="card" id="keybox" style="font-size:13.5px;line-height:1.95">
@@ -81,6 +104,24 @@ const $=id=>document.getElementById(id);
 const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
 const iso=s=>'<span class="ltr">'+String(s||"").replace(/[<>&]/g,"")+'</span>';
 const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
+
+/* ---- تلات مستويات لنفس الأرقام: مبتدئ، متوسط، خبير. المستوى بيتحفظ للزائر، والافتراضي مبتدئ. ---- */
+const LEVELS=["beginner","mid","expert"];
+/* مفيش مستوى افتراضي: الزائر الجديد بيختار بنفسه قبل أي رقم. الاختيار بيتحفظ، والزائر اللي رجع بيلاقي نفس المستوى. */
+let LEVEL=null;
+try{ const v=localStorage.getItem("egx_level"); if(LEVELS.indexOf(v)>=0) LEVEL=v; }catch(e){}
+function paintBtns(){
+  LEVELS.forEach(function(k){ const b=document.getElementById("lv_"+k); if(b) b.className="lvbtn"+(k===LEVEL?" on":""); });
+}
+function showChooser(on){
+  const c=document.getElementById("chooser"); if(c) c.hidden=!on;
+  ["lvbar","counts","proof","fxidx","keybox","rows"].forEach(function(id){ const e=document.getElementById(id); if(e) e.hidden=on; });
+}
+function setLevel(v){
+  if(LEVELS.indexOf(v)<0) return;
+  LEVEL=v; try{ localStorage.setItem("egx_level",v); }catch(e){}
+  showChooser(false); paintBtns(); if(window.__paintRows) window.__paintRows();
+}
 const day=d=>String(d||"").slice(0,10);
 const AR_MONTH=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const ACT={BUY:"شراء",WAIT:"انتظار",HOLD:"إمساك",SELL:"بيع"};
@@ -105,6 +146,22 @@ function basisLine(s){
   const m=/^(\d+(?:\.\d+)?)\s*%/.exec(raw);
   const txt=(atrOff&&m)? (m[1]+'% — نسبة ثابتة (ATR مش متاح)') : raw;
   return '<div class="basis">الوقف محسوب على: '+txt+'</div>';
+}
+/* أقصى خسارة بالفلوس: من سعر الدخول للوقف. النسبة لوحدها بتعدي على المبتدئ، الجنيه لأ. */
+function maxLoss(s){
+  let entry=null;
+  if(s.entry_price!==undefined&&s.entry_price!==null) entry=Number(s.entry_price);
+  else if(s.entry_low!=null&&s.entry_high!=null) entry=(Number(s.entry_low)+Number(s.entry_high))/2;
+  const stop=Number(s.invalidation);
+  if(entry===null||!isFinite(entry)||entry<=0||!isFinite(stop)) return null;
+  const per=entry-stop;
+  if(per<=0) return null;
+  return {pct:per/entry*100, egp:per};
+}
+function moneyLine(s){
+  const m=maxLoss(s);
+  if(!m) return '<div class="basis">أقصى خسارة: مش قادرين نحسبها من الملف — محتاجين سعر دخول ووقف.</div>';
+  return '<div class="basis">أقصى اللي ممكن تخسره لو نزل للوقف: <span class="ltr">'+num(m.pct)+'%</span> — حوالي <span class="ltr">'+num(m.egp)+'</span> جنيه في السهم.</div>';
 }
 /* سطر نوع القرار: جملة واحدة تقول القرار بيطلب إيه من القارئ. */
 function typeLine(a){
@@ -273,9 +330,41 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const gapRow=(led.gap&&typeof led.gap==="object")
     ? '<div class="row"><div class="rname">جلسة '+iso(day(led.session))+'</div><div class="rmeta">السوق اتداول فيها</div><div class="hap open">الجلسة دي موجودة في السجل، والمصدر ما نزّلش أسعارها. بنسجّلها فجوة — مش بنملا الرقم ومش بنشيل اليوم من السجل.</div></div>'
     : '';
-  $("rows").innerHTML=gapRow+rows.map(({s,ret})=>{
+  /* المبتدئ: كل مصطلح بيتشرح في نفس السطر اللي بيظهر فيه، والقرار في أول سطر.
+     الأرقام اللي مش بتتشرح بكلامه مبتظهرش عنده. */
+  function beginnerHtml(s,a,nm){
+    const sess=iso(day(s.session||led.session));
+    if(a==="BUY"){
+      return '<div class="row">'
+        +'<div class="rname">'+nm+'</div>'
+        +'<div class="hap">القرار: اشتري، بس مش دلوقتي — لو نزل لمنطقة الدخول بين <b class="ltr">'+rng(s.entry_low,s.entry_high)+'</b>.</div>'
+        +'<div class="basis">منطقة الدخول يعني السعر اللي بنشتري منه لو وصل له. السهم دلوقتي عند <span class="ltr">'+num(s.price)+'</span> جنيه في جلسة '+sess+'.</div>'
+        +'<div class="basis">الوقف <span class="ltr">'+num(s.invalidation)+'</span>: لو السعر نزل تحته يبقى الفكرة باظت وبنخرج — ده اللي بيمنع الخسارة الكبيرة.</div>'
+        +'<div class="basis">الهدف الأول <span class="ltr">'+num(s.target1)+'</span>: أول سعر بنبيع عنده لو السهم طلع.</div>'
+        +moneyLine(s)
+        +'<div class="basis">قبل ما تدخل: لو خسرت المبلغ ده، تقدر تكمل؟ لو لأ، متدخلش.</div>'
+        +'</div>';
+    }
+    if(a==="WAIT"){
+      return '<div class="row">'
+        +'<div class="rname">'+nm+'</div>'
+        +'<div class="hap">القرار: استنى — مفيش حاجة عدّت الشروط النهاردة.</div>'
+        +'<div class="basis">يعني إيه استنى؟ مفيش حاجة تتعمل، وده مش رأي في السهم، ده سكوت. السهم عند <span class="ltr">'+num(s.price)+'</span> جنيه في جلسة '+sess+'.</div>'
+        +'<div class="basis">وده مش تقصير، ده أحسن قرار في اليوم ده.</div>'
+        +'</div>';
+    }
+    return '<div class="row">'
+      +'<div class="rname">'+nm+'</div>'
+      +'<div class="hap">القرار: مفيش حاجة تتعمل النهاردة.</div>'
+      +'<div class="basis">اللي معاه السهم يمسك فيه، واللي مش معاه ميدخلش.</div>'
+      +'<div class="basis">وده مش تقصير، ده أحسن قرار في اليوم ده.</div>'
+      +'</div>';
+  }
+  function rowsHtml(level){
+    return gapRow+rows.map(({s,ret})=>{
     const sym=s.symbol||"", nm=nameOf(sym), px=priceOf(sym);
     const a=String(s.action||"").toUpperCase();
+    if(level==="beginner") return beginnerHtml(s,a,nm);
     let hap;
     if(a!=="BUY"){
       /* قرار مش شراء: مالوش مفتوح ولا مقفول، ومش بيتحسب كسبان ولا خسران. */
@@ -288,13 +377,30 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const wl=withdrawLine(s);
     const recTag=(a!=="BUY")?'' : (wl? '<div class="basis">'+wl+'</div>'
       : (hasPub(s)? '' : '<div class="basis">معاد بناؤه من السجل الداخلي — مفيش وقت نشر مسجّل.</div>'));
-    return '<div class="row">'
+    const head='<div class="row">'
       +'<div class="rname">'+nm+'</div>'
       +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+(ACT[String(s.action).toUpperCase()]||String(s.action).replace(/[<>&]/g,"")):'')+'</div>'
       +levelLines(s)
-      +hap+typeLine(a)+recTag
-      +'</div>';
-  }).join("") || '<div class="note">مفيش إشارات في السجل.</div>';
+      +((a==="BUY")? moneyLine(s) : '')
+      +hap+typeLine(a)
+      +((a!=="BUY")? '<div class="basis">مفيش حاجة عدّت النهاردة — ومفيش حاجة تتعمل. ده مش تقصير، ده أحسن قرار في اليوم ده.</div>' : '');
+    /* المتوسط: المستويات والسبب من غير تعليم كل كلمة. الخبير: نفس الكارت ومعاه أساس الوقف والسجل. */
+    if(level==="expert"){
+      const rawBasis=s.stop_basis? '<div class="basis">أساس الوقف من الملف: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>' : '';
+      return head+rawBasis+recTag+'</div>';
+    }
+    return head+'</div>';
+  }).join("");
+  }
+  window.__paintRows=function(){
+    $("rows").innerHTML=rowsHtml(LEVEL) || '<div class="note">مفيش إشارات في السجل.</div>';
+    paintBtns();
+  };
+  document.querySelectorAll("#chooser .pick").forEach(function(b){
+    b.addEventListener("click",function(){ setLevel(b.getAttribute("data-lv")); });
+  });
+  if(LEVEL===null){ showChooser(true); paintBtns(); }
+  else { showChooser(false); window.__paintRows(); }
 }).catch(e=>{
   $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>ملف السجل مش راضي يتحمّل</span></div>';
   $("rows").innerHTML='<div class="note">جرّب تحديث الصفحة.</div>';

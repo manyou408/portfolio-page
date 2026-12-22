@@ -52,6 +52,29 @@ p:last-child{margin:0}
   <p class="lede">Every decision that entered the ledger on the Egyptian Exchange (EGX), with what happened next. The EGX trades Sunday to Thursday, and its headline index is EGX30. A <b>wait</b> in the table below is a deliberate pass - we looked at the stock and chose not to buy - not a missing or lost signal. Nothing here is deleted, and nothing is edited after the seal.</p>
   <p class="sub">Written for someone deciding whether to believe us. The Arabic version of this page is the one for Egyptian readers; this page exists so a reader who does not read Arabic can check the same record. <a href="record.html">The Arabic record page</a> · <a href="index.html">The market screen (Arabic)</a></p>
 
+  <style>
+  #lvbar{display:flex;gap:8px;align-items:center;margin:0 0 14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  #lvbar .lvbtn{background:transparent;color:inherit;border:1px solid #2a323b;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+  #lvbar .lvbtn.on{background:#2a323b;color:#fff}
+  #chooser{margin:0 0 14px}
+  #chooser h2{margin:0 0 10px;font-size:16px}
+  #chooser .pick{display:block;width:100%;text-align:left;background:transparent;border:1px solid #2a323b;border-radius:12px;padding:12px 14px;margin:0 0 10px;color:inherit;font:inherit;cursor:pointer}
+  #chooser .pick b{display:block;font-size:15px;margin-bottom:4px}
+  #chooser .pick span{display:block;font-size:13px;color:var(--muted);line-height:1.7}
+  </style>
+  <div class="card" id="chooser" hidden>
+    <h2>Before any number: who are you?</h2>
+    <button type="button" class="pick" data-lv="beginner"><b>Beginner</b><span>I do not know the market terms. I want to know what to do.</span></button>
+    <button type="button" class="pick" data-lv="mid"><b>Intermediate</b><span>I know the basics. I want the levels and the reason.</span></button>
+    <button type="button" class="pick" data-lv="expert"><b>Expert</b><span>I want the numbers, the record and the method.</span></button>
+  </div>
+
+  <div id="lvbar" hidden><span>Level of detail:</span>
+    <button type="button" class="lvbtn" id="lv_beginner">Beginner</button>
+    <button type="button" class="lvbtn" id="lv_mid">Intermediate</button>
+    <button type="button" class="lvbtn" id="lv_expert">Expert</button>
+  </div>
+
   <div class="card counts" id="counts">…</div>
 
   <div class="card" id="keybox">
@@ -106,6 +129,24 @@ const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString(
 const day=d=>String(d||"").slice(0,10);
 const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
+
+/* Three levels over one set of numbers. Remembered per visitor; a stranger lands on Beginner. */
+const LEVELS=["beginner","mid","expert"];
+/* No silent default: a first-time visitor chooses before seeing a number. The choice is remembered. */
+let LEVEL=null;
+try{ const v=localStorage.getItem("egx_level"); if(LEVELS.indexOf(v)>=0) LEVEL=v; }catch(e){}
+function paintBtns(){
+  LEVELS.forEach(function(k){ const b=document.getElementById("lv_"+k); if(b) b.className="lvbtn"+(k===LEVEL?" on":""); });
+}
+function showChooser(on){
+  const c=document.getElementById("chooser"); if(c) c.hidden=!on;
+  ["lvbar","counts","seal","proof","keybox","rows"].forEach(function(id){ const e=document.getElementById(id); if(e) e.hidden=on; });
+}
+function setLevel(v){
+  if(LEVELS.indexOf(v)<0) return;
+  LEVEL=v; try{ localStorage.setItem("egx_level",v); }catch(e){}
+  showChooser(false); paintBtns(); if(window.__paintRows) window.__paintRows();
+}
 
 function fmt1(n){ return Number(n).toLocaleString("en-US",{maximumFractionDigits:1}); }
 /* The index in pounds and in dollars: reads fx_index.js and leaves the card hidden when the ledger has no fx or index. */
@@ -253,14 +294,53 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
 
-  let html='<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
+  function beginnerBlock(s,a){
+    const nm=esc(nameOf(s.symbol));
+    const sess=esc(day(s.session||led.session));
+    let body;
+    if(a==="BUY"){
+      body='<div><b>Decision: buy, but not right now</b> — only if it comes down to the entry zone between <span class="mono">'+esc(rng(s.entry_low,s.entry_high))+'</span>.</div>'
+        +'<div class="nm" style="margin-top:5px">Entry zone = the price we buy at if it gets there. The stock is at <span class="mono">'+esc(num(s.price))+'</span> in the session of '+sess+'.</div>'
+        +'<div class="nm" style="margin-top:5px">Stop <span class="mono">'+esc(num(s.invalidation))+'</span>: if the price falls below it the idea is broken and we are out. That is what stops a small loss becoming a big one.</div>'
+        +'<div class="nm" style="margin-top:5px">First target <span class="mono">'+esc(num(s.target1))+'</span>: the first price we sell at if it rises.</div>'
+        +moneyLine(s)
+        +'<div class="nm" style="margin-top:5px">Before you act: if you lost that amount, could you carry on? If not, do not go in.</div>';
+    } else if(a==="WAIT"){
+      body='<div><b>Decision: wait</b> — nothing passed the screen today.</div>'
+        +'<div class="nm" style="margin-top:5px">What that means: nothing to do. It is not a view on the stock; it is silence. The stock is at <span class="mono">'+esc(num(s.price))+'</span> in the session of '+sess+'.</div>'
+        +'<div class="nm" style="margin-top:5px">That is not a shortfall; it is the best decision available today.</div>';
+    } else {
+      body='<div><b>Decision: nothing to do today.</b></div>'
+        +'<div class="nm" style="margin-top:5px">If you already own it, keep it. If you do not, do not buy in.</div>'
+        +'<div class="nm" style="margin-top:5px">That is not a shortfall; it is the best decision available today.</div>';
+    }
+    return '<div class="row" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">'
+      +'<div class="sym">'+nm+'</div>'+body+'</div>';
+  }
+  let html=(LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
   if(led.gap&&typeof led.gap==="object"){
-    html+='<tr><td><div class="sym">'+esc(day(led.session))+'</div><div class="nm">session existed</div></td>'
+    if(LEVEL!=="beginner") html+='<tr><td><div class="sym">'+esc(day(led.session))+'</div><div class="nm">session existed</div></td>'
       +'<td class="mono" data-l="Session">'+esc(day(led.session))+'</td>'
       +'<td data-l="Action">gap</td><td class="mono" data-l="Entry zone">—</td><td class="mono" data-l="Stop">—</td><td class="mono" data-l="Target">—</td>'
       +'<td data-l="Outcome"><span class="open">the market traded and we have no prices for it - recorded as a gap, not filled</span></td></tr>';
   }
 
+  /* Worst case in money, not only in percent: from the entry price to the stop. */
+  function maxLoss(row){
+    let entry=null;
+    if(row.entry_price!==undefined&&row.entry_price!==null) entry=Number(row.entry_price);
+    else if(row.entry_low!=null&&row.entry_high!=null) entry=(Number(row.entry_low)+Number(row.entry_high))/2;
+    const stop=Number(row.invalidation);
+    if(entry===null||!isFinite(entry)||entry<=0||!isFinite(stop)) return null;
+    const per=entry-stop;
+    if(per<=0) return null;
+    return {pct:per/entry*100, egp:per};
+  }
+  function moneyLine(row){
+    const m=maxLoss(row);
+    if(!m) return '<div class="nm">Worst case: we cannot compute it from this file - it needs an entry price and a stop.</div>';
+    return '<div class="nm">The most you can lose if it falls to the stop: <span class="mono">'+num(m.pct)+'%</span> - about <span class="mono">'+num(m.egp)+'</span> EGP per share.</div>';
+  }
   /* The stop basis, short: the legend explains it once. */
   function stopNote(row){
     const raw=String(row.stop_basis||"");
@@ -278,17 +358,27 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const wl=withdrawLine(s);
     const recTag=(a!=="BUY")?'' : (wl? '<div class="nm" style="margin-top:3px">'+wl+'</div>'
       : (hasPub(s)? '' : '<div class="nm" style="margin-top:3px">reconstructed from the internal record — no recorded publication time</div>'));
+    if(LEVEL==="beginner") return beginnerBlock(s,a);
+    const stopCell=(LEVEL==="expert"&&s.stop_basis)? '<div class="nm">'+esc(String(s.stop_basis))+'</div>' : stopNote(s);
     return '<tr>'
       +'<td><div class="sym">'+esc(sym)+'</div><div class="nm">'+esc(nameOf(s.symbol))+'</div></td>'
       +'<td class="mono" data-l="Session">'+esc(s.session||led.session)+'</td>'
       +'<td data-l="Action">'+esc(a==="BUY"?"buy":a==="WAIT"?"wait":a==="HOLD"?"hold":a)+'</td>'
       +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
-      +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopNote(s)+'</td>'
+      +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+'</td>'
       +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
-      +'<td data-l="Outcome">'+out+recTag+'</td></tr>';
+      +'<td data-l="Outcome">'+out+recTag+((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':'')+'</td></tr>';
   }).join("");
-  html+='</tbody></table>';
+  html+=(LEVEL==="beginner")? '</div>' : '</tbody></table>';
   $("rows").innerHTML=html;
+  paintBtns();
+  /* Switching level re-renders the same data at the new depth; the choice is already in localStorage. */
+  window.__paintRows=function(){ location.reload(); };
+  document.querySelectorAll("#chooser .pick").forEach(function(b){
+    b.addEventListener("click",function(){ setLevel(b.getAttribute("data-lv")); });
+  });
+  if(LEVEL===null){ showChooser(true); paintBtns(); }
+  else { showChooser(false); paintBtns(); }
 }).catch(()=>{
   $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>The ledger could not be loaded</span></div>';
   $("rows").innerHTML='<div class="note">Try reloading the page.</div>';
