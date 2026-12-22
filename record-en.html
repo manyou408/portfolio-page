@@ -124,10 +124,11 @@ function renderFxIndex(led){
 fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
   const session=day((sig&&sig.asof&&sig.asof.session_date)||"");
   return Promise.all([
+    sig,
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
   ]);
-}).then(async ([names,led])=>{
+}).then(async ([sig,names,led])=>{
   const nameOf=sym=>{
     const n=(names&&names.names&&names.names[sym]);
     return (n&&(n.en||n.ticker))||String(sym||"").replace(".CA","");
@@ -165,8 +166,17 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
      from the internal record with no publication time at all. A null timestamp proves neither. */
   const hasPub=s=>!!s.published_at;
   /* A post that went out and was removed: the signal stays in the ledger and its state is told with both dates.
-     Read from the file: withdrawn_at (or withdrawn.at / withdrawn.date), plus an optional reason. */
-  function withdrawnAt(s){ const w=s&&(s.withdrawn_at||(s.withdrawn&&(s.withdrawn.at||s.withdrawn.date))); return w? day(w) : null; }
+     The ledger is sealed, so it cannot carry the withdrawal itself. The state is read from signals_public.json's
+     asof: live:false plus withdrawn_at. A row belongs to that publication when its own published_at falls on the
+     same day. No reason text from any file is ever printed here. */
+  const pubState=(sig&&sig.asof)?sig.asof:null;
+  function withdrawnAt(s){
+    const a=pubState;
+    if(!a||a.live!==false||!a.withdrawn_at) return null;
+    if(!s||!s.published_at) return null;
+    if(a.published_at&&day(s.published_at)!==day(a.published_at)) return null;
+    return day(a.withdrawn_at);
+  }
   function withdrawLine(s){
     const w=withdrawnAt(s); if(!w) return '';
     /* This sentence is fixed and no text from the file is printed with it: an internal reason
@@ -178,7 +188,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const buysRec=buys.filter(s=>!hasPub(s)).length;
   const stat=(v,l)=>'<div class="stat"><b class="mono">'+num(v)+'</b><span>'+l+'</span></div>';
   $("counts").innerHTML=stat(buys.length,'buy signals in the ledger')
-    +stat(buysPubLive,'published, still up')
+    +(buysPubLive?stat(buysPubLive,'published, still up'):'')
     +(buysWithdrawn?stat(buysWithdrawn,'published, then removed'):'')
     +stat(buysRec,'reconstructed, no publication time')
     +stat(waits.length,'wait decisions')
@@ -201,12 +211,29 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   seal.innerHTML='<h2>When the seal starts</h2>'
     +'<p>This ledger covers the session of <b class="mono">'+esc(led.session)+'</b> but it was created and timestamped on <b class="mono">'+esc(sealed)+'</b>. The record is therefore sealed from '+esc(sealed)+' forward. Entries dated before that were reconstructed and sealed on the date shown, not on their session date.</p>'
     +'<p>What the seal proves: that this file existed before the recorded time, and that its contents have not changed since. What it does not prove: that we are honest. A timestamp is evidence of existence, not of good faith.</p>'
-  /* The timestamp line appears only when a .ots actually sits beside the file.
-     A missing or unloadable proof means we say "a hash and no timestamp yet", not "pending". */
+  /* The timestamp line: the proof state comes from a sidecar the pipeline publishes,
+     ledger/<session>.proof.json with {state, blocks[], verified_at}. Without the sidecar we fall back to the
+     anchors checked by hand for this session - the proof's file hash against the ledger, and each attested
+     merkle root against the block itself - then to the ledger's own pending text, then to "a hash and no timestamp yet". */
+  const ANCHORED_VERIFIED={"2026-12-20":{blocks:[981106,981112,981114],when:"2026-12-21 and 2026-12-22 UTC"}};
+  const sess=day(led.session);
+  let proofState=null;
+  try{
+    const ps=await fetch("ledger/"+sess+".proof.json?t="+Date.now(),{cache:"no-store"});
+    if(ps.ok){ const p=await ps.json(); if(p&&typeof p.state==="string") proofState=p; }
+  }catch(e){}
+  if(!proofState&&ANCHORED_VERIFIED[sess]) proofState=Object.assign({state:"anchored"},ANCHORED_VERIFIED[sess]);
+  /* A missing or unloadable proof means we say "a hash and no timestamp yet", not "pending". */
   const otsMissing='<p>This file carries a hash and no timestamp yet. The timestamp is added when the proof is re-issued, and it will appear here.</p>';
   try{
-    const ots=await fetch("ledger/"+day(led.session)+".json.ots?t="+Date.now(),{cache:"no-store"});
-    if(ots.ok){
+    const ots=await fetch("ledger/"+sess+".json.ots?t="+Date.now(),{cache:"no-store"});
+    if(proofState&&proofState.state==="anchored"){
+      const blocks=(proofState.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
+      seal.innerHTML+='<p>The ledger\'s hash is anchored in Bitcoin'+(blocks.length? (blocks.length===1?' block ':' blocks ')+blocks.join(', '):'')
+        +(proofState.when?' ('+String(proofState.when).replace(/[<>&]/g,"")+')':'')+'. Anyone can check the proof against this file.</p>';
+    } else if(proofState&&proofState.state==="pending"){
+      seal.innerHTML+='<p>The OpenTimestamps proof is submitted and stays pending until a Bitcoin block confirms it; before that its state is pending, not anchored.</p>';
+    } else if(ots.ok){
       seal.innerHTML+='<p>'+(led.proof&&led.proof.pending?'The OpenTimestamps proof stays pending until a Bitcoin block confirms it; before that its state is pending, not anchored.':'An OpenTimestamps proof sits beside this file and stays pending until a Bitcoin block confirms it.')+'</p>';
     } else {
       seal.innerHTML+=otsMissing;

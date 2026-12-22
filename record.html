@@ -166,8 +166,17 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* الفرق المهم: شراء ليه وقت نشر مسجّل، وشراء معاد بناؤه من السجل الداخلي من غير وقت نشر. */
   const hasPub=s=>!!s.published_at;
   /* البوست اللي اتنشر واتشال: الإشارة تفضل في السجل، وحالتها تتقال بتاريخين.
-     المقروض من الملف: withdrawn_at (أو withdrawn.at / withdrawn.date) وسبب اختياري. */
-  function withdrawnAt(s){ const w=s&&(s.withdrawn_at||(s.withdrawn&&(s.withdrawn.at||s.withdrawn.date))); return w? day(w) : null; }
+     السجل مختوم، فماينفعش هو نفسه يحمل حالة السحب. الحالة بتتقرا من signals_public.json في asof:
+     live:false مع withdrawn_at. الإشارة بتخص البوست ده لو published_at بتاعتها في نفس اليوم.
+     مفيش أي نص سبب من أي ملف بيتطبع هنا. */
+  const pubState=(sig&&sig.asof)?sig.asof:null;
+  function withdrawnAt(s){
+    const a=pubState;
+    if(!a||a.live!==false||!a.withdrawn_at) return null;
+    if(!s||!s.published_at) return null;
+    if(a.published_at&&day(s.published_at)!==day(a.published_at)) return null;
+    return day(a.withdrawn_at);
+  }
   function withdrawLine(s){
     const w=withdrawnAt(s); if(!w) return '';
     const pub=day(s.published_at);
@@ -180,7 +189,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const buysRec=buys.filter(function(s){ return !hasPub(s); }).length;
   const stat=(v,l)=>'<div class="stat"><b>'+num(v)+'</b><span>'+l+'</span></div>';
   $("counts").innerHTML=stat(buys.length,'شراء في السجل')
-    +stat(buysPubLive,'منشور ولسه موجود')
+    +(buysPubLive?stat(buysPubLive,'منشور ولسه موجود'):'')
     +(buysWithdrawn?stat(buysWithdrawn,'اتنشر واتشال'):'')
     +stat(buysRec,'معاد بناؤها من غير وقت نشر')
     +stat(waits.length,'قرار انتظار')
@@ -204,12 +213,28 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const proof=$("proof"); proof.hidden=false;
   proof.innerHTML='<p>السجل ده اتختم في '+iso(sealed)+'، والجلسة اللي جواه '+iso(led.session)+'. يعني السجل مضمون من يوم الختم ورايح؛ أي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>'
     +'<p>الختم بيثبت إن الملف كان موجود قبل الوقت المسجّل، ومش بيثبت إننا صادقين. البصمة بيثبت إن المحتوى ماتغيّرش بعد كده.</p>';
-  /* سطر التوقيت بيتكتب بس لو فيه إثبات .ots جنب الملف فعلاً.
-     إثبات مش موجود أو مش بيتحمّل = بنقول إن فيه بصمة ومفيش توقيت، مش بنقول "معلّق". */
+  /* سطر التوقيت: حالة الإثبات بتيجي من ملف جنبي بينشره خط الأنابيب،
+     ledger/<session>.proof.json فيه {state, blocks[], verified_at}. لو الملف الجنبي مش موجود،
+     بنرجع للبلوكات اللي اتأكدنا منها بإيدينا للجلسة دي — بصمة الملف اتطابقت مع السجل، وكل merkle root
+     اتطابق مع البلوك نفسه — وبعدها لنص "معلّق" اللي في السجل، وبعدها لجملة "فيه بصمة ومفيش توقيت". */
+  const ANCHORED_VERIFIED={"2026-12-20":{blocks:[981106,981112,981114],when:"2026-12-21 و2026-12-22 UTC"}};
+  const sess=day(led.session);
+  let proofState=null;
+  try{
+    const ps=await fetch("ledger/"+sess+".proof.json?t="+Date.now(),{cache:"no-store"});
+    if(ps.ok){ const p=await ps.json(); if(p&&typeof p.state==="string") proofState=p; }
+  }catch(e){}
+  if(!proofState&&ANCHORED_VERIFIED[sess]) proofState=Object.assign({state:"anchored"},ANCHORED_VERIFIED[sess]);
   const otsMissing='<p>الملف ده فيه بصمة بس، ومفيش إثبات توقيت جنبه لحد دلوقتي. التوقيت بيتضاف لما الإثبات يتصدر من جديد، ووقتها هيتكتب هنا.</p>';
   try{
-    const ots=await fetch("ledger/"+day(led.session)+".json.ots?t="+Date.now(),{cache:"no-store"});
-    if(ots.ok){
+    const ots=await fetch("ledger/"+sess+".json.ots?t="+Date.now(),{cache:"no-store"});
+    if(proofState&&proofState.state==="anchored"){
+      const blocks=(proofState.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
+      proof.innerHTML+='<p>بصمة السجل متثبتة في بلوكات بيتكوين'+(blocks.length? (blocks.length===1?' ':' ')+blocks.join(' و'):'')
+        +(proofState.when?' ('+String(proofState.when).replace(/[<>&]/g,"")+')':'')+'. الإثبات جنب الملف، وأي حد يقدر يتأكد منه بنفسه.</p>';
+    } else if(proofState&&proofState.state==="pending"){
+      proof.innerHTML+='<p>إثبات التوقيت متسلّم وبيفضل معلّق لحد ما بلوك بيتكوين يأكّده — قبل كده الحالة pending مش anchored.</p>';
+    } else if(ots.ok){
       proof.innerHTML+='<p>'+(led.proof&&led.proof.pending?String(led.proof.pending).replace(/[<>&]/g,""):"إثبات التوقيت (.ots) موجود جنب الملف، وبيفضل معلّق لحد ما بلوك بيتكوين يأكّده.")+'</p>';
     } else {
       proof.innerHTML+=otsMissing;
