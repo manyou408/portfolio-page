@@ -117,7 +117,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   return Promise.all([
     sig,
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
-    fetch("market.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
+    fetch("prices.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
   ]);
 }).then(async ([sig,names,market,led])=>{
@@ -128,7 +128,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     return (c&&(c.name_ar||c.name_en))||String(sym||"").replace(".CA","");
   };
   const priceOf=sym=>{
-    const r=market&&market.rows?market.rows.find(x=>x.symbol===sym):null;
+    /* سعر من ملف الأسعار الواحد. market.json اتشال من الصفحة كلها:
+       كان بيحمل نفس الأسهم بتاريخ تاني، وساعتها السهم بيظهر بسعرين. */
+    const r=market&&market.prices?market.prices[sym]:null;
     return r?{price:r.price,date:r.date}:null;
   };
 
