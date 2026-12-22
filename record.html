@@ -48,6 +48,14 @@ h2{font-size:16px;margin:0 0 8px}
 
   <div class="card counts" id="counts">…</div>
 
+  <div class="card" id="keybox" style="font-size:13.5px;line-height:1.95">
+    <b>إزاي تقرا القرارات:</b>
+    <div>شراء — دي الفرصة اللي بنشوفها، ومنطقة الدخول هي اللي بنشتري منها لو نزل عندها.</div>
+    <div>انتظار — مفيش حاجة عدّت الشروط النهاردة، وده مش رأي في السهم، ده سكوت.</div>
+    <div>إمساك — اللي معاه يمسك، واللي بره ميدخلش، ومفيش حاجة تتعمل.</div>
+    <div>الوقف — «نسبة ثابتة (ATR مش متاح)» معناها إن حركة السهم اليومية المعتادة مش قابلة للقياس، فالوقف نسبة ثابتة تحت السعر.</div>
+  </div>
+
   <div class="card proof" id="proof" hidden></div>
 
   <div class="card" id="fxidx" hidden></div>
@@ -87,7 +95,23 @@ function levelLines(s){
     +'<div>الوقف: <b class="ltr">'+num(s.invalidation)+'</b></div>'
     +'<div>الهدف الأول: <b class="ltr">'+num(s.target1)+'</b></div>'
     +'<div>سعر الجلسة: <b class="ltr">'+num(s.price)+'</b></div>'
-    +'</div>'+(s.stop_basis?'<div class="basis">الوقف محسوب على: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>':'');
+    +'</div>'+basisLine(s);
+}
+/* سطر الوقف: شكل واحد قصير على كل كارت، والشرح الكامل مرة واحدة في المفتاح فوق. */
+function basisLine(s){
+  const raw=String(s.stop_basis||"").replace(/[<>&]/g,"").trim();
+  if(!raw) return '';
+  const atrOff=/ATR/.test(raw) && /(مش متاح|غير متاح|unavailable|n\/a)/i.test(raw);
+  const m=/^(\d+(?:\.\d+)?)\s*%/.exec(raw);
+  const txt=(atrOff&&m)? (m[1]+'% — نسبة ثابتة (ATR مش متاح)') : raw;
+  return '<div class="basis">الوقف محسوب على: '+txt+'</div>';
+}
+/* سطر نوع القرار: جملة واحدة تقول القرار بيطلب إيه من القارئ. */
+function typeLine(a){
+  if(a==="BUY") return '<div class="basis">دي الفرصة اللي بنشوفها، ومنطقة الدخول هي اللي بنشتري منها لو نزل عندها.</div>';
+  if(a==="WAIT") return '<div class="basis">مفيش حاجة عدّت الشروط النهاردة — ده مش رأي في السهم، ده سكوت.</div>';
+  if(a==="HOLD") return '<div class="basis">اللي معاه يمسك، واللي بره ميدخلش — مفيش حاجة تتعمل.</div>';
+  return '';
 }
 
 function fmt1(n){ return Number(n).toLocaleString("en-US",{maximumFractionDigits:1}); }
@@ -268,7 +292,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'<div class="rname">'+nm+'</div>'
       +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+(ACT[String(s.action).toUpperCase()]||String(s.action).replace(/[<>&]/g,"")):'')+'</div>'
       +levelLines(s)
-      +hap+recTag
+      +hap+typeLine(a)+recTag
       +'</div>';
   }).join("") || '<div class="note">مفيش إشارات في السجل.</div>';
 }).catch(e=>{
