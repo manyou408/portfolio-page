@@ -32,16 +32,33 @@ def chart(sym, rng="5d"):
 
 
 def quote(sym):
+    """آخر إغلاق، والإغلاق اللي قبله، والحركة والكمية — من نفس النداء الواحد.
+
+    prev من الشمعة اللي قبل الأخيرة في نفس النافذة. لو مفيش شمعة قبلها،
+    prev = None و pct = None، ومش بنخترع صفر.
+    """
     try:
         res = chart(sym)
         ts = res.get("timestamp") or []
-        cl = res["indicators"]["quote"][0].get("close") or []
-        pts = [(t, c) for t, c in zip(ts, cl) if c is not None]
+        q = res["indicators"]["quote"][0]
+        cl = q.get("close") or []
+        vol = q.get("volume") or []
+        pts = [(t, c, (vol[i] if i < len(vol) else None)) for i, (t, c) in enumerate(zip(ts, cl)) if c is not None]
         if not pts:
             return sym, None
-        t, c = pts[-1]
-        return sym, {"price": round(float(c), 2),
-                     "date": datetime.datetime.utcfromtimestamp(t).date().isoformat()}
+        t, c, v = pts[-1]
+        price = round(float(c), 2)
+        prev = round(float(pts[-2][1]), 2) if len(pts) > 1 else None
+        change = round(price - prev, 2) if prev is not None else None
+        pct = round((price / prev - 1) * 100, 2) if prev else None
+        row = {"price": price, "date": datetime.datetime.utcfromtimestamp(t).date().isoformat()}
+        if prev is not None:
+            row["prev"] = prev
+            row["change"] = change
+            row["pct"] = pct
+        if v is not None:
+            row["volume"] = int(v)
+        return sym, row
     except Exception:
         return sym, None
 
@@ -129,17 +146,28 @@ def main():
         print("مفيش إغلاق مؤشر لجلسة %s (%s). عندنا: %s. مش بنكتب."
               % (session, why or "الملف مفيهوش اليوم ده", have))
         sys.exit(1)
+    # حركة المؤشر للجلسة نفسها اللي الأسهم منها: المستوى من index_history.json،
+    # واللي قبله من آخر جلسة قبله في نفس الملف. مفيش رقم من مصدر تاني.
+    prev_days = [d for d in bars if d < session]
+    prev_day = max(prev_days) if prev_days else None
+    idx_prev = bars[prev_day] if prev_day else None
     index_close = {"symbol": INDEX_SYMBOL, "date": session, "level": bars[session]}
+    if idx_prev:
+        index_close["prev"] = idx_prev
+        index_close["change"] = round(bars[session] - idx_prev, 2)
+        index_close["pct"] = round((bars[session] / idx_prev - 1) * 100, 2)
+        index_close["prev_date"] = prev_day
 
     prev = published_asof()
-    if prev == session:
+    if prev == session and "--force" not in sys.argv[1:]:
         print("مفيش جلسة جديدة: %s هو نفس اللي منشور بالفعل (%d سهم)." % (session, len(session_rows)))
         return
-    if prev and session < prev:
+    if prev and session < prev and "--force" not in sys.argv[1:]:
         print("الجلسة اللي وصلت (%s) أقدم من المنشور (%s) — مش بنرجع لورا." % (session, prev))
         sys.exit(1)
 
     out = {
+        "schema": 2,
         "asof": session,
         "count": len(session_rows),
         "prices": session_rows,
