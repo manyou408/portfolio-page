@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The record — EGX Radar</title>
+<style>
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Regular.subset.woff2") format("woff2"),url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Bold.subset.woff2") format("woff2"),url("fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+:root{--bg:#0b0f14;--card:#121a23;--bd:#22303d;--ink:#f2f6fa;--soft:#c9d6e2;--muted:#8fa3b8;--acc:#4c9aff;--pos:#37d07f;--neg:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;line-height:1.65}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 64px}
+h1{font-size:23px;margin:4px 0 4px;letter-spacing:-.2px}
+h2{font-size:16px;margin:0 0 8px}
+.lede{color:var(--soft);font-size:14px;margin:0 0 6px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+a{color:var(--acc);text-decoration:none}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:12px 0}
+.mono{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.counts .stat:first-child{grid-column:1/-1}
+.stat{background:#0e1620;border:1px solid var(--bd);border-radius:10px;padding:9px 11px}
+.stat b{display:block;font-size:22px;font-weight:700;line-height:1.15}
+.stat span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.note{color:var(--muted);font-size:12.5px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+.sym{font-weight:700}
+.nm{color:var(--soft);font-size:12px;margin-top:1px}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .open{color:var(--muted)}
+p{font-size:13.5px;color:var(--soft);margin:0 0 10px}
+p:last-child{margin:0}
+@media (max-width:560px){
+  table,tbody,tr,td{display:block}
+  thead{display:none}
+  tr{border:1px solid var(--bd);border-radius:10px;padding:9px 10px;margin-bottom:9px}
+  td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  td::before{content:attr(data-l);color:var(--muted);font-size:11.5px;flex:0 0 auto}
+  td:first-child{display:block;margin-bottom:4px}
+  td:first-child::before{content:none}
+}
+.foot{color:var(--muted);font-size:11.5px;text-align:center;margin-top:20px}
+.foot .u{display:block;margin-top:2px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>The record</h1>
+  <p class="lede">Every decision that entered the ledger on the Egyptian Exchange (EGX), with what happened next. The EGX trades Sunday to Thursday, and its headline index is EGX30. A <b>wait</b> in the table below is a deliberate pass - we looked at the stock and chose not to buy - not a missing or lost signal. Nothing here is deleted, and nothing is edited after the seal.</p>
+  <p class="sub">Written for someone deciding whether to believe us. The Arabic version of this page is the one for Egyptian readers; this page exists so a reader who does not read Arabic can check the same record. <a href="record.html">The Arabic record page</a> · <a href="index.html">The market screen (Arabic)</a></p>
+
+  <style>
+  #lvbar{display:flex;gap:8px;align-items:center;margin:0 0 14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  #lvbar .lvbtn{background:transparent;color:inherit;border:1px solid #2a323b;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+  #lvbar .lvbtn.on{background:#2a323b;color:#fff}
+  #chooser{margin:0 0 14px}
+  #chooser h2{margin:0 0 10px;font-size:16px}
+  #chooser .pick{display:block;width:100%;text-align:left;background:transparent;border:1px solid #2a323b;border-radius:12px;padding:12px 14px;margin:0 0 10px;color:inherit;font:inherit;cursor:pointer}
+  #chooser .pick b{display:block;font-size:15px;margin-bottom:4px}
+  #chooser .pick span{display:block;font-size:13px;color:var(--muted);line-height:1.7}
+  </style>
+  <div class="card" id="chooser" hidden>
+    <h2>Before any number: who are you?</h2>
+    <button type="button" class="pick" data-lv="beginner"><b>Beginner</b><span>I do not know the market terms. I want to know what to do.</span></button>
+    <button type="button" class="pick" data-lv="mid"><b>Intermediate</b><span>I know the basics. I want the levels and the reason.</span></button>
+    <button type="button" class="pick" data-lv="expert"><b>Expert</b><span>I want the numbers, the record and the method.</span></button>
+  </div>
+
+  <div id="lvbar" hidden><span>Level of detail:</span>
+    <button type="button" class="lvbtn" id="lv_beginner">Beginner</button>
+    <button type="button" class="lvbtn" id="lv_mid">Intermediate</button>
+    <button type="button" class="lvbtn" id="lv_expert">Expert</button>
+  </div>
+
+  <div class="card" id="gapbar" style="display:none;border-color:#7a5a1f"></div>
+
+  <div class="card counts" id="counts">…</div>
+
+  <div class="card" id="keybox">
+    <h2>How to read a decision</h2>
+    <p><b>buy</b> — this is the opportunity we see, and the entry zone is where we would buy if it comes down to it.</p>
+    <p><b>wait</b> — nothing passed the screen today. That is not a view on the stock; it is silence.</p>
+    <p><b>hold</b> — if you already own it, keep it; if you do not, do not buy in. Nothing to do.</p>
+    <p><b>stop</b> — "fixed percentage (ATR unavailable)" means the stock's usual daily move could not be measured, so the stop sits a fixed percentage below the price.</p>
+  </div>
+
+  <div class="card" id="seal" hidden></div>
+
+  <div class="card" id="fxidx" hidden></div>
+
+  <div class="card">
+    <h2>What this is</h2>
+    <p>We look at the Egyptian market every session and write a decision to the ledger: a <b>buy</b> with an entry zone, a first target and a stop, or a <b>wait</b> when nothing qualifies. A wait is not a recommendation and cannot win or lose, so only buys are counted as open or closed below. The paper portfolio that sits behind this is not published.</p>
+    <p>The whole record is a file in a public repository, sealed with a hash and a timestamp, so anyone can check that a given row existed on a given day and has not changed since. That is the only claim we make about the seal: see what it proves, and what it does not, below.</p>
+  </div>
+
+  <div class="card">
+    <h2>The method, in one paragraph</h2>
+    <p>Each session we screen the listed market for stocks with enough traded value to enter and exit without moving the price. A buy names an entry zone, a first target and a stop; the stop is set from the stock's own volatility, and when we cannot measure that volatility we say so in the row rather than invent a number. Targets and stops are distances from the entry, not forecasts. Each decision is written to the ledger before its outcome is known, and the outcome is added later without touching the original levels.</p>
+  </div>
+
+  <div class="card">
+    <h2>Every decision, newest session first</h2>
+    <div id="rows"><div class="note">Loading the sealed ledger…</div></div>
+  </div>
+
+  <div class="card" id="index">
+    <h2>Outcomes against the index</h2>
+    <p id="idxNote">The per-signal comparison against EGX30 is not in the ledger file yet. We are not going to compute it here from a different source and present it as part of the record: when the ledger carries the index move for each signal, it appears in the table above, and until then this line is the honest state of it.</p>
+  </div>
+
+  <div class="card">
+    <h2>Disclosure</h2>
+    <p>Nobody pays us. No broker pays us a commission, no company or fund pays for a name to appear on this page, and we take no money from anyone today. If that ever changes it appears in this block, in this type size, not in a footnote.</p>
+    <p>Prices are daily closes from Yahoo Finance, not live quotes. Every number on the page carries the session it comes from.</p>
+    <p>Prices come from a free third-party feed that occasionally loses an entire trading session: no closes for any stock, sometimes permanently. When that happens we record the gap in the ledger - the day traded, we have no prices for it, and we neither fill the number nor drop the day.</p>
+    <p>The paper portfolio is not published. We show the decision, its levels and its outcome; we do not tell anyone what to buy.</p>
+    <p>This is not investment advice and not a personal recommendation. The decision is yours.</p>
+  </div>
+
+  <div class="foot">Numbers come from the sealed ledger file<span class="u">manyou408.github.io/portfolio-page</span></div>
+</div>
+
+<script src="fx_index.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
+const day=d=>String(d||"").slice(0,10);
+const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
+
+/* Three levels over one set of numbers. Remembered per visitor; a stranger lands on Beginner. */
+const LEVELS=["beginner","mid","expert"];
+/* No silent default: a first-time visitor chooses before seeing a number. The choice is remembered. */
+let LEVEL=null;
+try{ const v=localStorage.getItem("egx_level"); if(LEVELS.indexOf(v)>=0) LEVEL=v; }catch(e){}
+function paintBtns(){
+  LEVELS.forEach(function(k){ const b=document.getElementById("lv_"+k); if(b) b.className="lvbtn"+(k===LEVEL?" on":""); });
+}
+function showChooser(on){
+  const c=document.getElementById("chooser"); if(c) c.hidden=!on;
+  ["lvbar","counts","seal","proof","keybox","rows"].forEach(function(id){ const e=document.getElementById(id); if(e) e.hidden=on; });
+}
+function setLevel(v){
+  if(LEVELS.indexOf(v)<0) return;
+  LEVEL=v; try{ localStorage.setItem("egx_level",v); }catch(e){}
+  showChooser(false); paintBtns(); if(window.__paintRows) window.__paintRows();
+}
+
+function fmt1(n){ return Number(n).toLocaleString("en-US",{maximumFractionDigits:1}); }
+/* The index in pounds and in dollars: reads fx_index.js and leaves the card hidden when the ledger has no fx or index. */
+function renderFxIndex(led){
+  const box=$("fxidx"); if(!box) return;
+  if(typeof FxIndex==="undefined"){ box.hidden=true; return; }
+  const d=FxIndex.card(led);
+  if(!d){ box.hidden=true; return; }
+  let h='<h2>EGX30, in pounds and in dollars</h2><div class="levels">'
+    +'<div>In EGP: <b class="mono">'+fmt1(d.egp)+'</b></div>';
+  if(d.usd!==null) h+='<div>In USD: <b class="mono">'+fmt1(d.usd)+'</b></div>';
+  h+='</div>';
+  if(d.usd!==null){
+    h+='<div class="nm">In USD at '+Number(d.rate).toLocaleString("en-US",{maximumFractionDigits:4})
+      +' EGP per dollar, rate dated '+esc(d.rateDate)+(d.source?' ('+esc(d.source)+')':'')+'.</div>';
+  }
+  if(d.start&&d.start.gapPct!==null){
+    const f=v=>((v>=0?"+":"")+v.toFixed(1)+"%");
+    h+='<div class="nm">Since '+esc(d.start.date)+': <b class="mono">'+f(d.start.egpPct)+'</b> in EGP, <b class="mono">'+f(d.start.usdPct)+'</b> in USD.</div>';
+  }
+  box.innerHTML=h; box.hidden=false;
+}
+
+fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
+  const session=day((sig&&sig.asof&&sig.asof.session_date)||"");
+  return Promise.all([
+    sig,
+    fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
+    session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
+  ]);
+}).then(async ([sig,names,led])=>{
+  const nameOf=sym=>{
+    const n=(names&&names.names&&names.names[sym]);
+    return (n&&(n.en||n.ticker))||String(sym||"").replace(".CA","");
+  };
+  if(!led){
+    $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>No sealed ledger file exists yet</span></div>';
+    $("rows").innerHTML='<div class="note">There is no ledger file for the current session. This page reads <span class="mono">ledger/</span> and does not guess.</div>';
+    return;
+  }
+  renderFxIndex(led);
+
+  const sigs=(led.signals||[]).slice();
+  const act=s=>String(s.action||"").toUpperCase();
+  const buys=sigs.filter(s=>act(s)==="BUY");
+  const waits=sigs.filter(s=>act(s)==="WAIT");
+  const holds=sigs.filter(s=>act(s)==="HOLD");
+  /* Any decision that is not a buy, wait or hold is named for what it is - no "other" bucket.
+     The file carries decisions from more than one session, so the note says how many came from each. */
+  const KNOWN={BUY:1,WAIT:1,HOLD:1};
+  const extra={};
+  sigs.forEach(s=>{ const a=act(s); if(!KNOWN[a]) extra[a]=(extra[a]||0)+1; });
+  const sessCount={};
+  sigs.forEach(s=>{ const d=day(s.session||led.session); sessCount[d]=(sessCount[d]||0)+1; });
+  const sessList=Object.keys(sessCount).sort();
+  const EN_ACT={BUY:'buy',WAIT:'wait',HOLD:'hold',SELL:'sell'};
+  const sessTxt=(sessList.length>1)
+    ? 'The file carries decisions from '+sessList.length+' sessions: '+sessList.map(d=>esc(d)+' ('+num(sessCount[d])+')').join(', ')+'. Each row is dated to the session it was made in.'
+    : 'Every decision here is from the session of '+esc(sessList[0]||led.session)+'.';
+  const isClosed=s=>!!(s.outcome&&s.outcome.state&&s.outcome.state!=="open");
+  const closedBuys=buys.filter(isClosed), openBuys=buys.filter(s=>!isClosed(s));
+  const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
+  const lost=closedBuys.filter(s=>Number(s.outcome.return_pct)<0).length;
+
+  /* The distinction that matters: a buy with a recorded publication time, and a buy rebuilt
+     from the internal record with no publication time at all. A null timestamp proves neither. */
+  const hasPub=s=>!!s.published_at;
+  /* A post that went out and was removed: the signal stays in the ledger and its state is told with both dates.
+     The ledger is sealed, so it cannot carry the withdrawal itself. The state is read from signals_public.json's
+     asof: live:false plus withdrawn_at. A row belongs to that publication when its own published_at falls on the
+     same day. No reason text from any file is ever printed here. */
+  const pubState=(sig&&sig.asof)?sig.asof:null;
+  function withdrawnAt(s){
+    const a=pubState;
+    if(!a||a.live!==false||!a.withdrawn_at) return null;
+    if(!s||!s.published_at) return null;
+    if(a.published_at&&day(s.published_at)!==day(a.published_at)) return null;
+    return day(a.withdrawn_at);
+  }
+  function withdrawLine(s){
+    const w=withdrawnAt(s); if(!w) return '';
+    /* This sentence is fixed and no text from the file is printed with it: an internal reason
+       written into the file cannot reach a public page from here, even by mistake. */
+    return 'Published '+esc(day(s.published_at))+'; the post was removed '+esc(w)+' because it contained information that should not have been published. The signal itself is unchanged - no level was edited.';
+  }
+  const buysPubLive=buys.filter(s=>hasPub(s)&&!withdrawnAt(s)).length;
+  const buysWithdrawn=buys.filter(s=>hasPub(s)&&withdrawnAt(s)).length;
+  const buysRec=buys.filter(s=>!hasPub(s)).length;
+  const stat=(v,l)=>'<div class="stat"><b class="mono">'+num(v)+'</b><span>'+l+'</span></div>';
+  $("counts").innerHTML=stat(buys.length,'buy signals in the ledger')
+    +(buysPubLive?stat(buysPubLive,'published, still up'):'')
+    +(buysWithdrawn?stat(buysWithdrawn,'published, then removed'):'')
+    +stat(buysRec,'reconstructed, no publication time')
+    +stat(waits.length,'wait decisions')
+    +stat(holds.length,'hold decisions')
+    +Object.keys(extra).sort().map(a=>{ const w=EN_ACT[a]||esc(a); return stat(extra[a], extra[a]===1? w+' decision' : w+' decisions'); }).join('')
+    +'<div class="note" style="grid-column:1/-1">Out of '+num(sigs.length)+' decisions, '+num(buys.length)+' are buys; the rest are not recommendations to buy. '
+      +(buysPubLive+buysWithdrawn===0
+        ? 'Not one buy carries a publication timestamp, so we do not claim any of them was published: they are rebuilt from our internal record and sealed on the date above. '
+        : num(buysPubLive+buysWithdrawn)+' of them were published in a post'
+          +(buysWithdrawn? ', '+num(buysWithdrawn)+' of which were removed afterwards (both dates are on the row)' : '')
+          +'; '+num(buysRec)+' were rebuilt without one. ')
+      +esc(sessTxt)+' '
+      +(closedBuys.length<20
+        ? num(closedBuys.length)+' buys have closed. Under twenty buys, these numbers do not mean much yet, and we publish no win rate.'
+        : num(closedBuys.length)+' buys have closed: '+num(won)+' made money, '+num(lost)+' lost.')
+    +'</div>';
+
+  const sealed=day(led.generated_at||"");
+  const seal=$("seal"); seal.hidden=false;
+  seal.innerHTML='<h2>When the seal starts</h2>'
+    +'<p>This ledger covers the session of <b class="mono">'+esc(led.session)+'</b> but it was created and timestamped on <b class="mono">'+esc(sealed)+'</b>. The record is therefore sealed from '+esc(sealed)+' forward. Entries dated before that were reconstructed and sealed on the date shown, not on their session date.</p>'
+    +'<p>What the seal proves: that this file existed before the recorded time, and that its contents have not changed since. What it does not prove: that we are honest. A timestamp is evidence of existence, not of good faith.</p>'
+  /* The timestamp line: the proof state comes from a sidecar the pipeline publishes,
+     ledger/<session>.proof.json with {state, blocks[], verified_at}. Without the sidecar we fall back to the
+     anchors checked by hand for this session - the proof's file hash against the ledger, and each attested
+     merkle root against the block itself - then to the ledger's own pending text, then to "a hash and no timestamp yet". */
+  const ANCHORED_VERIFIED={"2026-12-20":{blocks:[981106,981112,981114],when:"2026-12-21 and 2026-12-22 UTC"}};
+  const sess=day(led.session);
+  let proofState=null;
+  try{
+    const ps=await fetch("ledger/"+sess+".proof.json?t="+Date.now(),{cache:"no-store"});
+    if(ps.ok){ const p=await ps.json(); if(p&&typeof p.state==="string") proofState=p; }
+  }catch(e){}
+  if(!proofState&&ANCHORED_VERIFIED[sess]) proofState=Object.assign({state:"anchored"},ANCHORED_VERIFIED[sess]);
+  /* A missing or unloadable proof means we say "a hash and no timestamp yet", not "pending". */
+  const otsMissing='<p>This file carries a hash and no timestamp yet. The timestamp is added when the proof is re-issued, and it will appear here.</p>';
+  try{
+    const ots=await fetch("ledger/"+sess+".json.ots?t="+Date.now(),{cache:"no-store"});
+    if(proofState&&proofState.state==="anchored"){
+      const blocks=(proofState.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
+      seal.innerHTML+='<p>The ledger\'s hash is anchored in Bitcoin'+(blocks.length? (blocks.length===1?' block ':' blocks ')+blocks.join(', '):'')
+        +(proofState.when?' ('+String(proofState.when).replace(/[<>&]/g,"")+')':'')+'. Anyone can check the proof against this file.</p>';
+    } else if(proofState&&proofState.state==="pending"){
+      seal.innerHTML+='<p>The OpenTimestamps proof is submitted and stays pending until a Bitcoin block confirms it; before that its state is pending, not anchored.</p>';
+    } else if(ots.ok){
+      seal.innerHTML+='<p>'+(led.proof&&led.proof.pending?'The OpenTimestamps proof stays pending until a Bitcoin block confirms it; before that its state is pending, not anchored.':'An OpenTimestamps proof sits beside this file and stays pending until a Bitcoin block confirms it.')+'</p>';
+    } else {
+      seal.innerHTML+=otsMissing;
+    }
+  }catch(e){
+    seal.innerHTML+=otsMissing;
+  }
+
+  const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
+    .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
+
+  function beginnerBlock(s,a){
+    const nm=esc(nameOf(s.symbol));
+    const sess=esc(day(s.session||led.session));
+    let body;
+    if(a==="BUY"){
+      body='<div><b>Decision: buy, but not right now</b> — only if it comes down to the entry zone between <span class="mono">'+esc(rng(s.entry_low,s.entry_high))+'</span>.</div>'
+        +'<div class="nm" style="margin-top:5px">Entry zone = the price we buy at if it gets there. The stock is at <span class="mono">'+esc(num(s.price))+'</span> in the session of '+sess+'.</div>'
+        +'<div class="nm" style="margin-top:5px">Stop <span class="mono">'+esc(num(s.invalidation))+'</span>: if the price falls below it the idea is broken and we are out. That is what stops a small loss becoming a big one.</div>'
+        +'<div class="nm" style="margin-top:5px">First target <span class="mono">'+esc(num(s.target1))+'</span>: the first price we sell at if it rises.</div>'
+        +moneyLine(s)
+        +'<div class="nm" style="margin-top:5px">Before you act: if you lost that amount, could you carry on? If not, do not go in.</div>';
+    } else if(a==="WAIT"){
+      body='<div><b>Decision: wait</b> — nothing passed the screen today.</div>'
+        +'<div class="nm" style="margin-top:5px">What that means: nothing to do. It is not a view on the stock; it is silence. The stock is at <span class="mono">'+esc(num(s.price))+'</span> in the session of '+sess+'.</div>'
+        +'<div class="nm" style="margin-top:5px">That is not a shortfall; it is the best decision available today.</div>';
+    } else {
+      body='<div><b>Decision: nothing to do today.</b></div>'
+        +'<div class="nm" style="margin-top:5px">If you already own it, keep it. If you do not, do not buy in.</div>'
+        +'<div class="nm" style="margin-top:5px">That is not a shortfall; it is the best decision available today.</div>';
+    }
+    return '<div class="row" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">'
+      +'<div class="sym">'+nm+'</div>'+body+'</div>';
+  }
+  let html=(LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
+  if(led.gap&&typeof led.gap==="object"){
+    if(LEVEL!=="beginner") html+='<tr><td><div class="sym">'+esc(day(led.session))+'</div><div class="nm">session existed</div></td>'
+      +'<td class="mono" data-l="Session">'+esc(day(led.session))+'</td>'
+      +'<td data-l="Action">gap</td><td class="mono" data-l="Entry zone">—</td><td class="mono" data-l="Stop">—</td><td class="mono" data-l="Target">—</td>'
+      +'<td data-l="Outcome"><span class="open">the market traded and we have no prices for it - recorded as a gap, not filled</span></td></tr>';
+  }
+
+  /* Worst case in money, not only in percent: from the entry price to the stop. */
+  function maxLoss(row){
+    let entry=null;
+    if(row.entry_price!==undefined&&row.entry_price!==null) entry=Number(row.entry_price);
+    else if(row.entry_low!=null&&row.entry_high!=null) entry=(Number(row.entry_low)+Number(row.entry_high))/2;
+    const stop=Number(row.invalidation);
+    if(entry===null||!isFinite(entry)||entry<=0||!isFinite(stop)) return null;
+    const per=entry-stop;
+    if(per<=0) return null;
+    return {pct:per/entry*100, egp:per};
+  }
+  function moneyLine(row){
+    const m=maxLoss(row);
+    if(!m) return '<div class="nm">Worst case: we cannot compute it from this file - it needs an entry price and a stop.</div>';
+    return '<div class="nm">The most you can lose if it falls to the stop: <span class="mono">'+num(m.pct)+'%</span> - about <span class="mono">'+num(m.egp)+'</span> EGP per share.</div>';
+  }
+  /* The stop basis, short: the legend explains it once. */
+  function stopNote(row){
+    const raw=String(row.stop_basis||"");
+    if(!raw) return '';
+    const atrOff=/ATR/.test(raw) && /(مش متاح|غير متاح|unavailable|n\/a)/i.test(raw);
+    return atrOff? '<div class="nm">fixed % (ATR n/a)</div>' : '';
+  }
+  html+=rows.map(({s,ret})=>{
+    const sym=String(s.symbol||"").replace(".CA","");
+    const a=act(s);
+    let out;
+    if(a!=="BUY") out='<span class="open">decision only — not a position</span>';
+    else if(ret==null) out='<span class="open">still open</span>';
+    else out='<span class="'+(ret>=0?"pos":"neg")+' mono">'+(ret>=0?"+":"")+num(ret)+'%</span>';
+    const wl=withdrawLine(s);
+    const recTag=(a!=="BUY")?'' : (wl? '<div class="nm" style="margin-top:3px">'+wl+'</div>'
+      : (hasPub(s)? '' : '<div class="nm" style="margin-top:3px">reconstructed from the internal record — no recorded publication time</div>'));
+    if(LEVEL==="beginner") return beginnerBlock(s,a);
+    const stopCell=(LEVEL==="expert"&&s.stop_basis)? '<div class="nm">'+esc(String(s.stop_basis))+'</div>' : stopNote(s);
+    return '<tr>'
+      +'<td><div class="sym">'+esc(sym)+'</div><div class="nm">'+esc(nameOf(s.symbol))+'</div></td>'
+      +'<td class="mono" data-l="Session">'+esc(s.session||led.session)+'</td>'
+      +'<td data-l="Action">'+esc(a==="BUY"?"buy":a==="WAIT"?"wait":a==="HOLD"?"hold":a)+'</td>'
+      +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
+      +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+'</td>'
+      +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
+      +'<td data-l="Outcome">'+out+recTag+((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':'')+'</td></tr>';
+  }).join("");
+  html+=(LEVEL==="beginner")? '</div>' : '</tbody></table>';
+  $("rows").innerHTML=html;
+  paintBtns();
+  /* Switching level re-renders the same data at the new depth; the choice is already in localStorage. */
+  window.__paintRows=function(){ location.reload(); };
+  document.querySelectorAll("#chooser .pick").forEach(function(b){
+    b.addEventListener("click",function(){ setLevel(b.getAttribute("data-lv")); });
+  });
+  if(LEVEL===null){ showChooser(true); paintBtns(); }
+  else { showChooser(false); paintBtns(); }
+}).catch(()=>{
+  $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>The ledger could not be loaded</span></div>';
+  $("rows").innerHTML='<div class="note">Try reloading the page.</div>';
+});
+
+/* Our latest session against the official index series: if the index has a newer day than
+   prices.json, that session is missing on our side and we say so above the cards.
+   The line removes itself as soon as the prices catch up. */
+(function(){
+  var bar=document.getElementById("gapbar"); if(!bar) return;
+  fetch("prices.json?t="+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+  .then(function(pr){
+    return fetch("index_history.json?t="+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+      .then(function(ix){
+        var asof=(pr&&pr.asof)? String(pr.asof).slice(0,10) : null;
+        var dates=(ix&&ix.dates&&ix.dates.length)? ix.dates : [];
+        var last=dates.filter(function(d){ return /^\d{4}-\d{2}-\d{2}$/.test(String(d)); }).sort().pop() || null;
+        if(asof && last && last>asof){
+          bar.innerHTML='<p>Our latest session is <span class="mono">'+esc(asof)+'</span> — the session of <span class="mono">'+esc(last)+'</span> is missing at the source, and we are working on it.</p>';
+          bar.style.display="";
+        } else {
+          bar.style.display="none";
+        }
+      });
+  }).catch(function(){ bar.style.display="none"; });
+})();
+
+</script>
+</body>
+</html>
