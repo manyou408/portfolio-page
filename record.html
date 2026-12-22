@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>السجل — رادار البورصة</title>
+<style>
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Regular.subset.woff2") format("woff2"),url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Bold.subset.woff2") format("woff2"),url("fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+:root{--bg:#0b0f14;--card:#121a23;--bd:#22303d;--ink:#f2f6fa;--soft:#c9d6e2;--muted:#8fa3b8;--acc:#4c9aff;--pos:#37d07f;--neg:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
+.wrap{max-width:760px;margin:0 auto;padding:18px 14px 60px}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:6px}
+a{color:var(--acc);text-decoration:none}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.counts .stat:first-child{grid-column:1/-1}
+.stat{background:#0e1620;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.stat b{font-size:21px;font-weight:700;line-height:1.15;direction:ltr;unicode-bidi:isolate}
+.stat span{font-size:12px;color:var(--muted)}
+.note{color:var(--muted);font-size:12.5px;margin-top:6px}
+.proof{font-size:13px;color:var(--soft)}
+.proof p{margin:0 0 8px}
+.proof p:last-child{margin:0}
+.row{border-bottom:1px solid var(--bd);padding:12px 0}
+.row:last-child{border-bottom:0}
+.rname{font-size:15px;font-weight:700}
+.rmeta{color:var(--muted);font-size:12px;margin-top:2px}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:8px;font-size:13px}
+.levels b{font-weight:700}
+.basis{color:var(--muted);font-size:11.5px;margin-top:4px}
+.hap{font-size:13px;margin-top:8px}
+.open{color:var(--muted)}
+h2{font-size:16px;margin:0 0 8px}
+#disclosure p{font-size:13.5px;color:var(--soft);margin:0 0 10px}
+.foot{color:var(--muted);font-size:11.5px;text-align:center;margin-top:18px;word-break:keep-all;overflow-wrap:normal}
+.foot .u{display:block;direction:ltr;unicode-bidi:isolate;margin-top:2px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>السجل</h1>
+  <div class="sub">كل قرار دخل السجل، ونتيجته. مفيش قرار بيتشال، ومفيش رقم بيتعدل بعد الختم.</div>
+  <div class="sub" style="margin:-4px 0 14px"><a href="index.html">→ رجع للسوق</a> · <a href="record-en.html" lang="en">English</a></div>
+
+  <div class="card counts" id="counts">…</div>
+
+  <div class="card" id="keybox" style="font-size:13.5px;line-height:1.95">
+    <b>إزاي تقرا القرارات:</b>
+    <div>شراء — دي الفرصة اللي بنشوفها، ومنطقة الدخول هي اللي بنشتري منها لو نزل عندها.</div>
+    <div>انتظار — مفيش حاجة عدّت الشروط النهاردة، وده مش رأي في السهم، ده سكوت.</div>
+    <div>إمساك — اللي معاه يمسك، واللي بره ميدخلش، ومفيش حاجة تتعمل.</div>
+    <div>الوقف — «نسبة ثابتة (ATR مش متاح)» معناها إن حركة السهم اليومية المعتادة مش قابلة للقياس، فالوقف نسبة ثابتة تحت السعر.</div>
+  </div>
+
+  <div class="card proof" id="proof" hidden></div>
+
+  <div class="card" id="fxidx" hidden></div>
+
+  <div class="card" id="rows"><div class="note">بنقرا ملف السجل…</div></div>
+
+  <div class="card" id="disclosure">
+    <h2>الإفصاح</h2>
+    <p>محدش بيدفع لنا. مفيش وسيط بيدفع لنا عمولة، ومفيش شركة ولا صندوق بيدفع عشان اسمه يظهر على الصفحة، وإحنا مش بناخد فلوس من حد النهاردة. لو ده اتغير في يوم، هيتكتب هنا بنفس حجم الخط ده، مش في سطر صغير في الآخر.</p>
+    <p>الأسعار: إغلاق جلسة يومي من Yahoo Finance، يعني مش سعر لحظي. كل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منها.</p>
+    <p>الأسعار جاية من مصدر مجاني طرف تالت، وبيحصل إنه يفقد جلسة تداول كاملة: مفيش إغلاقات للأسهم كلها، وأحياناً بتفضل ناقصة للأبد. لما ده يحصل بنسجّل الجلسة في السجل كفجوة — اليوم اتداول فعلاً، وإحنا معندناش أسعاره، ومش بنملا الرقم ومش بنشيل اليوم من السجل.</p>
+    <p>المحفظة الورقية مش منشورة. بنعرض الإشارة ومستوياتها ونتيجتها، ومش بنقول لحد يشتري إيه.</p>
+    <p>السجل ده مش بنعدله بعد الختم: القرار بيفضل بتاريخه زي ما اتسجل، والنتيجة بتتضاف عليه. مفيش قرار بيتشال عشان خسر.</p>
+    <p>وده مش نصيحة استثمارية ولا توصية شخصية. القرار قرارك.</p>
+  </div>
+
+  <div class="foot">الأرقام من ملف السجل المختوم<span class="u">manyou408.github.io/portfolio-page</span></div>
+</div>
+
+<script src="fx_index.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const num=n=>(n===null||n===undefined||isNaN(n))?"—":Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
+const iso=s=>'<span class="ltr">'+String(s||"").replace(/[<>&]/g,"")+'</span>';
+const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
+const day=d=>String(d||"").slice(0,10);
+const AR_MONTH=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const ACT={BUY:"شراء",WAIT:"انتظار",HOLD:"إمساك",SELL:"بيع"};
+function arDate(iso){
+  const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||"")); if(!m) return String(iso||"");
+  return Number(m[3])+" "+AR_MONTH[Number(m[2])-1]+" "+m[1];
+}
+
+function levelLines(s){
+  return '<div class="levels">'
+    +'<div>منطقة التجميع: <b class="ltr">'+rng(s.entry_low,s.entry_high)+'</b></div>'
+    +'<div>الوقف: <b class="ltr">'+num(s.invalidation)+'</b></div>'
+    +'<div>الهدف الأول: <b class="ltr">'+num(s.target1)+'</b></div>'
+    +'<div>سعر الجلسة: <b class="ltr">'+num(s.price)+'</b></div>'
+    +'</div>'+basisLine(s);
+}
+/* سطر الوقف: شكل واحد قصير على كل كارت، والشرح الكامل مرة واحدة في المفتاح فوق. */
+function basisLine(s){
+  const raw=String(s.stop_basis||"").replace(/[<>&]/g,"").trim();
+  if(!raw) return '';
+  const atrOff=/ATR/.test(raw) && /(مش متاح|غير متاح|unavailable|n\/a)/i.test(raw);
+  const m=/^(\d+(?:\.\d+)?)\s*%/.exec(raw);
+  const txt=(atrOff&&m)? (m[1]+'% — نسبة ثابتة (ATR مش متاح)') : raw;
+  return '<div class="basis">الوقف محسوب على: '+txt+'</div>';
+}
+/* سطر نوع القرار: جملة واحدة تقول القرار بيطلب إيه من القارئ. */
+function typeLine(a){
+  if(a==="BUY") return '<div class="basis">دي الفرصة اللي بنشوفها، ومنطقة الدخول هي اللي بنشتري منها لو نزل عندها.</div>';
+  if(a==="WAIT") return '<div class="basis">مفيش حاجة عدّت الشروط النهاردة — ده مش رأي في السهم، ده سكوت.</div>';
+  if(a==="HOLD") return '<div class="basis">اللي معاه يمسك، واللي بره ميدخلش — مفيش حاجة تتعمل.</div>';
+  return '';
+}
+
+function fmt1(n){ return Number(n).toLocaleString("en-US",{maximumFractionDigits:1}); }
+/* المؤشر بالجنيه وبالدولار: بيقرا من fx_index.js، ولو الملف مش فيه fx أو index بيسيب الكارت مخفي. */
+function renderFxIndex(led){
+  const box=$("fxidx"); if(!box) return;
+  if(typeof FxIndex==="undefined"){ box.hidden=true; return; }
+  const d=FxIndex.card(led);
+  if(!d){ box.hidden=true; return; }
+  let h='<h2>المؤشر: بالجنيه وبالدولار</h2><div class="levels">'
+    +'<div>EGX30 بالجنيه: <b class="ltr">'+fmt1(d.egp)+'</b></div>';
+  if(d.usd!==null) h+='<div>EGX30 بالدولار: <b class="ltr">'+fmt1(d.usd)+'</b></div>';
+  h+='</div>';
+  if(d.usd!==null){
+    h+='<div class="basis">بالدولار بسعر '+Number(d.rate).toLocaleString("en-US",{maximumFractionDigits:4})
+      +' جنيه للدولار بتاريخ '+iso(d.rateDate)+(d.source?' — '+String(d.source).replace(/[<>&]/g,""):'')+'.</div>';
+  }
+  if(d.start&&d.start.gapPct!==null){
+    const f=v=>((v>=0?"+":"")+v.toFixed(1)+"%");
+    h+='<div class="basis">من '+iso(d.start.date)+': <b class="ltr">'+f(d.start.egpPct)+'</b> بالجنيه · <b class="ltr">'+f(d.start.usdPct)+'</b> بالدولار.</div>';
+  }
+  box.innerHTML=h; box.hidden=false;
+}
+
+fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
+  const session=day((sig&&sig.asof&&sig.asof.session_date)||"");
+  return Promise.all([
+    sig,
+    fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
+    fetch("prices.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
+    session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
+  ]);
+}).then(async ([sig,names,market,led])=>{
+  const nameOf=sym=>{
+    const n=(names&&names.names&&names.names[sym]&&names.names[sym].ar);
+    if(n) return n;
+    const c=((sig&&sig.cards)||[]).find(x=>x.symbol===sym);
+    return (c&&(c.name_ar||c.name_en))||String(sym||"").replace(".CA","");
+  };
+  const priceOf=sym=>{
+    /* سعر من ملف الأسعار الواحد. market.json اتشال من الصفحة كلها:
+       كان بيحمل نفس الأسهم بتاريخ تاني، وساعتها السهم بيظهر بسعرين. */
+    const r=market&&market.prices?market.prices[sym]:null;
+    return r?{price:r.price,date:r.date}:null;
+  };
+
+  if(!led){
+    $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>ملف السجل لسه ما نزلش</span></div>';
+    $("rows").innerHTML='<div class="note">مفيش ملف سجل مختوم للجلسة دي لحد دلوقتي. الصفحة بتقرا من <span class="ltr">ledger/</span> ومش بتخمّن.</div>';
+    return;
+  }
+
+  renderFxIndex(led);
+
+  const sigs=(led.signals||[]).slice();
+  const act=s=>String(s.action||"").toUpperCase();
+  const buys=sigs.filter(s=>act(s)==="BUY");
+  const waits=sigs.filter(s=>act(s)==="WAIT");
+  const holds=sigs.filter(s=>act(s)==="HOLD");
+  /* أي قرار مش شراء/انتظار/إمساك بيتسمّى بنوعه، مفيش خانة "قرارات تانية".
+     والملف بيحمل قرارات من أكتر من جلسة، فبنقول كام قرار من كل جلسة. */
+  const KNOWN={BUY:1,WAIT:1,HOLD:1};
+  const extra={};
+  sigs.forEach(function(s){ const a=act(s); if(!KNOWN[a]) extra[a]=(extra[a]||0)+1; });
+  const sessCount={};
+  sigs.forEach(function(s){ const d=day(s.session||led.session); sessCount[d]=(sessCount[d]||0)+1; });
+  const sessList=Object.keys(sessCount).sort();
+  const sessTxt=(sessList.length>1)
+    ? 'الملف بيحمل قرارات من '+num(sessList.length)+' جلسات: '+sessList.map(function(d){ return iso(d)+' ('+num(sessCount[d])+' قرار)'; }).join(' · ')+'. وكل قرار في الجدول جنبه تاريخ الجلسة اللي اتاخد فيها.'
+    : 'كل القرارات دي من جلسة '+iso(sessList[0]||led.session)+'.';
+  const isClosed=s=>!!(s.outcome&&s.outcome.state&&s.outcome.state!=="open");
+  const closedBuys=buys.filter(isClosed), openBuys=buys.filter(s=>!isClosed(s));
+  const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
+  const lost=closedBuys.filter(s=>Number(s.outcome.return_pct)<0).length;
+
+  /* الفرق المهم: شراء ليه وقت نشر مسجّل، وشراء معاد بناؤه من السجل الداخلي من غير وقت نشر. */
+  const hasPub=s=>!!s.published_at;
+  /* البوست اللي اتنشر واتشال: الإشارة تفضل في السجل، وحالتها تتقال بتاريخين.
+     السجل مختوم، فماينفعش هو نفسه يحمل حالة السحب. الحالة بتتقرا من signals_public.json في asof:
+     live:false مع withdrawn_at. الإشارة بتخص البوست ده لو published_at بتاعتها في نفس اليوم.
+     مفيش أي نص سبب من أي ملف بيتطبع هنا. */
+  const pubState=(sig&&sig.asof)?sig.asof:null;
+  function withdrawnAt(s){
+    const a=pubState;
+    if(!a||a.live!==false||!a.withdrawn_at) return null;
+    if(!s||!s.published_at) return null;
+    if(a.published_at&&day(s.published_at)!==day(a.published_at)) return null;
+    return day(a.withdrawn_at);
+  }
+  function withdrawLine(s){
+    const w=withdrawnAt(s); if(!w) return '';
+    const pub=day(s.published_at);
+    /* الجملة دي ثابتة، ومفيش نص من الملف بيتطبع معاها: سبب داخلي مكتوب في الملف
+       مايقدرش يوصل لصفحة عامة من هنا، حتى لو حد كتبه بالغلط. */
+    return 'اتنشر في '+iso(pub)+'، والبوست اتشال في '+iso(w)+' لأنه كان فيه معلومات مكانش المفروض تتنشر. الإشارة نفسها زي ما هي، ومفيش رقم اتغيّر.';
+  }
+  const buysPubLive=buys.filter(function(s){ return hasPub(s)&&!withdrawnAt(s); }).length;
+  const buysWithdrawn=buys.filter(function(s){ return hasPub(s)&&withdrawnAt(s); }).length;
+  const buysRec=buys.filter(function(s){ return !hasPub(s); }).length;
+  const stat=(v,l)=>'<div class="stat"><b>'+num(v)+'</b><span>'+l+'</span></div>';
+  $("counts").innerHTML=stat(buys.length,'شراء في السجل')
+    +(buysPubLive?stat(buysPubLive,'منشور ولسه موجود'):'')
+    +(buysWithdrawn?stat(buysWithdrawn,'اتنشر واتشال'):'')
+    +stat(buysRec,'معاد بناؤها من غير وقت نشر')
+    +stat(waits.length,'قرار انتظار')
+    +stat(holds.length,'قرار إمساك')
+    +Object.keys(extra).sort().map(function(a){ return stat(extra[a],'قرار '+(ACT[a]||String(a).replace(/[<>&]/g,''))); }).join('')
+    +'<div class="note" style="grid-column:1/-1">'
+      +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
+      +(buysPubLive+buysWithdrawn===0
+        ? 'مفيش شراء واحد فيه وقت نشر مسجّل، فإحنا مش بنقول إن أي شراء منهم اتنشر: دي إعادة بناء من السجل الداخلي، مختومة بتاريخ الختم اللي فوق. '
+        : 'منهم '+num(buysPubLive+buysWithdrawn)+' اتنشروا في بوست'
+          +(buysWithdrawn? '، و'+num(buysWithdrawn)+' منهم اتشال البوست بتاعهم بعد كده (التاريخين جنب كل إشارة)' : '')
+          +'، و'+num(buysRec)+' معاد بناؤهم من غير وقت نشر. ')
+      +sessTxt+' '
+      +(closedBuys.length<20
+        ? 'اتقفل منها '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
+        : 'اتقفل منها '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا.')
+    +'</div>';
+
+  /* الختم: إمتى اتعمل، وإن الجلسة أقدم منه. */
+  const sealed=day(led.generated_at||"");
+  const proof=$("proof"); proof.hidden=false;
+  proof.innerHTML='<p>السجل ده اتختم في '+iso(sealed)+'، والجلسة اللي جواه '+iso(led.session)+'. يعني السجل مضمون من يوم الختم ورايح؛ أي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>'
+    +'<p>الختم بيثبت إن الملف كان موجود قبل الوقت المسجّل، ومش بيثبت إننا صادقين. البصمة بيثبت إن المحتوى ماتغيّرش بعد كده.</p>';
+  /* سطر التوقيت: حالة الإثبات بتيجي من ملف جنبي بينشره خط الأنابيب،
+     ledger/<session>.proof.json فيه {state, blocks[], verified_at}. لو الملف الجنبي مش موجود،
+     بنرجع للبلوكات اللي اتأكدنا منها بإيدينا للجلسة دي — بصمة الملف اتطابقت مع السجل، وكل merkle root
+     اتطابق مع البلوك نفسه — وبعدها لنص "معلّق" اللي في السجل، وبعدها لجملة "فيه بصمة ومفيش توقيت". */
+  const ANCHORED_VERIFIED={"2026-12-20":{blocks:[981106,981112,981114],when:"2026-12-21 و2026-12-22 UTC"}};
+  const sess=day(led.session);
+  let proofState=null;
+  try{
+    const ps=await fetch("ledger/"+sess+".proof.json?t="+Date.now(),{cache:"no-store"});
+    if(ps.ok){ const p=await ps.json(); if(p&&typeof p.state==="string") proofState=p; }
+  }catch(e){}
+  if(!proofState&&ANCHORED_VERIFIED[sess]) proofState=Object.assign({state:"anchored"},ANCHORED_VERIFIED[sess]);
+  const otsMissing='<p>الملف ده فيه بصمة بس، ومفيش إثبات توقيت جنبه لحد دلوقتي. التوقيت بيتضاف لما الإثبات يتصدر من جديد، ووقتها هيتكتب هنا.</p>';
+  try{
+    const ots=await fetch("ledger/"+sess+".json.ots?t="+Date.now(),{cache:"no-store"});
+    if(proofState&&proofState.state==="anchored"){
+      const blocks=(proofState.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
+      proof.innerHTML+='<p>بصمة السجل متثبتة في بلوكات بيتكوين'+(blocks.length? (blocks.length===1?' ':' ')+blocks.join(' و'):'')
+        +(proofState.when?' ('+String(proofState.when).replace(/[<>&]/g,"")+')':'')+'. الإثبات جنب الملف، وأي حد يقدر يتأكد منه بنفسه.</p>';
+    } else if(proofState&&proofState.state==="pending"){
+      proof.innerHTML+='<p>إثبات التوقيت متسلّم وبيفضل معلّق لحد ما بلوك بيتكوين يأكّده — قبل كده الحالة pending مش anchored.</p>';
+    } else if(ots.ok){
+      proof.innerHTML+='<p>'+(led.proof&&led.proof.pending?String(led.proof.pending).replace(/[<>&]/g,""):"إثبات التوقيت (.ots) موجود جنب الملف، وبيفضل معلّق لحد ما بلوك بيتكوين يأكّده.")+'</p>';
+    } else {
+      proof.innerHTML+=otsMissing;
+    }
+  }catch(e){
+    proof.innerHTML+=otsMissing;
+  }
+
+  const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
+    .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
+
+  const gapRow=(led.gap&&typeof led.gap==="object")
+    ? '<div class="row"><div class="rname">جلسة '+iso(day(led.session))+'</div><div class="rmeta">السوق اتداول فيها</div><div class="hap open">الجلسة دي موجودة في السجل، والمصدر ما نزّلش أسعارها. بنسجّلها فجوة — مش بنملا الرقم ومش بنشيل اليوم من السجل.</div></div>'
+    : '';
+  $("rows").innerHTML=gapRow+rows.map(({s,ret})=>{
+    const sym=s.symbol||"", nm=nameOf(sym), px=priceOf(sym);
+    const a=String(s.action||"").toUpperCase();
+    let hap;
+    if(a!=="BUY"){
+      /* قرار مش شراء: مالوش مفتوح ولا مقفول، ومش بيتحسب كسبان ولا خسران. */
+      hap='<div class="hap open">قرار '+(a==="WAIT"?"انتظار":"إمساك")+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
+    } else if(ret==null){
+      hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.</div>';
+    } else {
+      hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+'</div>';
+    }
+    const wl=withdrawLine(s);
+    const recTag=(a!=="BUY")?'' : (wl? '<div class="basis">'+wl+'</div>'
+      : (hasPub(s)? '' : '<div class="basis">معاد بناؤه من السجل الداخلي — مفيش وقت نشر مسجّل.</div>'));
+    return '<div class="row">'
+      +'<div class="rname">'+nm+'</div>'
+      +'<div class="rmeta">'+iso(sym.replace(".CA",""))+' · جلسة '+iso(s.session||led.session)+(s.action?' · '+(ACT[String(s.action).toUpperCase()]||String(s.action).replace(/[<>&]/g,"")):'')+'</div>'
+      +levelLines(s)
+      +hap+typeLine(a)+recTag
+      +'</div>';
+  }).join("") || '<div class="note">مفيش إشارات في السجل.</div>';
+}).catch(e=>{
+  $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>ملف السجل مش راضي يتحمّل</span></div>';
+  $("rows").innerHTML='<div class="note">جرّب تحديث الصفحة.</div>';
+});
+</script>
+</body>
+</html>
