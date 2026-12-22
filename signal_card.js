@@ -264,7 +264,36 @@
     return b.title + " · " + price + " · هدف أول " + t1 + " · وقف " + stop;
   }
 
-  return { block: block, text: text, compact: compact, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
+
+  /* بلوك الخسارة: إشارة قفلت تحت مستوى الإبطال.
+     الأرقام كلها من السجل، والسبب ميكانيكي: قفلة تحت المستوى، مش تفسير مكتوب. */
+  function lossBlock(sig, opts) {
+    opts = opts || {};
+    const o = sig.outcome || {};
+    const name = opts.name || ticker(sig.symbol);
+    const action = kindLabel(sig.action) || String(sig.action || "");
+    const exit = num(o.price) !== null ? num(o.price) : num(sig.invalidation);
+    const ret = num(o.return_pct);
+    const closedOn = String(o.date || "").slice(0, 10);
+    const lines = [];
+    lines.push("🔴 خسارة مقفولة · " + name + " (" + ticker(sig.symbol) + ")");
+    lines.push("الإشارة: " + action + " · صدرت " + String(sig.session || "").slice(0, 10) +
+      " · الدخول " + f2(sig.price) + " · الوقف " + f2(sig.invalidation));
+    lines.push("القفلة: " + closedOn + " · " + f2(exit) + (ret === null ? "" : " · " + signedPct(ret)));
+    lines.push("ليه: قفل تحت مستوى الإبطال " + f2(sig.invalidation) + " في جلسة " + closedOn + ".");
+    if (opts.counts) {
+      const c = opts.counts;
+      lines.push("السجل من النوع ده: " + c.closed + " قفلت · " + c.won + " كسبت · " + c.lost + " خسرت · " + c.open + " لسه مفتوحة");
+      if (c.closed < MIN_CLOSED) {
+        lines.push("العدد لسه صغير (" + c.closed + " مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها.");
+      }
+    }
+    return { symbol: sig.symbol, name: name, closedOn: closedOn, lines: lines };
+  }
+
+  function lossText(b) { return b.lines.join("\n"); }
+
+  return { block: block, text: text, compact: compact, lossBlock: lossBlock, lossText: lossText, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
 });
 
 /* CLI: أي لغة تقدر تنادي نفس الدالة.
@@ -273,6 +302,7 @@
      node signal_card.js signals_public.json --compact     // سطر لكل إشارة
      node signal_card.js signals_public.json --compact --skip-lead   // من غير الكارت الرئيسي
      node signal_card.js signals_public.json --json        // نفس البلوك بصيغة JSON (لمولّد الصور)
+     node signal_card.js ledger/<session>.json --loss <id>  // بلوك الخسارة، من السجل مش من ملف الإشارات
    عشان القناة والصفحة ما يبقوش نسختين. */
 if (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) {
   const fs = require("fs");
@@ -321,6 +351,37 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
           return SC.block(x, { record: file.record, session: fileSession, names: names, row: rowOf(x.symbol), signals: file.signals || [] });
         })
       : blocks;
+    if (args.indexOf("--loss") >= 0) {
+      /* وضع الخسارة: المدخل سجل (ledger/<session>.json)، لأن حالة القفلة هناك مش في signals_public.json. */
+      const id = args[args.indexOf("--loss") + 1] || null;
+      const sigs = file.signals || [];
+      const sig = id ? sigs.filter(function (s) { return String(s.id) === String(id); })[0] : null;
+      if (!sig) { process.stderr.write("--loss: مفيش إشارة بالمعرّف ده\n"); process.exit(2); }
+      const o = sig.outcome || {};
+      if (String(o.state) !== "closed") { process.stderr.write("--loss: الإشارة لسه مفتوحة، مفيش خسارة تتنشر\n"); process.exit(3); }
+      /* حارس نفس اليوم: سجل اتبنى قبل جلسة القفلة يعني أرقام قديمة، ومش بننشرها. */
+      const built = String(file.generated_at || file.sealed_at || "").slice(0, 10);
+      const closedOn = String(o.date || "").slice(0, 10);
+      if (built && closedOn && built < closedOn) {
+        process.stderr.write("--loss: السجل اتبنى (" + built + ") قبل جلسة القفلة (" + closedOn + ") — مش بننشر أرقام قديمة\n");
+        process.exit(4);
+      }
+      /* العدّادات لكل نوع لما السجل فيه kind؛ غير كده السجل كله، والبلوك بيقول الكلام ده. */
+      const num2 = function (v) { const x = parseFloat(v); return isFinite(x) ? x : null; };
+      const kind = sig.kind || sig.type || null;
+      const pool = kind ? sigs.filter(function (s) { return (s.kind || s.type) === kind; }) : sigs;
+      const isClosed = function (s) { return String((s.outcome || {}).state) === "closed"; };
+      const closedList = pool.filter(isClosed);
+      const counts = {
+        closed: closedList.length,
+        won: closedList.filter(function (s) { return (num2((s.outcome || {}).return_pct) || 0) > 0; }).length,
+        lost: closedList.filter(function (s) { return (num2((s.outcome || {}).return_pct) || 0) <= 0; }).length,
+        open: pool.filter(function (s) { return !isClosed(s); }).length
+      };
+      const b = SC.lossBlock(sig, { name: (names && names[sig.symbol] && names[sig.symbol].ar) || null, counts: counts });
+      process.stdout.write(SC.lossText(b) + "\n");
+      return;
+    }
     if (args.indexOf("--json") >= 0) {
       /* نفس البلوك، بصيغة يقراها أي مولّد صور أو تقرير. */
       process.stdout.write(JSON.stringify(blocks, null, 1) + "\n");
