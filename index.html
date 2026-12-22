@@ -1120,7 +1120,25 @@ function drawStockPage(){
 
 /* ---- market screen: strip, today's signals, the whole market ---- */
 let MARKET=null, MKT_SORT="move", MKT_Q="";
-function loadMarket(){ return fetch("market.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){ return r.ok? r.json():null; }).catch(function(){ return null; }); }
+/* الشاشة بتقرا ملف أسعار واحد: prices.json.
+   market.json كان بيحمل نفس الأسهم بتاريخ تاني، وده اللي كان بيخلي السهم الواحد
+   يظهر بسعرين على شاشة واحدة. الحركة والكمية بقت من نفس الملف. */
+function marketFromPrices(p){
+  if(!p||!p.prices) return null;
+  const rows=Object.keys(p.prices).map(function(sym){
+    const v=p.prices[sym]||{};
+    const price=(v.price==null? null : Number(v.price));
+    const prev=(v.prev==null? null : Number(v.prev));
+    const pct=(v.pct==null? (prev? (price/prev-1)*100 : null) : Number(v.pct));
+    const change=(v.change==null? ((prev!=null&&price!=null)? price-prev : null) : Number(v.change));
+    return {symbol:sym, price:price, prev:prev, change:change, pct:pct,
+            volume:(v.volume==null? 0 : Number(v.volume)), date:v.date||p.asof};
+  }).filter(function(r){ return r.price!=null; });
+  const ic=p.index_close||null;
+  return {asof:p.asof, count:rows.length, rows:rows,
+    index: ic? {symbol:ic.symbol, level:ic.level, prev:ic.prev, change:ic.change,
+                pct:ic.pct, asof:ic.date, time:ic.date} : null};
+}
 function breadthOf(m){
   let up=0,dn=0,fl=0;
   (m.rows||[]).forEach(function(r){ if(r.pct>0) up++; else if(r.pct<0) dn++; else fl++; });
@@ -1259,7 +1277,7 @@ function renderHeat(){
     el.addEventListener("click",function(){ location.href="?symbol="+encodeURIComponent(el.getAttribute("data-sym")); });
   });
   const flat=top.filter(function(r){ return !r.pct; }).length;
-  $("heatSrc").textContent="من market.json · جلسة "+(MARKET.asof||"—")+" · أكبر "+top.length+" سهم بقيمة التداول من "+rows.length
+  $("heatSrc").textContent="من prices.json · جلسة "+(MARKET.asof||"—")+" · أكبر "+top.length+" سهم بقيمة التداول من "+rows.length
     +(rows.length>top.length? " — الباقي في الجدول تحت":"")
     +(flat? " · منهم "+flat+" من غير تغيّر مسجّل":"")+" · المساحة على قيمة التداول بالسعر، واللون على التغيّر.";
 }
@@ -1428,11 +1446,16 @@ function heroSentence(){
   const mean = b.dn>b.up? "يعني أغلب اللي معاهم أسهم لقوا أسهمهم نازلة."
              : (b.up>b.dn? "يعني أغلب اللي معاهم أسهم لقوا أسهمهم طالعة."
                          : "يعني السوق قفل زي ما كان تقريبًا.");
-  if(same && idx.level){
+  /* "النهاردة" بتتقال بس لو الجلسة هي النهاردة فعلاً في القاهرة.
+     اتفاق تاريخ المؤشر مع تاريخ الصفوف مش دليل إن الجلسة النهاردة. */
+  const isToday=!!rowDate && rowDate===cairoToday();
+  if(same && idx.level && isToday){
     return "النهاردة السوق "+mood+": "+b.up+" سهم طلع و"+b.dn+" نزل من "+n
       +"، والمؤشر قفل عند "+fmt0(idx.level)+" ("+(idx.pct>=0?"+":"")+Math.abs(idx.pct).toFixed(2)+"%). "+mean;
   }
-  return "آخر جلسة عندنا ("+rowDate+"): السوق كان "+mood+"، "+b.up+" سهم طلع و"+b.dn+" نزل من "+n+" — "+mean;
+  return "آخر جلسة عندنا ("+rowDate+"): السوق كان "+mood+"، "+b.up+" سهم طلع و"+b.dn+" نزل من "+n
+    +(same&&idx.level? "، والمؤشر قفل عند "+fmt0(idx.level)+" ("+(idx.pct>=0?"+":"")+Math.abs(idx.pct).toFixed(2)+"%)" : "")
+    +" — "+mean;
 }
 function breadthLine(m){
   if(!m||!(m.rows||[]).length) return "";
@@ -1576,7 +1599,7 @@ function renderHero(){
   if(!MARKET) return;
   $("heroSay").textContent=heroSentence();
   const rowDate=(MARKET.asof||"").slice(0,10);
-  $("heroSaySrc").textContent="جلسة "+rowDate+" · من market.json";
+  $("heroSaySrc").textContent="جلسة "+rowDate+" · من prices.json";
   $("heroBreadth").innerHTML=breadthLine(MARKET);
   HERO_SYM=HERO_SYM||featuredSymbol();
   const row=(MARKET.rows||[]).filter(function(r){ return r.symbol===HERO_SYM; })[0]||null;
@@ -1778,7 +1801,7 @@ function boot(){
   const noP=fetch("note.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const naP=fetch("names.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const sgP=fetch("signals_public.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
-  const mkP=loadMarket();
+  const mkP=prP.then(marketFromPrices);
   const lnP=fetch("learn.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const nkP=fetch("nicknames.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   Promise.all([exP,prP,noP,naP,sgP,mkP,lnP,nkP]).then(function(res){
