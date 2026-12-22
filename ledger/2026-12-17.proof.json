@@ -1,0 +1,12 @@
+{
+ "session": "2026-12-17",
+ "state": "anchored",
+ "block_heights": [
+  980926,
+  980959,
+  980972
+ ],
+ "file_sha256": "8b812415031dd66f743db06735559713d57a982b01da28b8a33ae93ce95275c5",
+ "proof_sha256": "af3614fa1feb69bde7b965fde0dbac9f4297d7849dc7ec5355cba5ed229ceda7",
+ "checked_at": "2026-12-22T12:07:11+00:00"
+}
