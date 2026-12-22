@@ -23,7 +23,7 @@ UA = "Mozilla/5.0 (portfolio page)"
 INDEX_SYMBOL = "^CASE30"
 
 
-def chart(sym, rng="5d"):
+def chart(sym, rng="1y"):
     u = ("https://query1.finance.yahoo.com/v8/finance/chart/"
          + urllib.parse.quote(sym, safe="") + "?interval=1d&range=" + rng)
     r = urllib.request.Request(u, headers={"User-Agent": UA})
@@ -31,11 +31,18 @@ def chart(sym, rng="5d"):
         return json.load(f)["chart"]["result"][0]
 
 
+FLAT = {}
+
+
 def quote(sym):
     """آخر إغلاق، والإغلاق اللي قبله، والحركة والكمية — من نفس النداء الواحد.
 
     prev من الشمعة اللي قبل الأخيرة في نفس النافذة. لو مفيش شمعة قبلها،
     prev = None و pct = None، ومش بنخترع صفر.
+
+    سلسلة سعرها ما اتغيّرش ولا مرة على مدى سنة مش سلسلة سعر — دي حاجة تانية
+    خالص بتتلبس شكل السعر. الرمز اللي زي ده بيتسجّل في FLAT ومش بياخد رقم،
+    لأن رقم ثابت معروض كأنه سعر هو أسوأ من خانة فاضية: بيبان طبيعي تمامًا.
     """
     try:
         res = chart(sym)
@@ -46,12 +53,29 @@ def quote(sym):
         pts = [(t, c, (vol[i] if i < len(vol) else None)) for i, (t, c) in enumerate(zip(ts, cl)) if c is not None]
         if not pts:
             return sym, None
+        if len({round(float(p[1]), 4) for p in pts}) <= 1:
+            FLAT[sym] = {
+                "reason": "السعر ثابت في كل شموع السنة — مفيش سلسلة سعر",
+                "value": round(float(pts[-1][1]), 2),
+                "from": datetime.datetime.utcfromtimestamp(pts[0][0]).date().isoformat(),
+                "to": datetime.datetime.utcfromtimestamp(pts[-1][0]).date().isoformat(),
+                "bars": len(pts),
+            }
+            return sym, None
         t, c, v = pts[-1]
         price = round(float(c), 2)
         prev = round(float(pts[-2][1]), 2) if len(pts) > 1 else None
         change = round(price - prev, 2) if prev is not None else None
         pct = round((price / prev - 1) * 100, 2) if prev else None
+        # آخر يوم السعر فيه اتغيّر فعلًا — عشان الصفحة تقدر تقول للقارئ الرقم ده
+        # قديم من امتى، بدل ما تاريخه يبان تاريخ الجلسة اللي النهاردة.
+        last_moved = None
+        for before, after in zip(pts, pts[1:]):
+            if round(float(after[1]), 2) != round(float(before[1]), 2):
+                last_moved = datetime.datetime.utcfromtimestamp(after[0]).date().isoformat()
         row = {"price": price, "date": datetime.datetime.utcfromtimestamp(t).date().isoformat()}
+        if last_moved:
+            row["last_moved"] = last_moved
         if prev is not None:
             row["prev"] = prev
             row["change"] = change
@@ -172,6 +196,7 @@ def main():
         "count": len(session_rows),
         "prices": session_rows,
         "missing": missing,
+        "unavailable": FLAT,
         "excluded_count": len(later),
         "not_in_session": later,
     }
@@ -179,6 +204,8 @@ def main():
         out["index_close"] = index_close
     (ROOT / "prices.json").write_text(
         json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if FLAT:
+        print("مفيش سعر خالص (%d): %s" % (len(FLAT), " · ".join(sorted(FLAT))))
     print("prices.json: %s · %d سهم · %d من غير سعر · %d سهم برّه الجلسة"
           % (out["asof"], len(session_rows), len(missing), len(later)))
     if later:
@@ -190,3 +217,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
