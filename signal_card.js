@@ -221,6 +221,9 @@
         + (entry !== null && entry !== price ? " · سعر حساب المستويات " + f2(entry) : ""),
       kind: kind,
       rank: rankLine(c, opts.signals),
+      /* الحقل الوحيد اللي بنضيفه للبلوك: درجة ثقة الموديل، عشان سطر الخبير يقراها.
+         سطر record وسطر recordBlock مابنلمسهمش — دول بتوع الـ pipeline. */
+      score: num(c.score) !== null ? num(c.score) : (opts.score !== undefined && opts.score !== null ? num(opts.score) : null),
       plain: plainRaw ? ((kind ? kind + " — " : "") + plainRaw) : null,
       levels: [
         { key: "zone", label: "منطقة التجميع", value: span(zlo, zhi) },
@@ -293,7 +296,46 @@
 
   function lossText(b) { return b.lines.join("\n"); }
 
-  return { block: block, text: text, compact: compact, lossBlock: lossBlock, lossText: lossText, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
+
+  /* ---------- الطبقة الأولى: مبتدئ ----------
+     أربع سطور + القرار: منين يشتري، لفين، وامتى يبطّلها. من غير أي أمر بالشراء أو البيع.
+     التعريفات بالكلام الدارج: منطقة التجميع = اللي بنشتري منها لو السعر نزل عندها،
+     والقفلة = سعر آخر الجلسة. */
+  function beginnerLines(b) {
+    const lv = function (k) {
+      return (b.levels.filter(function (x) { return x.key === k; })[0] || {}).value || "—";
+    };
+    const kind = b.kind || "إشارة";
+    const word = b.session ? dayWord(b.session, cairoToday()) : null;
+    const out = [];
+    out.push("فيه " + kind + " في " + b.title +
+      (b.price !== null ? " عند " + f2(b.price) + " جنيه" : "") + (word ? "، " + word : "") + ".");
+    out.push("منطقة التجميع " + lv("zone") + " — دي المنطقة اللي بنشتري منها لو السعر نزل عندها.");
+    out.push("الهدف " + lv("target1") + " — لو السعر طلع لمستواه ده، الفكرة وصلت.");
+    out.push("الوقف " + lv("stop") + " — يعني لو سعر آخر الجلسة (القفلة) نزل تحت الرقم ده، الفكرة باطلة.");
+    out.push("القرار قرارك.");
+    return out;
+  }
+  function beginnerText(b) { return beginnerLines(b).join("\n"); }
+
+  /* ---------- الطبقة الثالثة: خبير ----------
+     طريقة الحساب وآخر حاجة في البوست. سطر السجل مش بيتكرر هنا: الكارت فوق شايله. */
+  function expertLines(b) {
+    const out = [];
+    const bits = [];
+    if (b.rank) bits.push("الإشارة " + String(b.rank).replace("ترتيب الإشارة: ", "رقم ") + " في ترتيب الجلسة");
+    const d = b.distances || [];
+    const t1 = d.filter(function (x) { return /هدف أول/.test(x.label); })[0];
+    if (t1) bits.push("الهدف الأول " + t1.value + " من سعر الدخول");
+    const stopNote = b.risk && /—\s*الوقف\s*(.+)$/.test(b.risk) ? b.risk.replace(/^.*—\s*الوقف\s*/, "").replace(/\.$/, "") : null;
+    if (stopNote) bits.push("الوقف " + stopNote);
+    if (b.score !== null && b.score !== undefined) bits.push("ثقة الموديل " + b.score + " من 100 وقت الإصدار");
+    if (bits.length) out.push("للمتخصصين: " + bits.join(" · ") + ".");
+    return out;
+  }
+  function expertText(b) { return expertLines(b).join("\n"); }
+
+  return { block: block, text: text, compact: compact, beginnerLines: beginnerLines, beginnerText: beginnerText, expertLines: expertLines, expertText: expertText, lossBlock: lossBlock, lossText: lossText, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
 });
 
 /* CLI: أي لغة تقدر تنادي نفس الدالة.
@@ -303,6 +345,8 @@
      node signal_card.js signals_public.json --compact --skip-lead   // من غير الكارت الرئيسي
      node signal_card.js signals_public.json --json        // نفس البلوك بصيغة JSON (لمولّد الصور)
      node signal_card.js ledger/<session>.json --loss <id>  // بلوك الخسارة، من السجل مش من ملف الإشارات
+     node signal_card.js signals_public.json --beginner    // طبقة المبتدئ وحدها
+     node signal_card.js signals_public.json --expert      // طبقة الخبير وحدها
    عشان القناة والصفحة ما يبقوش نسختين. */
 if (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) {
   const fs = require("fs");
@@ -382,6 +426,26 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       process.stdout.write(SC.lossText(b) + "\n");
       return;
     }
+    if (args.indexOf("--beginner") >= 0 || args.indexOf("--expert") >= 0) {
+      /* طبقة واحدة بس: المبتدئ فوق البوست، الخبير تحته. نفس البلوك، نص مختلف. */
+      const mode = args.indexOf("--beginner") >= 0 ? "beginner" : "expert";
+      const normSym = function (x) { return String(x || "").toUpperCase().replace(/\.CA$/, ""); };
+      const which = args.filter(function (a) { return a.indexOf("--") !== 0; })[0] || null;
+      const list = which
+        ? cards.filter(function (c) { return String(c.symbol || "").toUpperCase().indexOf(String(which).toUpperCase()) === 0; })
+        : cards.slice(0, 1);
+      if (!list.length) { process.stderr.write("--" + mode + ": مفيش إشارة مطابقة\n"); process.exit(2); }
+      const layerBlocks = list.map(function (c) {
+        const rowSig = (file.signals || []).filter(function (x) { return normSym(x.symbol) === normSym(c.symbol); })[0];
+        return SC.block(c, {
+          record: file.record, session: fileSession, names: names, row: rowOf(c.symbol),
+          signals: file.signals || [], score: rowSig && rowSig.score !== undefined ? rowSig.score : null
+        });
+      });
+      process.stdout.write(layerBlocks.map(mode === "beginner" ? SC.beginnerText : SC.expertText).join("\n\n") + "\n");
+      return;
+    }
+
     if (args.indexOf("--json") >= 0) {
       /* نفس البلوك، بصيغة يقراها أي مولّد صور أو تقرير. */
       process.stdout.write(JSON.stringify(blocks, null, 1) + "\n");
@@ -402,10 +466,13 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
         return line.replace(/^(.*?) · /, "$1 · " + b.session + " · ");
       });
       const w = SC.dayWord((file.asof || {}).session_date ? String(file.asof.session_date).slice(0, 10) : null, SC.cairoToday());
-      const head = lines.length ? ("باقي الفرص " + (w || "") + ":\n\n") : "";
+      /* لو في سطر من جلسة غير جلسة الملف، العنوان مايقولش جلسة — السطور نفسها بتقولها. */
+      const mixedSessions = pool.some(function (b) { return b.session && fileSession && b.session !== fileSession; });
+      const head = lines.length ? (mixedSessions ? "باقي الفرص:\n\n" : ("باقي الفرص " + (w || "") + ":\n\n")) : "";
       process.stdout.write(head + lines.join("\n") + (lines.length ? "\n" : ""));
       return;
     }
     process.stdout.write(blocks.map(SC.text).join("\n\n") + "\n");
   })();
 }
+
