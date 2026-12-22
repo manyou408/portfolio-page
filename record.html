@@ -122,10 +122,13 @@ function paintBtns(){
 }
 function showChooser(on){
   const c=document.getElementById("chooser"); if(c) c.hidden=!on;
-  ["lvbar","counts","proof","fxidx","learnbox","readcard","termsbox","keybox","disclosure","rows"].forEach(function(id){
+  ["lvbar","counts","proof","learnbox","readcard","termsbox","keybox","disclosure","rows"].forEach(function(id){
     const e=document.getElementById(id); if(!e) return;
     e.hidden=on; e.style.display=on? "none" : "";
   });
+  /* كارت المؤشر بيتعرض بس لو فيه index block يترسم. إطار فاضي بيبان كأنه عطل. */
+  const fx=document.getElementById("fxidx");
+  if(fx){ const has=String(fx.innerHTML).trim().length>0; fx.hidden=on||!has; fx.style.display=(on||!has)?"none":""; }
 }
 function setLevel(v){
   if(LEVELS.indexOf(v)<0) return;
