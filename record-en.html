@@ -282,6 +282,22 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 
   const sealed=day(led.generated_at||"");
   const seal=$("seal"); seal.hidden=false;
+  /* The block's own time, read from the block on the network (blockstream) and then cached
+     locally, because a block's time never changes. If the read fails the line keeps the heights
+     without a time: we never use the moment we last looked at the file as if it were the proof time. */
+  async function blockTime(h){
+    const key="egx_bt_"+h;
+    try{ const c=localStorage.getItem(key); if(c) return c; }catch(e){}
+    try{
+      const bh=(await (await fetch("https://blockstream.info/api/block-height/"+h)).text()).trim();
+      if(!/^[0-9a-f]{64}$/.test(bh)) return null;
+      const b=await (await fetch("https://blockstream.info/api/block/"+bh)).json();
+      if(!b||!b.timestamp) return null;
+      const iso=new Date(b.timestamp*1000).toISOString().replace(/\.000Z$/,"Z");
+      try{ localStorage.setItem(key,iso); }catch(e){}
+      return iso;
+    }catch(e){ return null; }
+  }
   /* Two separate claims: the seal time written inside the ledger, and the time the proof
      itself says the file existed. Both are printed, and neither is presented as the other. */
   let curProofTime=null, curProofOk=null;
@@ -322,8 +338,11 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     }catch(e){}
     const bl=st&&st.state==="anchored"?((st.block_heights||st.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
     let line;
+    let earliest=null;
     if(st&&st.state==="anchored"&&bl.length){
-      line='the seal is anchored in Bitcoin block'+(bl.length===1?' ':'s ')+bl.join(', ')+'.';
+      const times=(await Promise.all(bl.map(function(h){ return blockTime(h); }))).filter(Boolean).sort();
+      earliest=times.length?times[0]:null;
+      line='the seal is anchored in Bitcoin block'+(bl.length===1?' ':'s ')+bl.join(', ')+(earliest?' - the earliest of those blocks was mined '+earliest:'')+'.';
     } else if(st&&st.state==="anchored"){
       line='the proof is anchored, but its proof file does not list the block height.';
     } else if(st&&st.state==="pending"){
@@ -331,13 +350,11 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     } else {
       line='no proof file is published for this session, so it reads pending - we do not print a number without a file.';
     }
-    if(st&&st.checked_at&&ok!==false){
-      line+=' The proof shows the file existed by '+esc(String(st.checked_at))+' UTC.';
-    }
+
     if(ok===false){
       line+=' The copy beside this ledger is not the one the published proof covers (the hashes differ), so we do not present it as proof.';
     }
-    if(s===day(led.session)){ curProofTime=(st&&st.checked_at)?String(st.checked_at):null; curProofOk=ok; }
+    if(s===day(led.session)){ curProofTime=earliest; curProofOk=ok; }
     pLines.push('<p><b>'+esc(day(s))+'</b> - '+line+'</p>');
     if(psrc&&psrc.source==="second_source"){
       const det=String(psrc.detail||"").replace(/[<>&]/g,"");
@@ -346,8 +363,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   }
   const head1='<h2>When the seal starts</h2><p>This ledger records that it was sealed at <b class="mono">'+esc(String(led.generated_at||led.sealed_at||""))+'</b> - that is the time written inside the file itself (the day shown is '+esc(sealed)+'), not the time of the proof. It covers the session of <b class="mono">'+esc(led.session)+'</b>, so the record is sealed from '+esc(sealed)+' forward, and entries dated before that were reconstructed and sealed on the date shown, not on their session date.</p>';
   const head2=curProofTime
-    ? '<p>The proof shows the file existed by <b class="mono">'+esc(curProofTime)+'</b> UTC. That is the proof\'s time, and it can be later than the seal time recorded inside the ledger. We print both and do not treat one as the other.</p>'
-    : '<p>No proof time is published for this session yet, so we do not claim the proof establishes the seal time.</p>';
+    ? '<p>The proof shows the file existed by <b class="mono">'+esc(curProofTime)+'</b> - that is the time of the Bitcoin block the proof sits in, and it can be later than the seal time recorded inside the ledger. We print both and do not treat one as the other.</p>'
+    : '<p>No Bitcoin block carries this proof yet, so we do not claim the proof establishes the seal time.</p>';
   const head3='<p>What the seal proves: that this file existed by the time the proof names, and that its contents have not changed since. What it does not prove: that we are honest. A timestamp is evidence of existence, not of good faith.</p>';
   seal.innerHTML=head1+head2+head3+'<p>Proof state for each session in this ledger. Every line is read from the proof file beside that session (ledger/&lt;session&gt;.proof.json):</p>'+pLines.join('');
 
