@@ -324,8 +324,27 @@
     out.push((day ? "آخر يوم السوق فيه كان " + day + ". " : "") + "سهم " + b.title +
       (b.price !== null ? " كان بآخر سعر " + f2(b.price) + " جنيه" : "") + "، وإحنا شايفين فيه فرصة.");
     out.push("");
-    out.push("خطتنا: بنشتري لو نزل بين " + between +
-      " (منطقة التجميع — السعر الحلو اللي بنشتري منه).");
+    const zparts = String(lv("zone")).split(/[–—-]/).map(function (x) {
+      return parseFloat(String(x).replace(/[^0-9.]/g, ""));
+    }).filter(function (x) { return isFinite(x); });
+    const zlo = zparts.length ? Math.min.apply(null, zparts) : null;
+    const zhi = zparts.length ? Math.max.apply(null, zparts) : null;
+    const known = b.price !== null && zlo !== null && zhi !== null;
+    const inZone = known && b.price >= zlo && b.price <= zhi;
+    const aboveZone = known && b.price > zhi;
+    if (!known) {
+      out.push("خطتنا: بنشتري لو نزل بين " + between +
+        " (منطقة التجميع — السعر الحلو اللي بنشتري منه).");
+    } else if (inZone) {
+      out.push("خطتنا: السعر قافل جوه منطقة التجميع (" + between +
+        ") — يعني السعر الحلو اللي بنشتري منه، وعشان كده الفرصة قايمة دلوقتي مش مستنية نزول.");
+    } else if (aboveZone) {
+      out.push("خطتنا: بنستنى السعر ينزل بين " + between +
+        " (منطقة التجميع — السعر الحلو اللي بنشتري منه).");
+    } else {
+      out.push("خطتنا: السعر تحت منطقة التجميع (" + between +
+        ") — يعني السعر الحلو اللي بنشتري منه، وبنشتري لو رجع جوه المنطقة.");
+    }
     out.push("مستنيينه يطلع لـ " + lv("target1") +
       " (الهدف — السعر اللي لو وصله بنبيع ونبقى كسبنا).");
     out.push("ولو نزل تحت " + stop +
@@ -355,11 +374,7 @@
     const out = [];
     const bits = [];
     if (b.rank) bits.push("الإشارة " + String(b.rank).replace("ترتيب الإشارة: ", "رقم ") + " في ترتيب الجلسة");
-    const d = b.distances || [];
-    const t1 = d.filter(function (x) { return /هدف أول/.test(x.label); })[0];
-    if (t1) bits.push("الهدف الأول " + t1.value + " من سعر الدخول");
-    const stopNote = b.risk && /—\s*الوقف\s*(.+)$/.test(b.risk) ? b.risk.replace(/^.*—\s*الوقف\s*/, "").replace(/\.$/, "") : null;
-    if (stopNote) bits.push("الوقف " + stopNote);
+    /* الهدف ونسبة الوقف موجودين في الكارت؛ الخبير بياخد اللي مش موجود. */
     if (b.score !== null && b.score !== undefined) bits.push("ثقة الموديل " + b.score + " من 100 وقت الإصدار");
     if (bits.length) out.push("للمتخصصين: " + bits.join(" · ") + ".");
     out.push("الخسارة محسوبة من سعر الدخول لأعلى رقم في منطقة الوقف، مش من أول المنطقة — ولو فتح تحت الوقف، الخسارة بتزيد.");
@@ -430,7 +445,30 @@
     out.push("The loss is measured from the entry price to the top of the stop zone, not the bottom - and if it opens below the stop, the loss is larger.");
     return out;
   }
-  return { block: block, text: text, compact: compact, enBeginnerLines: enBeginnerLines, enEmptyDayLines: enEmptyDayLines, enExpertLines: enExpertLines, enSession: enSession, beginnerLines: beginnerLines, beginnerText: beginnerText, emptyDayLines: emptyDayLines, emptyDayText: emptyDayText, expertLines: expertLines, expertText: expertText, lossBlock: lossBlock, lossText: lossText, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
+
+  /* كارت مختصر للبوست الطويل: المستويات والأرقام والسجل بس.
+     اللي اتقال في مقدمة المبتدئ بكلام أبسط مايتكررش هنا، والترتيب بيتقال مرة واحدة فوق. */
+  function leanText(b) {
+    const out = [];
+    out.push(b.title + " · " + b.symbol);
+    out.push(b.priceLine);
+    out.push("");
+    b.levels.forEach(function (l) { out.push(l.label + ": " + l.value); });
+    if (b.risk) { out.push(""); out.push("إدارة المخاطرة: " + b.risk); }
+    if (b.distances.length) {
+      out.push("");
+      out.push(b.distances.map(function (d) { return d.label + ": " + d.value; }).join(" · "));
+      if (b.distanceNote) out.push(b.distanceNote);
+    }
+    if (b.analysis) {
+      const support = String(b.analysis).split("\n").filter(function (x) { return /^ليه مهم/.test(x.trim()); })[0];
+      if (support) { out.push(""); out.push(support.trim()); }
+    }
+    if (b.record) { out.push(""); out.push(b.record.line); if (b.record.note) out.push(b.record.note); }
+    return out.join("\n");
+  }
+
+  return { block: block, text: text, compact: compact, leanText: leanText, enBeginnerLines: enBeginnerLines, enEmptyDayLines: enEmptyDayLines, enExpertLines: enExpertLines, enSession: enSession, beginnerLines: beginnerLines, beginnerText: beginnerText, emptyDayLines: emptyDayLines, emptyDayText: emptyDayText, expertLines: expertLines, expertText: expertText, lossBlock: lossBlock, lossText: lossText, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
 });
 
 /* CLI: أي لغة تقدر تنادي نفس الدالة.
@@ -442,6 +480,7 @@
      node signal_card.js ledger/<session>.json --loss <id>  // بلوك الخسارة، من السجل مش من ملف الإشارات
      node signal_card.js signals_public.json --beginner    // طبقة المبتدئ وحدها (واليوم الفاضي كمان)
      node signal_card.js signals_public.json --expert      // طبقة الخبير وحدها
+     node signal_card.js signals_public.json --lean        // كارت مختصر للبوست الطويل
    عشان القناة والصفحة ما يبقوش نسختين. */
 if (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) {
   const fs = require("fs");
@@ -521,6 +560,24 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       process.stdout.write(SC.lossText(b) + "\n");
       return;
     }
+    if (args.indexOf("--lean") >= 0) {
+      const normSym = function (x) { return String(x || "").toUpperCase().replace(/\.CA$/, ""); };
+      const which = args.filter(function (a) { return a.indexOf("--") !== 0; })[0] || null;
+      const list = which
+        ? cards.filter(function (c) { return String(c.symbol || "").toUpperCase().indexOf(String(which).toUpperCase()) === 0; })
+        : cards.slice(0, 1);
+      if (!list.length) { process.stderr.write("--lean: مفيش إشارة مطابقة\n"); process.exit(2); }
+      const leanBlocks = list.map(function (c) {
+        const rowSig = (file.signals || []).filter(function (x) { return normSym(x.symbol) === normSym(c.symbol); })[0];
+        return SC.block(c, {
+          record: file.record, session: fileSession, names: names, row: rowOf(c.symbol),
+          signals: file.signals || [], score: rowSig && rowSig.score !== undefined ? rowSig.score : null
+        });
+      });
+      process.stdout.write(leanBlocks.map(SC.leanText).join("\n\n") + "\n");
+      return;
+    }
+
     if (args.indexOf("--beginner") >= 0 || args.indexOf("--expert") >= 0) {
       /* طبقة واحدة بس: المبتدئ فوق البوست، الخبير تحته. نفس البلوك، نص مختلف. */
       const mode = args.indexOf("--beginner") >= 0 ? "beginner" : "expert";
@@ -574,4 +631,3 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
     process.stdout.write(blocks.map(SC.text).join("\n\n") + "\n");
   })();
 }
-
