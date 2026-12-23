@@ -177,14 +177,29 @@ function renderFxIndex(led){
   box.innerHTML=h; box.hidden=false;
 }
 
+/* Loading the session ledger: three attempts before we call it missing,
+   because the file is rewritten at publish time and can be absent for a moment.
+   Unknown fields are ignored: the page reads the fields it knows and nothing else,
+   so a field it has never seen cannot stop the page. */
+async function loadLedger(sess){
+  for(let i=0;i<3;i++){
+    try{
+      const r=await fetch("ledger/"+sess+".json?t="+Date.now(),{cache:"no-store"});
+      if(r.ok){ return await r.json(); }
+    }catch(e){}
+    await new Promise(function(res){ setTimeout(res,600); });
+  }
+  return null;
+}
 fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
   const session=day((sig&&sig.asof&&sig.asof.session_date)||"");
   return Promise.all([
     sig,
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
-    session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
+    session?loadLedger(session):Promise.resolve(null)
   ]);
 }).then(async ([sig,names,led])=>{
+  if(led&&!Array.isArray(led.signals)) led.signals=[];
   const nameOf=sym=>{
     const n=(names&&names.names&&names.names[sym]);
     return (n&&(n.en||n.ticker))||String(sym||"").replace(".CA","");
