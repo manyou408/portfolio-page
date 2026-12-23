@@ -322,6 +322,22 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* الختم: إمتى اتعمل، وإن الجلسة أقدم منه. */
   const sealed=day(led.generated_at||"");
   const proof=$("proof"); proof.hidden=false;
+  /* وقت البلوك نفسه: بيتقرا من البلوك على الشبكة (blockstream)، وبعد كده بيتحفظ محلياً
+     لأن وقت البلوك مابيتغيّرش. لو القراءة فشلت، السطر بيقول الأرقام من غير وقت —
+     ومش بنستخدم وقت آخر مرة بصينا على الملف كأنه وقت الإثبات. */
+  async function blockTime(h){
+    const key="egx_bt_"+h;
+    try{ const c=localStorage.getItem(key); if(c) return c; }catch(e){}
+    try{
+      const bh=(await (await fetch("https://blockstream.info/api/block-height/"+h)).text()).trim();
+      if(!/^[0-9a-f]{64}$/.test(bh)) return null;
+      const b=await (await fetch("https://blockstream.info/api/block/"+bh)).json();
+      if(!b||!b.timestamp) return null;
+      const iso=new Date(b.timestamp*1000).toISOString().replace(/\.000Z$/,"Z");
+      try{ localStorage.setItem(key,iso); }catch(e){}
+      return iso;
+    }catch(e){ return null; }
+  }
   /* جملتين منفصلتين: وقت الختم اللي مكتوب جوه السجل، ووقت الإثبات اللي الإثبات نفسه بيقوله.
      الاتنين بيتكتبوا، والصفحة مش بتقول إن الإثبات بيثبت وقت الختم. */
   let curProofTime=null, curProofOk=null;
@@ -361,8 +377,11 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     }catch(e){}
     const bl=st&&st.state==="anchored"?((st.block_heights||st.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
     let line;
+    let earliest=null;
     if(st&&st.state==="anchored"&&bl.length){
-      line='بصمة السجل متثبتة في بلوكات بيتكوين '+bl.join(' و')+'.';
+      const times=(await Promise.all(bl.map(function(h){ return blockTime(h); }))).filter(Boolean).sort();
+      earliest=times.length?times[0]:null;
+      line='بصمة السجل متثبتة في بلوكات بيتكوين '+bl.join(' و')+(earliest?' — وأول بلوك فيهم اتعدّن '+earliest:'')+'.';
     } else if(st&&st.state==="anchored"){
       line='الإثبات متثبت، بس ملف الإثبات مش مكتوب فيه رقم البلوك.';
     } else if(st&&st.state==="pending"){
@@ -370,13 +389,11 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     } else {
       line='مفيش ملف إثبات منشور للجلسة دي، فالحالة معلّق — ومش بنكتب رقم من غير ملف.';
     }
-    if(st&&st.checked_at&&ok!==false){
-      line+=' الإثبات بيّن إن الملف كان موجود قبل '+iso(String(st.checked_at))+' UTC.';
-    }
+
     if(ok===false){
       line+=' والنسخة اللي جنب السجل هنا مش هي اللي الإثبات المنشور بيغطيها (البصمة مختلفة)، فإحنا مش بنعرضها كإثبات.';
     }
-    if(s===day(led.session)){ curProofTime=(st&&st.checked_at)?String(st.checked_at):null; curProofOk=ok; }
+    if(s===day(led.session)){ curProofTime=earliest; curProofOk=ok; }
     pLines.push('<p><b>'+iso(s)+'</b> — '+line+'</p>');
     if(psrc&&psrc.source==="second_source"){
       const det=String(psrc.detail||"").replace(/[<>&]/g,"");
@@ -385,8 +402,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   }
   const head1='<p>السجل ده مكتوب جواه إنه اتختم في <b class="ltr">'+String(led.generated_at||led.sealed_at||"").replace(/[<>&]/g,"")+'</b> — وده الوقت المسجّل جوه الملف نفسه (يوم '+iso(sealed)+')، مش وقت الإثبات. والجلسة اللي جواه '+iso(led.session)+'؛ يعني السجل مضمون من يوم الختم ورايح، وأي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>';
   const head2=curProofTime
-    ? '<p>الإثبات بيّن إن الملف كان موجود قبل '+iso(curProofTime)+' UTC. ده وقت الإثبات، وممكن يكون بعد وقت الختم المسجّل، وإحنا بنقول الاتنين ومش بنخلطهم.</p>'
-    : '<p>مفيش وقت إثبات منشور للجلسة دي لسه، فمش بنقول إن الإثبات بيثبت وقت الختم.</p>';
+    ? '<p>الإثبات بيّن إن الملف كان موجود قبل '+curProofTime+' — ده وقت البلوك اللي فيه الإثبات، وممكن يكون بعد وقت الختم المسجّل، وإحنا بنقول الاتنين ومش بنخلطهم.</p>'
+    : '<p>مفيش بلوك بيتكوين فيه الإثبات لسه، فمش بنقول إن الإثبات بيثبت وقت الختم.</p>';
   const head3='<p>الختم بيثبت إن الملف كان موجود قبل وقت الإثبات، ومش بيثبت إننا صادقين. البصمة بتثبت إن المحتوى ماتغيّرش بعد كده.</p>';
   proof.innerHTML=head1+head2+head3+'<p>حالة التوقيت لكل جلسة موجودة في السجل، وكل سطر متقرا من ملف الإثبات اللي جنب جلسته (ledger/&lt;session&gt;.proof.json):</p>'+pLines.join('');
 
