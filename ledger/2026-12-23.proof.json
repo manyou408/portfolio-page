@@ -1,8 +1,11 @@
 {
  "session": "2026-12-23",
- "state": "pending",
- "block_heights": [],
+ "state": "anchored",
+ "block_heights": [
+  981322,
+  981332
+ ],
  "file_sha256": "78561332f5ff68c4d93f1d4e0f407a26cf42dcabf5f5800aad65b70029b236ef",
- "proof_sha256": "d917b463c56df7f49abde7f9b310c46020671acff7dce89ae62881a0881193f1",
- "checked_at": "2026-12-23T15:36:07+00:00"
+ "proof_sha256": "8a7d633d2ec50a6cc49008c5a32742285b6bc574ff1f2eedb0082c2fa9a8573c",
+ "checked_at": "2026-12-23T20:13:34+00:00"
 }
