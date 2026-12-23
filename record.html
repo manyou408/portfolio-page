@@ -322,8 +322,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* الختم: إمتى اتعمل، وإن الجلسة أقدم منه. */
   const sealed=day(led.generated_at||"");
   const proof=$("proof"); proof.hidden=false;
-  proof.innerHTML='<p>السجل ده اتختم في '+iso(sealed)+'، والجلسة اللي جواه '+iso(led.session)+'. يعني السجل مضمون من يوم الختم ورايح؛ أي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>'
-    +'<p>الختم بيثبت إن الملف كان موجود قبل الوقت المسجّل، ومش بيثبت إننا صادقين. البصمة بيثبت إن المحتوى ماتغيّرش بعد كده.</p>';
+  /* جملتين منفصلتين: وقت الختم اللي مكتوب جوه السجل، ووقت الإثبات اللي الإثبات نفسه بيقوله.
+     الاتنين بيتكتبوا، والصفحة مش بتقول إن الإثبات بيثبت وقت الختم. */
+  let curProofTime=null, curProofOk=null;
   /* سطر التوقيت بقى قايمة لكل جلسة، وكل سطر بيتقرا من ledger/<session>.proof.json.
      مفيش رقم بلوك مكتوب بإيد هنا، ومفيش رجوع لخريطة قديمة. */
   /* حالة الإثبات لكل جلسة: كل سطر بيتقرا من ledger/<session>.proof.json بس.
@@ -331,11 +332,27 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* نفس sessList اللي فوق: الجلسات الموجودة في السجل، مرتبة. */
   const pLines=[];
   for(const s of sessList){
-    let st=null, psrc=null;
+    let st=null, psrc=null, ok=null;
     try{
       const r=await fetch("ledger/"+s+".proof.json?t="+Date.now(),{cache:"no-store"});
       if(r.ok){ const p=await r.json(); if(p&&typeof p.state==="string") st=p; }
     }catch(e){}
+    /* هل الإثبات اللي جنب السجل هو نفسه اللي الملف المنشور بيغطيه؟
+       بنقارن بصمة السجل اللي في ملف .sha256 ببصمة السجل اللي في الإثبات،
+       وبصمة ملف .ots اللي جنبنا بالبصمة اللي الإثبات بيقولها. */
+    if(st){
+      try{
+        const rs=await fetch("ledger/"+s+".sha256?t="+Date.now(),{cache:"no-store"});
+        const ro=await fetch("ledger/"+s+".json.ots?t="+Date.now(),{cache:"no-store"});
+        if(rs.ok&&ro.ok){
+          const declared=String(await rs.text()).trim().split(/\s+/)[0];
+          const buf=await ro.arrayBuffer();
+          const dig=await crypto.subtle.digest("SHA-256",buf);
+          const otsHex=Array.prototype.map.call(new Uint8Array(dig),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");
+          ok=(!st.file_sha256||declared===st.file_sha256)&&(!st.proof_sha256||otsHex===st.proof_sha256);
+        }
+      }catch(e){}
+    }
     /* مصدر أسعار الجلسة: بيتقرا من price_source في سجل الجلسة نفسها.
        لو المصدر مش second_source مفيش سطر خالص، ولو الحقل مش موجود مفيش سطر ومفيش خطأ. */
     try{
@@ -353,13 +370,25 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     } else {
       line='مفيش ملف إثبات منشور للجلسة دي، فالحالة معلّق — ومش بنكتب رقم من غير ملف.';
     }
+    if(st&&st.checked_at&&ok!==false){
+      line+=' الإثبات بيّن إن الملف كان موجود قبل '+iso(String(st.checked_at))+' UTC.';
+    }
+    if(ok===false){
+      line+=' والنسخة اللي جنب السجل هنا مش هي اللي الإثبات المنشور بيغطيها (البصمة مختلفة)، فإحنا مش بنعرضها كإثبات.';
+    }
+    if(s===day(led.session)){ curProofTime=(st&&st.checked_at)?String(st.checked_at):null; curProofOk=ok; }
     pLines.push('<p><b>'+iso(s)+'</b> — '+line+'</p>');
     if(psrc&&psrc.source==="second_source"){
       const det=String(psrc.detail||"").replace(/[<>&]/g,"");
       pLines.push('<p><b>'+iso(s)+'</b> — مصدر الأسعار: '+(det||"الأسعار جت من مزوّد تاني، وتقرير البورصة للجلسة دي لسه ماتنشرش.")+'</p>');
     }
   }
-  proof.innerHTML+='<p>حالة التوقيت لكل جلسة موجودة في السجل، وكل سطر متقرا من ملف الإثبات اللي جنب جلسته (ledger/&lt;session&gt;.proof.json):</p>'+pLines.join('');
+  const head1='<p>السجل ده مكتوب جواه إنه اتختم في '+iso(sealed)+' — وده الوقت المسجّل جوه الملف نفسه، مش وقت الإثبات. والجلسة اللي جواه '+iso(led.session)+'؛ يعني السجل مضمون من يوم الختم ورايح، وأي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>';
+  const head2=curProofTime
+    ? '<p>الإثبات بيّن إن الملف كان موجود قبل '+iso(curProofTime)+' UTC. ده وقت الإثبات، وممكن يكون بعد وقت الختم المسجّل، وإحنا بنقول الاتنين ومش بنخلطهم.</p>'
+    : '<p>مفيش وقت إثبات منشور للجلسة دي لسه، فمش بنقول إن الإثبات بيثبت وقت الختم.</p>';
+  const head3='<p>الختم بيثبت إن الملف كان موجود قبل وقت الإثبات، ومش بيثبت إننا صادقين. البصمة بتثبت إن المحتوى ماتغيّرش بعد كده.</p>';
+  proof.innerHTML=head1+head2+head3+'<p>حالة التوقيت لكل جلسة موجودة في السجل، وكل سطر متقرا من ملف الإثبات اللي جنب جلسته (ledger/&lt;session&gt;.proof.json):</p>'+pLines.join('');
 
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
