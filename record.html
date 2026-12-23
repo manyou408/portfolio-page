@@ -206,15 +206,29 @@ function renderFxIndex(led){
   box.innerHTML=h; box.hidden=false;
 }
 
+/* قراءة سجل الجلسة: بنحاول تلات مرات قبل ما نقول مش موجود، لأن الملف بيتغيّر
+   لحظة النشر وممكن يغيب لحظة. وأي حقل جديد في الملف بنتجاهله: الصفحة بتقرا
+   الحقول اللي تعرفها وبس، فحقل مش متوقع مينفعش يوقف الصفحة. */
+async function loadLedger(sess){
+  for(let i=0;i<3;i++){
+    try{
+      const r=await fetch("ledger/"+sess+".json?t="+Date.now(),{cache:"no-store"});
+      if(r.ok){ return await r.json(); }
+    }catch(e){}
+    await new Promise(function(res){ setTimeout(res,600); });
+  }
+  return null;
+}
 fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).then(sig=>{
   const session=day((sig&&sig.asof&&sig.asof.session_date)||"");
   return Promise.all([
     sig,
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     fetch("prices.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
-    session?fetch("ledger/"+session+".json?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null)
+    session?loadLedger(session):Promise.resolve(null)
   ]);
 }).then(async ([sig,names,market,led])=>{
+  if(led&&!Array.isArray(led.signals)) led.signals=[];
   const nameOf=sym=>{
     const n=(names&&names.names&&names.names[sym]&&names.names[sym].ar);
     if(n) return n;
