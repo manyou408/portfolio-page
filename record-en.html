@@ -344,7 +344,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       pLines.push('<p><b>'+esc(day(s))+'</b> - price source: '+(det||'the closes came from a second provider, and the Exchange report for this session has not been published yet.')+'</p>');
     }
   }
-  const head1='<h2>When the seal starts</h2><p>This ledger records that it was sealed on <b class="mono">'+esc(sealed)+'</b> - that is the time written inside the file itself, not the time of the proof. It covers the session of <b class="mono">'+esc(led.session)+'</b>, so the record is sealed from '+esc(sealed)+' forward, and entries dated before that were reconstructed and sealed on the date shown, not on their session date.</p>';
+  const head1='<h2>When the seal starts</h2><p>This ledger records that it was sealed at <b class="mono">'+esc(String(led.generated_at||led.sealed_at||""))+'</b> - that is the time written inside the file itself (the day shown is '+esc(sealed)+'), not the time of the proof. It covers the session of <b class="mono">'+esc(led.session)+'</b>, so the record is sealed from '+esc(sealed)+' forward, and entries dated before that were reconstructed and sealed on the date shown, not on their session date.</p>';
   const head2=curProofTime
     ? '<p>The proof shows the file existed by <b class="mono">'+esc(curProofTime)+'</b> UTC. That is the proof\'s time, and it can be later than the seal time recorded inside the ledger. We print both and do not treat one as the other.</p>'
     : '<p>No proof time is published for this session yet, so we do not claim the proof establishes the seal time.</p>';
