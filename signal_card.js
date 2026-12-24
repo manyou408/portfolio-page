@@ -176,6 +176,17 @@
     return "قفل عند " + f2(price) + " جنيه" + (w ? " " + w : "") + ".";
   }
 
+  /* أي أساس وقف شغال على الكارت: من stop_basis لو موجود، وإلا من نص إدارة المخاطرة.
+     لو النص مبيقولش، بنرجع null وبنسكت بدل ما نخمّن. */
+  function stopBasisOf(c) {
+    const raw = String((c && (c.stop_basis || c.risk || c.trigger)) || "");
+    if (!raw) return null;
+    const atrOff = /ATR/.test(raw) && /(مش متاح|غير متاح|unavailable|n\/a)/i.test(raw);
+    if (atrOff) return "الوقف هنا نسبة ثابتة من السعر، لأن تاريخ السعر مش كفاية نحسب منه ATR (حركة السهم اليومية).";
+    if (/2\s*[×x*]\s*ATR/i.test(raw) || /ATR\s*\(/i.test(raw)) return "الوقف هنا على 2×ATR تحت الدخول، يعني ضعف حركة السهم اليومية.";
+    return null;
+  }
+
   /* البلوك نفسه: مفيش فيه ولا وسم HTML. */
   function block(card, opts) {
     opts = opts || {};
@@ -232,6 +243,9 @@
         { key: "stop", label: "منطقة الوقف", value: span(slo, shi) }
       ],
       risk: c.trigger || null,
+      /* أساس الوقف: القاعدة 2×ATR تحت الدخول، والنسبة الثابتة بديل لما ATR ميبقاش متاح.
+         السطر بيقول أي واحدة شغالة على الكارت ده، من نص الملف نفسه، عشان يفضل صح لو ATR اشتغل. */
+      stopBasis: stopBasisOf(c),
       distances: distances,
       distanceNote: distances.length ? "النسب دي المسافة بين مستويين على الشارت، مش توقع ولا احتمال." : null,
       analysis: c.analysis || null,
