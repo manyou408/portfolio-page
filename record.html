@@ -157,8 +157,8 @@ function basisLine(s){
   if(!raw) return '';
   const atrOff=/ATR/.test(raw) && /(مش متاح|غير متاح|unavailable|n\/a)/i.test(raw);
   const m=/^(\d+(?:\.\d+)?)\s*%/.exec(raw);
-  if(atrOff) return '<div class="basis">الوقف '+(m?m[1]:'8')+'% تحت سعر الدخول</div>';
-  return '<div class="basis">الوقف محسوب على: '+raw+'</div>';
+  const txt=(atrOff&&m)? (m[1]+'% — نسبة ثابتة (ATR مش متاح)') : raw;
+  return '<div class="basis">الوقف محسوب على: '+txt+'</div>';
 }
 /* أقصى خسارة بالفلوس: من سعر الدخول للوقف. النسبة لوحدها بتعدي على المبتدئ، الجنيه لأ. */
 function maxLoss(s){
