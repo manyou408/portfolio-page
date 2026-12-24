@@ -1361,7 +1361,6 @@ function sigBlockHtml(b){
     +(b.risk? '<div>إدارة المخاطرة</div><div style="text-align:right;direction:rtl">'+b.risk+'</div>':'')
     +'</div>'
     +'<div class="sigsep"></div>'
-    +(b.stopBasis? '<div style="font-size:13px;line-height:1.85;margin:6px 0 0">'+b.stopBasis+'</div>':'')
     +(b.distances.length? '<div class="sigpct">'+b.distances.map(function(d){ return d.label+": "+d.value; }).join(" · ")+'</div><div class="src">'+b.distanceNote+'</div>':'')
     +(b.analysis? '<div class="sigsep"></div><div style="font-size:14px;line-height:1.9">'+b.analysis+'</div>' : '')
     +(b.record? '<div class="sigrec">'+b.record.line+(b.record.note? '<br>'+b.record.note : '')+'</div>':'')
@@ -1589,7 +1588,6 @@ function heroTopHtml(){
     return '<div style="font-size:16px;font-weight:700;margin:8px 0 2px">'+b.title+' <span class="hint">'+b.symbol+'</span></div>'
       +'<div style="font-size:14px;line-height:1.85;margin:4px 0 8px">'+(b.plain||"")+'</div>'
       +'<div class="sigrow">'+b.levels.map(function(l){ return '<div>'+ct(l.label)+'</div><div class="ltr">'+l.value+'</div>'; }).join("")+'</div>'
-      +(b.stopBasis? '<div style="font-size:13px;line-height:1.85;margin:2px 0 8px">'+b.stopBasis+'</div>':'')
       +(b.record? '<div class="sigrec">'+b.record.line+(b.record.note? '<br>'+b.record.note : '')+'</div>':'');
   }
   const top=rows.slice().sort(function(a,b){ return Math.abs(b.pct)-Math.abs(a.pct); })[0];
