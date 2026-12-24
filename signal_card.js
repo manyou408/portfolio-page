@@ -604,6 +604,112 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       return;
     }
 
+    /* ---------- حصاد الأسبوع ----------
+       المدخل: ملفات السجل بتاعة الأسبوع (ledger/<session>.json) + index_history.json + ملف الإشارات.
+       كل رقم من الملفات، ومفيش رقم بيتكتب بالإيد. لو الأسبوع مفيهوش جلسات، مفيش بلوك خالص. */
+    const argOf = function (name) {
+      const i = args.indexOf(name);
+      return i >= 0 ? String(args[i + 1] || "") : null;
+    };
+    const readLedgers = function () {
+      const dir = path.join(base, "ledger");
+      if (!fs.existsSync(dir)) return [];
+      return fs.readdirSync(dir)
+        .filter(function (f) { return /^\d{4}-\d{2}-\d{2}\.json$/.test(f); })
+        .sort()
+        .map(function (f) {
+          try { return JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); } catch (e) { return null; }
+        })
+        .filter(function (d) { return d && d.session; });
+    };
+    const dayBack = function (iso, n) {
+      const p = String(iso).split("-").map(Number);
+      const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+      dt.setUTCDate(dt.getUTCDate() - n);
+      return dt.toISOString().slice(0, 10);
+    };
+    const weekText = function () {
+      const num = function (v) { const x = parseFloat(v); return isFinite(x) ? x : null; };
+      const f2 = function (v) { return Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      const ledgers = readLedgers();
+      if (!ledgers.length) return { err: "--week: مفيش ملفات سجل جنب الملف ده (ledger/*.json)", code: 3 };
+      const sundayOf = function (iso) {
+        const p = String(iso).split("-").map(Number);
+        const dt = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+        dt.setUTCDate(dt.getUTCDate() - dt.getUTCDay());
+        return dt.toISOString().slice(0, 10);
+      };
+      const to = argOf("--to") || ledgers[ledgers.length - 1].session;
+      const from = argOf("--from") || sundayOf(to);
+      const inWeek = ledgers.filter(function (d) { return d.session >= from && d.session <= to; });
+      if (!inWeek.length) return { err: "--week: مفيش جلسات بين " + from + " و " + to, code: 3 };
+      const last = inWeek[inWeek.length - 1];
+      const all = last.signals || [];
+      const inRange = function (d) { return d && d >= from && d <= to; };
+      const buys = all.filter(function (s) { return String(s.action || "").toUpperCase() === "BUY" && inRange(s.session); });
+      const closed = all.filter(function (s) {
+        const o = s.outcome || {};
+        return o.state && o.state !== "open" && inRange(String(o.date || "").slice(0, 10));
+      });
+      const hitTarget = closed.filter(function (s) { return /target/i.test(String((s.outcome || {}).state || "")); }).length;
+      const hitStop = closed.filter(function (s) { return /stop|invalid|loss/i.test(String((s.outcome || {}).state || "")); }).length;
+      const rec = file.record || {};
+      /* حارس: من غير بلوك السجل مفيش أرقام سجل تنشر — بنرفض بدل ما نطبع null. */
+      if (!rec.to || num(rec.issued) === null || num(rec.hit_target) === null || num(rec.hit_stop) === null || num(rec.open) === null) {
+        return { err: "--week: الملف ده مفيهوش بلوك سجل (record) — حصاد الأسبوع بيقرا السجل المنشور", code: 6 };
+      }
+      /* حارس: السجل المنشور لازم ينتهي عند نفس آخر جلسة في الأسبوع، وإلا الرقم بيوصف مدى تاني. */
+      if (rec.to && String(rec.to).slice(0, 10) !== to) {
+        return { err: "--week: السجل المنشور لحد " + String(rec.to).slice(0, 10) + " والأسبوع لحد " + to + " — مش هننشر رقم سجل لمدى مختلف", code: 5 };
+      }
+      if (num(rec.issued) !== null && buys.length > num(rec.issued)) {
+        return { err: "--week: إشارات الأسبوع (" + buys.length + ") أكتر من رقم السجل المنشور (" + num(rec.issued) + ")", code: 4 };
+      }
+      const ih = local("index_history.json");
+      let idxLine = null;
+      if (ih && ih.dates && ih.closes) {
+        let a = null, b = null;
+        for (let i = 0; i < ih.dates.length; i++) {
+          const d = String(ih.dates[i]);
+          const c = num(ih.closes[i]);
+          if (c === null) continue;
+          if (d < from) { a = { d: d, c: c }; continue; }
+          if (!inRange(d)) continue;
+          b = { d: d, c: c };
+        }
+        if (a && b && a.d !== b.d && a.c !== null && b.c !== null) {
+          const ch = b.c - a.c;
+          const pct = (ch / a.c) * 100;
+          idxLine = "المؤشر: EGX30 من " + f2(a.c) + " لـ " + f2(b.c) + " — " +
+            (ch >= 0 ? "+" : "") + f2(ch) + " نقطة (" + (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%) خلال الأسبوع.";
+        }
+      }
+      const n = inWeek.length;
+      const sessionsWord = n === 1 ? "جلسة واحدة" : (n === 2 ? "جلستين" : n + " جلسات");
+      const lines = [];
+      lines.push("📊 حصاد الأسبوع — رادار البورصة");
+      lines.push("");
+      lines.push("الأسبوع ده فيه " + sessionsWord + "، من " + SC.sessionInWords(from) + " لـ " + SC.sessionInWords(to) + ".");
+      if (idxLine) { lines.push(""); lines.push(idxLine); }
+      lines.push("");
+      lines.push("الفرص الجديدة: " + buys.length + " إشارة شراء · " + closed.length + " قفلت (" + hitTarget + " على الهدف · " + hitStop + " على الوقف).");
+      lines.push("");
+      lines.push("السجل (BUY) من " + String(rec.from || "") + " لـ " + String(rec.to || "") + ": " + num(rec.issued) + " إشارة · " +
+        num(rec.hit_target) + " وصلوا الهدف · " + num(rec.hit_stop) + " وقفوا · " + num(rec.open) + " لسه مفتوحة");
+      if (num(rec.hit_target) + num(rec.hit_stop) < SC.MIN_CLOSED) {
+        lines.push("العدد لسه صغير (" + (num(rec.hit_target) + num(rec.hit_stop)) + " مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها.");
+      }
+      lines.push("");
+      lines.push("السجل الكامل مفتوح للمراجعة: " + SITE + "record.html");
+      return { text: lines.join("\n") };
+    };
+
+    if (args.indexOf("--week") >= 0) {
+      const w = weekText();
+      if (w.err) { process.stderr.write(w.err + "\n"); process.exit(w.code); }
+      process.stdout.write(w.text + "\n");
+      return;
+    }
     if (args.indexOf("--json") >= 0) {
       /* نفس البلوك، بصيغة يقراها أي مولّد صور أو تقرير. */
       process.stdout.write(JSON.stringify(blocks, null, 1) + "\n");
