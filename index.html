@@ -175,6 +175,12 @@
   </div>
 
 
+  <div class="card hidden" id="newsCard">
+    <div class="chip">عناوين السوق</div>
+    <div id="newsList"></div>
+    <div class="src" id="newsSrc">عناوين من الصحافة الاقتصادية، مش تحليلنا، ومش سبب تشتري حاجة.</div>
+  </div>
+
   <div class="card hidden" id="stockPage">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap">
       <div><b id="stkName" style="font-size:17px">—</b> <span class="hint" id="stkTick"></span></div>
@@ -1382,6 +1388,46 @@ function renderSignals(){
     +" · المستويات والنسب والسجل من ملف الإشارات نفسه، والسجل من أرشيف الإشارات.";
 }
 
+/* ---- headlines: عناوين من الصحافة الاقتصادية. مش تحليلنا ومش سبب تشتري حاجة.
+   البلوك بيختفي لو الملف فاضي أو أقدم من كام يوم، بدل ما يعرض عناوين قديمة كأنها النهاردة. ---- */
+const NEWS_MAX_AGE_DAYS=3;
+const NEWS_MONTHS=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+function newsEsc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function newsDate(iso){
+  const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||""));
+  if(!m) return "";
+  return Number(m[3])+" "+NEWS_MONTHS[Number(m[2])-1];
+}
+function renderNews(doc){
+  const box=$("newsCard"), list=$("newsList");
+  if(!box||!list) return;
+  const raw=Array.isArray(doc)?doc:[];
+  const items=raw.filter(function(x){ return x&&x.text&&x.source_url&&x.published_at; })
+    .map(function(x){ return {text:x.text, name:x.source_name||"", url:x.source_url, published:x.published_at, at:Date.parse(x.published_at)}; })
+    .filter(function(x){ return isFinite(x.at); })
+    .sort(function(a,b){ return b.at-a.at; });
+  if(!items.length){ box.classList.add("hidden"); return; }
+  const ageDays=(Date.now()-items[0].at)/86400000;
+  if(!(ageDays<=NEWS_MAX_AGE_DAYS)){ box.classList.add("hidden"); return; }
+  list.innerHTML=items.slice(0,3).map(function(x){
+    return '<div style="margin:10px 0 0">'
+      +'<a href="'+newsEsc(x.url)+'" target="_blank" rel="noopener" style="color:#4c9aff;font-size:14.5px;line-height:1.85;text-decoration:none">'+newsEsc(x.text)+'</a>'
+      +'<div class="hint" style="font-size:12.5px;margin-top:3px">'+newsEsc(x.name)+' · '+newsDate(x.published)+'</div>'
+      +'</div>';
+  }).join("");
+  box.classList.remove("hidden");
+}
+function loadNews(){
+  fetch("news.json?ts="+Date.now(),{cache:"no-store"})
+    .then(function(r){ return r.ok? r.json(): null; })
+    .catch(function(){ return null; })
+    .then(renderNews);
+}
+
 /* ---- one control, three positions ---- */
 const LVL_SRC={
   simple:"ده الوضع البسيط: تلات جمل وبس، من غير أي مصطلح. تقدر تنزّل مستوى التفاصيل في أي وقت.",
@@ -1826,6 +1872,7 @@ function boot(){
     render();
     renderLearn();
     fillDayLabels();
+    loadNews();
   });
 }
 
