@@ -84,7 +84,7 @@ p:last-child{margin:0}
     <p><b>buy</b> — this is the opportunity we see, and the entry zone is where we would buy if it comes down to it.</p>
     <p><b>wait</b> — nothing passed the screen today. That is not a view on the stock; it is silence.</p>
     <p><b>hold</b> — if you already own it, keep it; if you do not, do not buy in. Nothing to do.</p>
-    <p><b>stop</b> — the rule is a stop at 2×ATR below the entry, twice the stock's usual daily move. When the price history cannot produce an ATR we fall back to a fixed percentage below the entry, and that fallback is what most decisions use so far, because the stored history is five sessions and most bars arrive without a high or a low. Every card says which of the two is in force for it.</p>
+    <p><b>stop</b> — the stop sits 8% below the entry price: if the stock falls 8% from where we got in, we are out, no waiting. The 8% is measured from the entry price, not from the top of the buy zone.</p>
   </div>
 
   <div class="card" id="seal" hidden></div>
@@ -103,7 +103,7 @@ p:last-child{margin:0}
 
   <div class="card">
     <h2>The method, in one paragraph</h2>
-    <p>Each session we screen the listed market for stocks with enough traded value to enter and exit without moving the price. A buy names an entry zone, a first target and a stop; the stop sits at 2×ATR below the entry, and when the price history cannot produce an ATR we fall back to a fixed percentage and say so on the card rather than invent a number. Targets and stops are distances from the entry, not forecasts. Each decision is written to the ledger before its outcome is known, and the outcome is added later without touching the original levels.</p>
+    <p>Each session we screen the listed market for stocks with enough traded value to enter and exit without moving the price. A buy names an entry zone, a first target and a stop; the stop sits 8% below the entry price, and the loss is measured from the entry, not from the zone. Targets and stops are distances from the entry, not forecasts. Each decision is written to the ledger before its outcome is known, and the outcome is added later without touching the original levels.</p>
   </div>
 
   <div class="card">
@@ -400,7 +400,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +b+'Stop 63.39 — the last level. If it falls below 63.39 we get out and take the loss.</div>'
       +b+'First target 77.17 — the first price we sell at and have made money.</div>'
       +b+'Session price 68.9 — the last price the share closed at that day. And note: 68.9 sits inside the entry zone, which is why the zone matters.</div>'
-      +b+'Stop basis: a fixed 8% (ATR unavailable) - the rule is a stop at 2×ATR below the entry, twice the stock\'s usual daily move, and when that move cannot be measured we fall back to this fixed percentage.</div>'
+      +b+'Stop basis: 8% below the entry price - if the stock falls 8% from where we got in, we are out. The 8% is measured from the entry, not from the top of the buy zone.</div>'
       +b+'Decision: hold — not a trade, and not counted as a win or a loss — because there is no buy, no entry price, so there is nothing to measure.</div>'
       +b+'If the card had been a buy and you entered at 68.9 and sold at 77.17, you would have made 8.27 EGP per share. And if it had fallen to 63.39, you would have lost 5.51 EGP per share. The numbers show how the card reads - not an invitation to buy at those prices today.</div>'
       +'</div>';
@@ -492,7 +492,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const raw=String(row.stop_basis||"");
     if(!raw) return '';
     const atrOff=/ATR/.test(raw) && /(مش متاح|غير متاح|unavailable|n\/a)/i.test(raw);
-    return atrOff? '<div class="nm">fixed % (ATR n/a)</div>' : '';
+    return atrOff? '<div class="nm">stop 8% below entry</div>' : '';
   }
   html+=rows.map(({s,ret})=>{
     const sym=String(s.symbol||"").replace(".CA","");
