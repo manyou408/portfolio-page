@@ -176,17 +176,6 @@
     return "قفل عند " + f2(price) + " جنيه" + (w ? " " + w : "") + ".";
   }
 
-  /* سطر المخاطرة: القاعدة اللي بنشتغل بيها هي وقف 8% تحت سعر الدخول،
-     فبنقولها بالعربي الواضح بدل ما نطبع صيغة داخلية زي «8% (ATR مش متاح)». */
-  function riskText(c) {
-    const raw = String((c && (c.trigger || c.risk)) || "");
-    if (!raw) return null;
-    return raw
-      .replace(/—\s*الوقف\s*8\s*%\s*\([^)]*\)/g, "— الوقف 8% تحت سعر الدخول")
-      .replace(/\s*\(ATR[^)]*\)/g, "")
-      .trim();
-  }
-
   /* البلوك نفسه: مفيش فيه ولا وسم HTML. */
   function block(card, opts) {
     opts = opts || {};
@@ -242,7 +231,7 @@
         { key: "target2", label: "الهدف التاني", value: t2 !== null ? f2(t2) : "—" },
         { key: "stop", label: "منطقة الوقف", value: span(slo, shi) }
       ],
-      risk: riskText(c),
+      risk: c.trigger || null,
       distances: distances,
       distanceNote: distances.length ? "النسب دي المسافة بين مستويين على الشارت، مش توقع ولا احتمال." : null,
       analysis: c.analysis || null,
