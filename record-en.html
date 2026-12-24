@@ -492,7 +492,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const raw=String(row.stop_basis||"");
     if(!raw) return '';
     const atrOff=/ATR/.test(raw) && /(مش متاح|غير متاح|unavailable|n\/a)/i.test(raw);
-    return atrOff? '<div class="nm">stop 8% below entry</div>' : '';
+    return atrOff? '<div class="nm">fixed % (ATR n/a)</div>' : '';
   }
   html+=rows.map(({s,ret})=>{
     const sym=String(s.symbol||"").replace(".CA","");
