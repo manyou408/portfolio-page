@@ -108,6 +108,9 @@
   function recordBlock(rec) {
     if (!rec) return null;
     const issued = num(rec.issued), hit = num(rec.hit_target), stopped = num(rec.hit_stop), open = num(rec.open);
+    /* القفلة مش نوعين بس: الإشارة اللي بتعدّي أفقها من غير ما تلمس الهدف أو الوقف بتتقفل
+       على إغلاق الجلسة الخامسة. من غير العدّادين دول السطر بيقول "٠ مقفولة" والسجل بيقول ٥. */
+    const closedCount = num(rec.closed), hitsCount = num(rec.hits);
     const from = rec.from ? String(rec.from).slice(0, 10) : null;
     const to = rec.to ? String(rec.to).slice(0, 10) : null;
     if (!from || !to) {
@@ -115,20 +118,26 @@
     }
     const bits = [];
     if (issued !== null) bits.push(signals(issued));
+    if (closedCount !== null) bits.push(closedCount + " قفلت" + (hitsCount !== null ? " (" + hitsCount + " في المكسب)" : ""));
     if (hit !== null) bits.push(hit + " وصلوا الهدف");
     if (stopped !== null) bits.push(stopped + " وقفوا");
     if (open !== null) bits.push(open + " لسه مفتوحة");
     const period = from === to ? from : "من " + from + " لـ " + to;
-    const closed = (hit !== null && stopped !== null) ? hit + stopped : null;
+    const closed = closedCount !== null ? closedCount : ((hit !== null && stopped !== null) ? hit + stopped : null);
     const head = "السجل" + (rec.kind ? " (" + rec.kind + ")" : "") + " " + period + ": " + bits.join(" · ");
     if (closed !== null && closed >= MIN_CLOSED) {
-      const rate = ((hit / closed) * 100).toFixed(0) + "% من " + closed + " إشارة مقفولة";
-      return { line: head, rate: rate, note: "نسبة الوصول للهدف: " + rate + "." };
+      const wins = hitsCount !== null ? hitsCount : hit;
+      const rate = ((wins / closed) * 100).toFixed(0) + "% من " + closed + " إشارة مقفولة";
+      return {
+        line: head, rate: rate,
+        note: (hitsCount !== null ? "نسبة الإشارات المقفولة اللي كسبت: " : "نسبة الوصول للهدف: ") + rate + "."
+      };
     }
     return {
       line: head,
       rate: null,
       note: "العدد لسه صغير (" + (closed !== null ? closed : "0") + " مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها."
+        + (closedCount !== null ? " الإشارة اللي مابتلمسش الهدف ولا الوقف بتتقفل على إغلاق أفقها (٥ جلسات)." : "")
     };
   }
 
