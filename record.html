@@ -300,6 +300,16 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const buysWithdrawn=buys.filter(function(s){ return hasPub(s)&&withdrawnAt(s); }).length;
   const buysRec=buys.filter(function(s){ return !hasPub(s); }).length;
   const stat=(v,l)=>'<div class="stat"><b>'+num(v)+'</b><span>'+l+'</span></div>';
+  /* الاستبعاد بيتقرا من ملف الأسعار: أي سهم اتشال من الجلسة بسبب مفيش صف مقبول
+     في التقرير بيتقال بالاسم — فجوة معلنة، مش رقم مخمّن. */
+  const exclTxt=(function(){
+    const un=(market&&market.unavailable)||{};
+    const bad=Object.keys(un).filter(function(k){ return un[k]&&un[k].reason==='no_usable_row'; });
+    if(!bad.length) return '';
+    const sess=(market&&market.asof)||'';
+    return 'وفي جلسة '+iso(sess)+'، '+bad.map(function(k){ return String(k).replace('.CA',''); }).join(' و')
+      +' مستبعدين من الجلسة: تقرير البورصة مافيهوش صف مقبول ليهم (مش موجود، أو مفيش إغلاق سابق متحقق نقيس عليه). فجوة معلنة، مش رقم مخمّن.';
+  })();
   $("counts").innerHTML=stat(buys.length,'شراء في السجل')
     +(buysPubLive?stat(buysPubLive,'منشور ولسه موجود'):'')
     +(buysWithdrawn?stat(buysWithdrawn,'اتنشر واتشال'):'')
@@ -318,6 +328,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +(closedBuys.length<20
         ? 'اتقفل منها '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
         : 'اتقفل منها '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا.')
+      +(exclTxt?(' '+exclTxt):'')
     +'</div>';
 
   /* الختم: إمتى اتعمل، وإن الجلسة أقدم منه. */
@@ -526,9 +537,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       /* قرار مش شراء: مالوش مفتوح ولا مقفول، ومش بيتحسب كسبان ولا خسران. */
       hap='<div class="hap open">قرار '+(a==="WAIT"?"انتظار":"إمساك")+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
     } else if(ret==null){
-      hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.</div>';
+      hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.'+((s.outcome&&s.outcome.why)?(' · مش قادرين نحاسبها لسه: '+String(s.outcome.why).replace(/[<>&]/g,"")):'')+'</div>';
     } else {
-      hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+'</div>';
+      hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+((s.outcome&&s.outcome.basis_ar)?(' · '+String(s.outcome.basis_ar).replace(/[<>&]/g,"")):'')+'</div>';
     }
     const wl=withdrawLine(s);
     const recTag=(a!=="BUY")?'' : (wl? '<div class="basis">'+wl+'</div>'
@@ -586,3 +597,4 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+

@@ -279,6 +279,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +(closedBuys.length<20
         ? num(closedBuys.length)+' buys have closed. Under twenty buys, these numbers do not mean much yet, and we publish no win rate.'
         : num(closedBuys.length)+' buys have closed: '+num(won)+' made money, '+num(lost)+' lost.')
+
     +'</div>';
 
   const sealed=day(led.generated_at||"");
@@ -500,7 +501,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const a=act(s);
     let out;
     if(a!=="BUY") out='<span class="open">decision only — not a position</span>';
-    else if(ret==null) out='<span class="open">still open</span>';
+    else if(ret==null) out='<span class="open">still open</span>'+((s.outcome&&s.outcome.why)?'<div class="nm" style="margin-top:3px">not scored yet: no usable price for its exit</div>':'');
     else out='<span class="'+(ret>=0?"pos":"neg")+' mono">'+(ret>=0?"+":"")+num(ret)+'%</span>';
     const wl=withdrawLine(s);
     const recTag=(a!=="BUY")?'' : (wl? '<div class="nm" style="margin-top:3px">'+wl+'</div>'
@@ -514,7 +515,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
       +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+'</td>'
       +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
-      +'<td data-l="Outcome">'+out+recTag+((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':'')+'</td></tr>';
+      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&s.outcome.basis)? '<div class="nm" style="margin-top:3px">scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")+'</div>':'')+recTag+((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':'')+'</td></tr>';
   }).join("");
   html+=(LEVEL==="beginner")? '</div>' : '</tbody></table>';
   $("rows").innerHTML=((LEVEL==="beginner")? enCourse()+enReadCard()+enTerms() : '')+html;
@@ -530,6 +531,23 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>The ledger could not be loaded</span></div>';
   $("rows").innerHTML='<div class="note">Try reloading the page.</div>';
 });
+
+/* Exclusions read from prices.json: a stock dropped from a session because the report had no
+   acceptable row is named, so the gap is stated rather than silently missing. */
+(function(){
+  fetch("prices.json?t="+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
+  .then(function(pr){
+    if(!pr) return;
+    var un=pr.unavailable||{};
+    var bad=Object.keys(un).filter(function(k){return un[k]&&un[k].reason==='no_usable_row';});
+    if(!bad.length) return;
+    var note=document.querySelector('#counts .note'); if(!note) return;
+    note.innerHTML += ' In the '+esc(String(pr.asof||'').slice(0,10))+' session, '
+      +bad.map(function(k){return esc(String(k).replace('.CA',''));}).join(' and ')
+      +' are excluded: the exchange report carried no acceptable row for them. A stated gap, not a guessed number.';
+  });
+})();
+
 
 /* Our latest session against the official index series: if the index has a newer day than
    prices.json, that session is missing on our side and we say so above the cards.
@@ -556,3 +574,4 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+
