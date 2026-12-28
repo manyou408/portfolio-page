@@ -227,7 +227,14 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* If a correction exists we show it, and keep the original to say exactly which rows moved. */
   let CORR=null;
   if(corr&&corr.doc&&Array.isArray(corr.doc.signals)){
-    const orig=led||{signals:[]};
+    /* Always fetch the original by its explicit URL: loadLedger returns the correction
+       copy when one exists, so comparing it with itself finds no changed rows. */
+    let orig=null;
+    try{
+      const rr=await fetch("ledger/"+String(corr.doc.session||"")+".json?orig="+Math.random(),{cache:"no-store"});
+      if(rr.ok) orig=await rr.json();
+    }catch(e){}
+    if(!orig||!Array.isArray(orig.signals)) orig={signals:[]};
     led=corr.doc;
     const byId={};
     (orig.signals||[]).forEach(function(s){ byId[String(s.id)]=s; });
@@ -534,6 +541,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       body='<div><b>Decision: wait</b> — nothing passed the screen today.</div>'
         +'<div class="nm" style="margin-top:5px">What that means: nothing to do. It is not a view on the stock; it is silence. The stock is at <span class="mono">'+esc(num(s.price))+'</span> in the session of '+sess+'.</div>'
         +'<div class="nm" style="margin-top:5px">That is not a shortfall; it is the best decision available today.</div>';
+    } else if(a==="SELL"){
+      body='<div><b>Decision: sell.</b></div>'
+        +'<div class="nm" style="margin-top:5px">We exit this one. The stop for a sell sits above the entry and the target below it, because the idea is that the price falls: if it rises to the stop, the idea is wrong and we are out.</div>'
+        +'<div class="nm" style="margin-top:5px">Not a recommendation to anyone; it is the decision written to the ledger for this session.</div>';
     } else {
       body='<div><b>Decision: nothing to do today.</b></div>'
         +'<div class="nm" style="margin-top:5px">If you already own it, keep it. If you do not, do not buy in.</div>'
