@@ -588,7 +588,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const sym=String(s.symbol||"").replace(".CA","");
     const a=act(s);
     let out;
-    if(a==="SELL") out='<span class="open">sell - a short: we sell first and buy back lower</span>';
+    if(a==="SELL") out='<span class="open">sell - a short position</span>';
     else if(a!=="BUY") out='<span class="open">decision only — not a position</span>';
     else if(ret==null) out='<span class="open">still open</span>'+((s.outcome&&s.outcome.why)?'<div class="nm" style="margin-top:3px">not scored yet: no usable price for its exit</div>':'');
     else out='<span class="'+(ret>=0?"pos":"neg")+' mono">'+(ret>=0?"+":"")+num(ret)+'%</span>';
