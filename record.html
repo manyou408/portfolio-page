@@ -626,7 +626,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(a!=="BUY"){
       /* قرار مش شراء: مالوش مفتوح ولا مقفول، ومش بيتحسب كسبان ولا خسران. */
       hap=(a==="SELL")
-        ? '<div class="hap open">قرار بيع — إحنا شايفين السعر نازل، فبنبيع دلوقتي ونشتري تاني أرخص. ده مركز مفتوح، مش سكوت.</div>'
+        ? '<div class="hap open">قرار بيع — ده مركز مفتوح، مش سكوت.</div>'
         : '<div class="hap open">قرار '+(a==="WAIT"?"انتظار":"إمساك")+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
     } else if(ret==null){
       hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.'+((s.outcome&&s.outcome.why)?(' · مش قادرين نحاسبها لسه: '+String(s.outcome.why).replace(/[<>&]/g,"")):'')+'</div>';
