@@ -269,6 +269,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       if(o&&JSON.stringify(o)!==JSON.stringify(s)) changed[String(s.id)]={from:o,to:s};
     });
     CORR={file:"ledger/"+String(corr.doc.session||led.session||"")+".c"+corr.n+".json", reason:String(corr.doc.correction_reason||""), changed:changed};
+    window.__CORR=CORR;
   }
   /* سطر واحد بيقول الصف اتغيّر إزاي: الأرقام القديمة والجديدة، من الملفين. */
   function corrDiff(chg){
@@ -632,7 +633,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +((a==="BUY")? moneyLine(s) : '')
       +hap+typeLine(a)
       +((a!=="BUY")? '<div class="basis">مفيش حاجة عدّت النهاردة — ومفيش حاجة تتعمل. ده مش تقصير، ده أحسن قرار في اليوم ده.</div>' : '')
-      +((CORR&&CORR.changed[String(s.id)])? '<div class="basis" style="border-color:#7a5a1f">مصحّح — '+corrDiff(CORR.changed[String(s.id)])+'</div>' : '');
+      +((window.__CORR&&window.__CORR.changed[String(s.id)])? '<div class="basis" style="border-color:#7a5a1f">مصحّح — '+corrDiff(window.__CORR.changed[String(s.id)])+'</div>' : '');
     /* المتوسط: المستويات والسبب من غير تعليم كل كلمة. الخبير: نفس الكارت ومعاه أساس الوقف والسجل. */
     if(level==="expert"){
       const rawBasis=s.stop_basis? '<div class="basis">أساس الوقف من الملف: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>' : '';
