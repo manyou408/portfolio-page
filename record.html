@@ -554,7 +554,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     /* المتوسط: المستويات والسبب من غير تعليم كل كلمة. الخبير: نفس الكارت ومعاه أساس الوقف والسجل. */
     if(level==="expert"){
       const rawBasis=s.stop_basis? '<div class="basis">أساس الوقف من الملف: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>' : '';
-      return head+rawBasis+recTag+'</div>';
+      /* الخبير بيسأل منين جاله الرقم: رقم الإشارة، وجلستها، ووقت نشرها، ووقت ما السجل اتبنى. */
+      const prov='<div class="basis">رقم الإشارة <span class="ltr">'+String(s.id||"—").replace(/[<>&]/g,"")+'</span>'
+        +' · اتسجلت في جلسة '+iso(s.session||led.session)
+        +' · اتنشرت '+(s.published_at? iso(day(s.published_at)) : 'من غير وقت نشر مسجّل')
+        +' · السجل اتبنى '+iso(day(led.generated_at||led.sealed_at))+'</div>';
+      return head+rawBasis+prov+recTag+'</div>';
     }
     return head+'</div>';
   }).join("");
@@ -565,6 +570,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   };
   document.querySelectorAll("#chooser .pick").forEach(function(b){
     b.addEventListener("click",function(){ setLevel(b.getAttribute("data-lv")); });
+  });
+  /* شريط المستوى اللي فوق بيفضل ظاهر بعد أول زيارة — لازم يشتغل بالضغط زيه زي شاشة البداية. */
+  document.querySelectorAll("#lvbar .lvbtn").forEach(function(b){
+    b.addEventListener("click",function(){ setLevel(String(b.id||"").replace(/^lv_/,"")); });
   });
   if(LEVEL===null){ showChooser(true); paintBtns(); }
   else { showChooser(false); window.__paintRows(); }
@@ -597,4 +606,3 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
-
