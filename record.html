@@ -260,10 +260,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   let CORR=null;
   if(corr&&corr.doc&&Array.isArray(corr.doc.signals)){
     /* الأصل بنجيبه لوحده لو مش موجود: من غيره مفيش مقارنة، ومفيش سطر بيقول إيه اللي اتغيّر. */
-    let orig=led;
-    if(!orig||!Array.isArray(orig.signals)){
-      try{ const rr=await fetch("ledger/"+String(corr.doc.session||"")+".json?t="+Date.now(),{cache:"no-store"}); if(rr.ok) orig=await rr.json(); }catch(e){}
-    }
+    /* الأصل بيتجاب بعنوانه الصريح دايمًا: loadLedger بيرجّع نسخة التصحيح لو موجودة،
+       فلو قارنّاها بنفسها الفرق بيطلع صفر ومفيش صف بيتعلّم. */
+    let orig=null;
+    try{
+      const rr=await fetch("ledger/"+String(corr.doc.session||"")+".json?orig="+Math.random(),{cache:"no-store"});
+      if(rr.ok) orig=await rr.json();
+    }catch(e){}
     if(!orig||!Array.isArray(orig.signals)) orig={signals:[]};
     led=corr.doc;
     const byId={};
@@ -622,7 +625,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     let hap;
     if(a!=="BUY"){
       /* قرار مش شراء: مالوش مفتوح ولا مقفول، ومش بيتحسب كسبان ولا خسران. */
-      hap='<div class="hap open">قرار '+(a==="WAIT"?"انتظار":"إمساك")+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
+      hap='<div class="hap open">قرار '+(a==="WAIT"?"انتظار":(a==="SELL"?"بيع":"إمساك"))+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
     } else if(ret==null){
       hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.'+((s.outcome&&s.outcome.why)?(' · مش قادرين نحاسبها لسه: '+String(s.outcome.why).replace(/[<>&]/g,"")):'')+'</div>';
     } else {
