@@ -211,6 +211,17 @@ function renderFxIndex(led){
 /* قراءة سجل الجلسة: بنحاول تلات مرات قبل ما نقول مش موجود، لأن الملف بيتغيّر
    لحظة النشر وممكن يغيب لحظة. وأي حقل جديد في الملف بنتجاهله: الصفحة بتقرا
    الحقول اللي تعرفها وبس، فحقل مش متوقع مينفعش يوقف الصفحة. */
+/* التصحيح: بعض الجلسات بيتنشر لها ملف تصحيح جنب الأصل (ledger/<session>.cN.json)
+   وفيه correction_of و correction_reason. بنقرا أعلى N موجود، والأصل بيفضل مختوم زي ما هو. */
+async function loadCorrection(sess){
+  for(const n of [3,2,1]){
+    try{
+      const r=await fetch("ledger/"+sess+".c"+n+".json?t="+Date.now(),{cache:"no-store"});
+      if(r.ok){ const j=await r.json(); if(j&&j.correction_of) return {n:n, doc:j}; }
+    }catch(e){}
+  }
+  return null;
+}
 async function loadLedger(sess){
   /* نسخة التصحيح أولاً: لو الجلسة ليها <sess>.c1.json، دي اللي الصفحة بتقراها،
      والأصل بيفضل منشور زي ما هو مع ختمه. السبب بيتعرض مع الجدول. */
@@ -240,10 +251,36 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     sig,
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     fetch("prices.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
-    session?loadLedger(session):Promise.resolve(null)
+    session?loadLedger(session):Promise.resolve(null),
+    session?loadCorrection(session):Promise.resolve(null)
   ]);
-}).then(async ([sig,names,market,led])=>{
+}).then(async ([sig,names,market,led,corr])=>{
   if(led&&!Array.isArray(led.signals)) led.signals=[];
+  /* لو فيه تصحيح: بنعرضه هو، وبنحتفظ بالأصل عشان نعرف الصفوف اللي اتغيّرت بالظبط. */
+  let CORR=null;
+  if(corr&&corr.doc&&Array.isArray(corr.doc.signals)){
+    const orig=led||{signals:[]};
+    led=corr.doc;
+    const byId={};
+    (orig.signals||[]).forEach(function(s){ byId[String(s.id)]=s; });
+    const changed={};
+    (led.signals||[]).forEach(function(s){
+      const o=byId[String(s.id)];
+      if(o&&JSON.stringify(o)!==JSON.stringify(s)) changed[String(s.id)]={from:o,to:s};
+    });
+    CORR={file:"ledger/"+String(corr.doc.session||led.session||"")+".c"+corr.n+".json", reason:String(corr.doc.correction_reason||""), changed:changed};
+  }
+  /* سطر واحد بيقول الصف اتغيّر إزاي: الأرقام القديمة والجديدة، من الملفين. */
+  function corrDiff(chg){
+    const f=function(v){ return v===undefined||v===null? "—" : num(v); };
+    const bits=[];
+    if(chg.from.invalidation!==chg.to.invalidation) bits.push("الوقف "+f(chg.to.invalidation)+" (كان "+f(chg.from.invalidation)+")");
+    if(chg.from.target1!==chg.to.target1) bits.push("الهدف "+f(chg.to.target1)+" (كان "+f(chg.from.target1)+")");
+    const ro=chg.from.outcome&&chg.from.outcome.return_pct, rn=chg.to.outcome&&chg.to.outcome.return_pct;
+    if(ro!==rn) bits.push("النتيجة "+(rn==null?"—":((rn>=0?"+":"")+num(rn)+"%"))+" (كانت "+(ro==null?"—":((ro>=0?"+":"")+num(ro)+"%"))+")");
+    if(chg.from.stop_basis!==chg.to.stop_basis) bits.push("أساس الوقف «"+String(chg.to.stop_basis||"—").replace(/[<>&]/g,"")+"» (كان «"+String(chg.from.stop_basis||"—").replace(/[<>&]/g,"")+"»)");
+    return bits.join(" · ");
+  }
   const nameOf=sym=>{
     const n=(names&&names.names&&names.names[sym]&&names.names[sym].ar);
     if(n) return n;
@@ -594,7 +631,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +levelLines(s)
       +((a==="BUY")? moneyLine(s) : '')
       +hap+typeLine(a)
-      +((a!=="BUY")? '<div class="basis">مفيش حاجة عدّت النهاردة — ومفيش حاجة تتعمل. ده مش تقصير، ده أحسن قرار في اليوم ده.</div>' : '');
+      +((a!=="BUY")? '<div class="basis">مفيش حاجة عدّت النهاردة — ومفيش حاجة تتعمل. ده مش تقصير، ده أحسن قرار في اليوم ده.</div>' : '')
+      +((CORR&&CORR.changed[String(s.id)])? '<div class="basis" style="border-color:#7a5a1f">مصحّح — '+corrDiff(CORR.changed[String(s.id)])+'</div>' : '');
     /* المتوسط: المستويات والسبب من غير تعليم كل كلمة. الخبير: نفس الكارت ومعاه أساس الوقف والسجل. */
     if(level==="expert"){
       const rawBasis=s.stop_basis? '<div class="basis">أساس الوقف من الملف: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>' : '';
@@ -604,7 +642,11 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   }).join("");
   }
   window.__paintRows=function(){
-    $("rows").innerHTML=(LEVEL==="beginner"? learnSection()+readCardSection()+termsSection() : '')+(rowsHtml(LEVEL) || '<div class="note">مفيش إشارات في السجل.</div>');
+    const corrBar=CORR? ('<div class="card" style="border-color:#7a5a1f;margin:0 0 12px;font-size:13.5px;line-height:1.9">'
+      +'<b>الجلسة دي فيها تصحيح.</b> الصفحة بتقرا ملف التصحيح <span class="ltr">'+CORR.file+'</span> بدل الأصل. '
+      +'السبب مكتوب في الملف نفسه: «'+CORR.reason.replace(/[<>&]/g,"")+'». '
+      +'الأصل المختوم سايبه زي ما هو، والوقت المسجّل فوق بيتكلم عن الأصل.</div>') : '';
+    $("rows").innerHTML=corrBar+(LEVEL==="beginner"? learnSection()+readCardSection()+termsSection() : '')+(rowsHtml(LEVEL) || '<div class="note">مفيش إشارات في السجل.</div>');
     paintBtns();
   };
   document.querySelectorAll("#chooser .pick").forEach(function(b){
@@ -641,4 +683,3 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
-
