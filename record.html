@@ -269,7 +269,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const cNote=$("correction");
   if(cNote){
     if(led.__correction){
-      cNote.innerHTML='<b>نسخة تصحيح.</b> '+(led.correction_reason||"تصحيح بعد القفل")+
+      cNote.innerHTML='<b>نسخة تصحيح.</b> '+(led.correction_reason||"تصحيح بعد القفل")+'. '+
         ' الأصل منشور زي ما هو ومختوم لوحده، ودي النسخة اللي الجدول فوق بيقرا منها.';
       cNote.hidden=false;
     } else { cNote.hidden=true; }

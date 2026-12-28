@@ -226,7 +226,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const cNote=$("correction");
   if(cNote){
     if(led.__correction){
-      cNote.innerHTML="<b>Correction copy.</b> "+(led.correction_reason||"corrected after the seal")+
+      cNote.innerHTML="<b>Correction copy.</b> "+(led.correction_reason||"corrected after the seal")+". "+
         " The original stays published and sealed on its own; this is what the table above reads.";
       cNote.hidden=false;
     } else { cNote.hidden=true; }
