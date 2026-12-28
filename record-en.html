@@ -508,12 +508,16 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       : (hasPub(s)? '' : '<div class="nm" style="margin-top:3px">reconstructed from the internal record — no recorded publication time</div>'));
     if(LEVEL==="beginner") return beginnerBlock(s,a);
     const stopCell=(LEVEL==="expert"&&s.stop_basis)? '<div class="nm">'+esc(String(s.stop_basis))+'</div>' : stopNote(s);
+    const prov=(LEVEL==="expert")? '<div class="nm">signal <span class="mono">'+esc(String(s.id||"-"))+'</span>'
+      +' - session '+esc(day(s.session||led.session))
+      +' - published '+(s.published_at? esc(day(s.published_at)) : 'no recorded publication time')
+      +' - ledger built '+esc(day(led.generated_at||led.sealed_at))+'</div>' : '';
     return '<tr>'
       +'<td><div class="sym">'+esc(sym)+'</div><div class="nm">'+esc(nameOf(s.symbol))+'</div></td>'
       +'<td class="mono" data-l="Session">'+esc(s.session||led.session)+'</td>'
       +'<td data-l="Action">'+esc(a==="BUY"?"buy":a==="WAIT"?"wait":a==="HOLD"?"hold":a)+'</td>'
       +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
-      +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+'</td>'
+      +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+prov+'</td>'
       +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
       +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&s.outcome.basis)? '<div class="nm" style="margin-top:3px">scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")+'</div>':'')+recTag+((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':'')+'</td></tr>';
   }).join("");
@@ -524,6 +528,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   window.__paintRows=function(){ location.reload(); };
   document.querySelectorAll("#chooser .pick").forEach(function(b){
     b.addEventListener("click",function(){ setLevel(b.getAttribute("data-lv")); });
+  });
+  /* The level bar stays visible after the first visit, so it has to work by click too. */
+  document.querySelectorAll("#lvbar .lvbtn").forEach(function(b){
+    b.addEventListener("click",function(){ setLevel(String(b.id||"").replace(/^lv_/,"")); });
   });
   if(LEVEL===null){ showChooser(true); paintBtns(); }
   else { showChooser(false); paintBtns(); }
@@ -574,4 +582,3 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
-
