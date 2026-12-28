@@ -259,7 +259,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* لو فيه تصحيح: بنعرضه هو، وبنحتفظ بالأصل عشان نعرف الصفوف اللي اتغيّرت بالظبط. */
   let CORR=null;
   if(corr&&corr.doc&&Array.isArray(corr.doc.signals)){
-    const orig=led||{signals:[]};
+    /* الأصل بنجيبه لوحده لو مش موجود: من غيره مفيش مقارنة، ومفيش سطر بيقول إيه اللي اتغيّر. */
+    let orig=led;
+    if(!orig||!Array.isArray(orig.signals)){
+      try{ const rr=await fetch("ledger/"+String(corr.doc.session||"")+".json?t="+Date.now(),{cache:"no-store"}); if(rr.ok) orig=await rr.json(); }catch(e){}
+    }
+    if(!orig||!Array.isArray(orig.signals)) orig={signals:[]};
     led=corr.doc;
     const byId={};
     (orig.signals||[]).forEach(function(s){ byId[String(s.id)]=s; });
