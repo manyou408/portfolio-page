@@ -147,6 +147,7 @@
       line: head,
       rate: null,
       note: "العدد لسه صغير (" + (closed !== null ? closed : "0") + " مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها."
+        + (closedCount !== null ? " الإشارة اللي مابتلمسش الهدف ولا الوقف بتتقفل على إغلاق أفقها (٥ جلسات)." : "")
     };
   }
 
@@ -297,11 +298,21 @@
     const ret = num(o.return_pct);
     const closedOn = String(o.date || "").slice(0, 10);
     const lines = [];
-    lines.push("🔴 خسارة مقفولة · " + name + " (" + ticker(sig.symbol) + ")");
+    /* العلامة بتتحط مرة واحدة في أول سطر البوست، مش على كل بلوك. */
+    lines.push("خسارة مقفولة · " + name + " (" + ticker(sig.symbol) + ")");
     lines.push("الإشارة: " + action + " · صدرت " + String(sig.session || "").slice(0, 10) +
       " · الدخول " + f2(sig.price) + " · الوقف " + f2(sig.invalidation));
     lines.push("القفلة: " + closedOn + " · " + f2(exit) + (ret === null ? "" : " · " + signedPct(ret)));
-    lines.push("ليه: قفل تحت مستوى الإبطال " + f2(sig.invalidation) + " في جلسة " + closedOn + ".");
+    /* السبب ميكانيكي وبيمشي على اللي السجل بيقوله: قفلة تحت الإبطال، أو قفلة على أفق. */
+    const inval = num(sig.invalidation);
+    const reason = String(o.reason || "").trim();
+    if (inval !== null && exit !== null && exit < inval) {
+      lines.push("ليه: قفل تحت مستوى الإبطال " + f2(inval) + " في جلسة " + closedOn + ".");
+    } else if (reason) {
+      lines.push("ليه: قفل على " + reason + " عند " + f2(exit) + "، والدخول كان " + f2(sig.price) + ".");
+    } else {
+      lines.push("ليه: قفل في جلسة " + closedOn + " عند " + f2(exit) + "، والدخول كان " + f2(sig.price) + ".");
+    }
     if (opts.counts) {
       const c = opts.counts;
       lines.push("السجل من النوع ده: " + c.closed + " قفلت · " + c.won + " كسبت · " + c.lost + " خسرت · " + c.open + " لسه مفتوحة");
@@ -551,12 +562,16 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       : blocks;
     if (args.indexOf("--loss") >= 0) {
       /* وضع الخسارة: المدخل سجل (ledger/<session>.json)، لأن حالة القفلة هناك مش في signals_public.json. */
-      const id = args[args.indexOf("--loss") + 1] || null;
+      const idArg = args[args.indexOf("--loss") + 1] || null;
+      const ids = idArg ? String(idArg).split(",").map(function (x) { return x.trim(); }).filter(Boolean) : [];
       const sigs = file.signals || [];
-      const sig = id ? sigs.filter(function (s) { return String(s.id) === String(id); })[0] : null;
-      if (!sig) { process.stderr.write("--loss: مفيش إشارة بالمعرّف ده\n"); process.exit(2); }
+      const picked = ids.map(function (id) { return sigs.filter(function (s) { return String(s.id) === String(id); })[0] || null; });
+      const missing = ids.filter(function (id, i) { return !picked[i]; });
+      if (missing.length) { process.stderr.write("--loss: مفيش إشارة بالمعرّف ده: " + missing.join(", ") + "\n"); process.exit(2); }
+      const notClosed = picked.filter(function (sg) { return String((sg.outcome || {}).state) !== "closed"; });
+      if (notClosed.length) { process.stderr.write("--loss: إشارات لسه مفتوحة: " + notClosed.map(function (sg) { return sg.id; }).join(", ") + "\n"); process.exit(3); }
+      const sig = picked[0];
       const o = sig.outcome || {};
-      if (String(o.state) !== "closed") { process.stderr.write("--loss: الإشارة لسه مفتوحة، مفيش خسارة تتنشر\n"); process.exit(3); }
       /* حارس نفس اليوم: سجل اتبنى قبل جلسة القفلة يعني أرقام قديمة، ومش بننشرها. */
       const built = String(file.generated_at || file.sealed_at || "").slice(0, 10);
       const closedOn = String(o.date || "").slice(0, 10);
@@ -576,8 +591,13 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
         lost: closedList.filter(function (s) { return (num2((s.outcome || {}).return_pct) || 0) <= 0; }).length,
         open: pool.filter(function (s) { return !isClosed(s); }).length
       };
-      const b = SC.lossBlock(sig, { name: (names && names[sig.symbol] && names[sig.symbol].ar) || null, counts: counts });
-      process.stdout.write(SC.lossText(b) + "\n");
+      const blocks = picked.map(function (sg, i) {
+        return SC.lossBlock(sg, {
+          name: (names && names[sg.symbol] && names[sg.symbol].ar) || null,
+          counts: i === picked.length - 1 ? counts : null
+        });
+      });
+      process.stdout.write(blocks.map(SC.lossText).join("\n\n") + "\n");
       return;
     }
     if (args.indexOf("--lean") >= 0) {
