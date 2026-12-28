@@ -1,0 +1,13 @@
+{
+ "session": "2026-12-28",
+ "state": "pending",
+ "block_heights": null,
+ "correction_of": "2026-12-28.json",
+ "correction_reason": "تصحيح ٢٨ ديسمبر: صفوف البيع كانت محسوبة على تغيّر السعر مش على نتيجة المركز",
+ "file_sha256": "916e2afad951a0f8ba8d39aa47e8a3b6aedd91fd79a33a76809cb933bbca83da",
+ "proof_sha256": "34200cc85159eb10bba3309db4ca9cd1540b7f2d8efe3ad64dad21a60995e554",
+ "stamper": "page-side (ots 0.7.2), stamped when the correction was published; the original session file and its own proof are untouched",
+ "stamped_at": "2026-12-28T14:57:36+00:00",
+ "anchored_at": null,
+ "note": "ده ختم نسخة التصحيح، مش الملف الأصلي: الأصل وبصمته وختمه زي ما هما. التثبيت في بلوك بيتكوين لسه معلّق."
+}
