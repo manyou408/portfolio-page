@@ -252,7 +252,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(chg.from.target1!==chg.to.target1) bits.push("target "+f(chg.to.target1)+" (was "+f(chg.from.target1)+")");
     const ro=chg.from.outcome&&chg.from.outcome.return_pct, rn=chg.to.outcome&&chg.to.outcome.return_pct;
     if(ro!==rn) bits.push("return "+(rn==null?"-":((rn>=0?"+":"")+num(rn)+"%"))+" (was "+(ro==null?"-":((ro>=0?"+":"")+num(ro)+"%"))+")");
-    if(chg.from.stop_basis!==chg.to.stop_basis) bits.push("stop basis \""+String(chg.to.stop_basis||"-").replace(/[<>&]/g,"")+"\" (was \""+String(chg.from.stop_basis||"-").replace(/[<>&]/g,"")+"\")");
+    if(chg.from.stop_basis!==chg.to.stop_basis) bits.push("stop basis \""+(basisEn(chg.to.stop_basis)||"-")+"\" (was \""+(basisEn(chg.from.stop_basis)||"-")+"\")");
     return bits.join(" - ");
   }
   const nameOf=sym=>{
@@ -577,12 +577,23 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(!m) return '<div class="nm">Worst case: we cannot compute it from this file - it needs an entry price and a stop.</div>';
     return '<div class="nm">The most you can lose if it falls to the stop: <span class="mono">'+num(m.pct)+'%</span> - about <span class="mono">'+num(m.egp)+'</span> EGP per share.</div>';
   }
+  /* The stop basis arrives from the ledger as Arabic prose in a closed set.
+     Map the three known forms; anything else is shown raw rather than guessed at. */
+  function basisEn(raw){
+    const s=String(raw==null?"":raw).trim();
+    if(!s) return "";
+    if(/^8%\s*تحت\s*سعر\s*الدخول$/.test(s)) return "8% below the entry";
+    if(/^8%\s*فوق\s*سعر\s*الدخول$/.test(s)) return "8% above the entry";
+    const atr=/^2\s*[×x*]\s*ATR\s*\(\s*([0-9.]+)\s*%\s*\)$/i.exec(s);
+    if(atr) return "2xATR ("+atr[1]+"%)";
+    return s;
+  }
   /* The stop basis, short: the legend explains it once. */
   function stopNote(row){
     const raw=String(row.stop_basis||"");
     if(!raw) return '';
-    const atrOff=/ATR/.test(raw) && /(مش متاح|غير متاح|unavailable|n\/a)/i.test(raw);
-    return atrOff? '<div class="nm">fixed % (ATR n/a)</div>' : '';
+    const en=basisEn(raw);
+    return en? '<div class="nm">stop '+esc(en)+'</div>' : '';
   }
   html+=rows.map(({s,ret})=>{
     const sym=String(s.symbol||"").replace(".CA","");
@@ -596,7 +607,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const recTag=(a!=="BUY")?'' : (wl? '<div class="nm" style="margin-top:3px">'+wl+'</div>'
       : (hasPub(s)? '' : '<div class="nm" style="margin-top:3px">reconstructed from the internal record — no recorded publication time</div>'));
     if(LEVEL==="beginner") return beginnerBlock(s,a);
-    const stopCell=(LEVEL==="expert"&&s.stop_basis)? '<div class="nm">'+esc(String(s.stop_basis))+'</div>' : stopNote(s);
+    const stopCell=(LEVEL==="expert"&&s.stop_basis)? '<div class="nm">'+esc(basisEn(s.stop_basis))+'</div>' : stopNote(s);
     return '<tr>'
       +'<td><div class="sym">'+esc(sym)+'</div><div class="nm">'+esc(nameOf(s.symbol))+'</div></td>'
       +'<td class="mono" data-l="Session">'+esc(s.session||led.session)+'</td>'
