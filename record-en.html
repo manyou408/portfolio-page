@@ -588,7 +588,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const sym=String(s.symbol||"").replace(".CA","");
     const a=act(s);
     let out;
-    if(a!=="BUY") out='<span class="open">decision only — not a position</span>';
+    if(a==="SELL") out='<span class="open">sell - a short: we sell first and buy back lower</span>';
+    else if(a!=="BUY") out='<span class="open">decision only — not a position</span>';
     else if(ret==null) out='<span class="open">still open</span>'+((s.outcome&&s.outcome.why)?'<div class="nm" style="margin-top:3px">not scored yet: no usable price for its exit</div>':'');
     else out='<span class="'+(ret>=0?"pos":"neg")+' mono">'+(ret>=0?"+":"")+num(ret)+'%</span>';
     const wl=withdrawLine(s);
@@ -603,7 +604,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
       +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+'</td>'
       +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
-      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&s.outcome.basis)? '<div class="nm" style="margin-top:3px">scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")+'</div>':'')+recTag+((CORR&&CORR.changed[String(s.id)])? '<div class="nm" style="margin-top:3px;border-color:#7a5a1f">corrected - '+esc(corrDiff(CORR.changed[String(s.id)]))+'</div>':'')+((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':'')+'</td></tr>';
+      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&s.outcome.basis)? '<div class="nm" style="margin-top:3px">scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")+'</div>':'')+recTag+((CORR&&CORR.changed[String(s.id)])? '<div class="nm" style="margin-top:3px;border-color:#7a5a1f">corrected - '+esc(corrDiff(CORR.changed[String(s.id)]))+'</div>':'')+((a==="SELL")? '<div class="nm" style="margin-top:3px">A sell means we expect the price to fall: we sell first and buy back lower, and the stop sits above the entry - if the price rises to it, the idea is wrong and we are out.</div>':((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':''))+'</td></tr>';
   }).join("");
   html+=(LEVEL==="beginner")? '</div>' : '</tbody></table>';
   const corrBar=CORR? ('<div class="card" style="border-color:#7a5a1f;margin:0 0 12px;font-size:13.5px;line-height:1.9">'
