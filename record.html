@@ -90,6 +90,7 @@ h2{font-size:16px;margin:0 0 8px}
 
   <div class="card" id="fxidx" hidden></div>
 
+  <div class="card" id="correction" hidden style="border-color:#7a5c1e;background:#221c10"></div>
   <div class="card" id="rows"><div class="note">بنقرا ملف السجل…</div></div>
 
   <div class="card" id="disclosure">
@@ -211,6 +212,19 @@ function renderFxIndex(led){
    لحظة النشر وممكن يغيب لحظة. وأي حقل جديد في الملف بنتجاهله: الصفحة بتقرا
    الحقول اللي تعرفها وبس، فحقل مش متوقع مينفعش يوقف الصفحة. */
 async function loadLedger(sess){
+  /* نسخة التصحيح أولاً: لو الجلسة ليها <sess>.c1.json، دي اللي الصفحة بتقراها،
+     والأصل بيفضل منشور زي ما هو مع ختمه. السبب بيتعرض مع الجدول. */
+  for(let i=0;i<3;i++){
+    try{
+      const rc=await fetch("ledger/"+sess+".c1.json?t="+Date.now(),{cache:"no-store"});
+      if(rc.ok){
+        const body=await rc.json();
+        body.__correction=true;
+        return body;
+      }
+    }catch(e){}
+    await new Promise(function(res){ setTimeout(res,300); });
+  }
   for(let i=0;i<3;i++){
     try{
       const r=await fetch("ledger/"+sess+".json?t="+Date.now(),{cache:"no-store"});
@@ -250,6 +264,16 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   }
 
   renderFxIndex(led);
+
+  /* لو اللي اتقرا نسخة تصحيح، السبب بيبان فوق الجدول — مش مستخبي في الملف. */
+  const cNote=$("correction");
+  if(cNote){
+    if(led.__correction){
+      cNote.innerHTML='<b>نسخة تصحيح.</b> '+(led.correction_reason||"تصحيح بعد القفل")+
+        ' الأصل منشور زي ما هو ومختوم لوحده، ودي النسخة اللي الجدول فوق بيقرا منها.';
+      cNote.hidden=false;
+    } else { cNote.hidden=true; }
+  }
 
   const sigs=(led.signals||[]).slice();
   const act=s=>String(s.action||"").toUpperCase();
@@ -554,12 +578,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     /* المتوسط: المستويات والسبب من غير تعليم كل كلمة. الخبير: نفس الكارت ومعاه أساس الوقف والسجل. */
     if(level==="expert"){
       const rawBasis=s.stop_basis? '<div class="basis">أساس الوقف من الملف: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>' : '';
-      /* الخبير بيسأل منين جاله الرقم: رقم الإشارة، وجلستها، ووقت نشرها، ووقت ما السجل اتبنى. */
-      const prov='<div class="basis">رقم الإشارة <span class="ltr">'+String(s.id||"—").replace(/[<>&]/g,"")+'</span>'
-        +' · اتسجلت في جلسة '+iso(s.session||led.session)
-        +' · اتنشرت '+(s.published_at? iso(day(s.published_at)) : 'من غير وقت نشر مسجّل')
-        +' · السجل اتبنى '+iso(day(led.generated_at||led.sealed_at))+'</div>';
-      return head+rawBasis+prov+recTag+'</div>';
+      return head+rawBasis+recTag+'</div>';
     }
     return head+'</div>';
   }).join("");
@@ -570,10 +589,6 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   };
   document.querySelectorAll("#chooser .pick").forEach(function(b){
     b.addEventListener("click",function(){ setLevel(b.getAttribute("data-lv")); });
-  });
-  /* شريط المستوى اللي فوق بيفضل ظاهر بعد أول زيارة — لازم يشتغل بالضغط زيه زي شاشة البداية. */
-  document.querySelectorAll("#lvbar .lvbtn").forEach(function(b){
-    b.addEventListener("click",function(){ setLevel(String(b.id||"").replace(/^lv_/,"")); });
   });
   if(LEVEL===null){ showChooser(true); paintBtns(); }
   else { showChooser(false); window.__paintRows(); }
@@ -606,3 +621,4 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+
