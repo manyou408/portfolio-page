@@ -118,9 +118,19 @@
     }
     const bits = [];
     if (issued !== null) bits.push(signals(issued));
-    if (closedCount !== null) bits.push(closedCount + " قفلت" + (hitsCount !== null ? " (" + hitsCount + " في المكسب)" : ""));
-    if (hit !== null) bits.push(hit + " وصلوا الهدف");
-    if (stopped !== null) bits.push(stopped + " وقفوا");
+    const noneAtLevels = hit === 0 && stopped === 0;
+    if (closedCount !== null && closedCount > 0 && noneAtLevels) {
+      /* اللي بيقفل من غير هدف ولا وقف لازم السطر نفسه يقول إزاي، مش سطر تحته:
+         القارئ مش المفروض يسأل "إزاي ٥ كسبوا من غير هدف؟". */
+      const wins = hitsCount === null ? "" : (hitsCount === closedCount
+        ? "، وكلها في المكسب"
+        : "، منها " + hitsCount + " في المكسب");
+      bits.push(closedCount + " قفلت عند آخر أفقها (٥ جلسات)" + wins + " — ولا واحدة منهم لمست هدف أو وقف");
+    } else {
+      if (closedCount !== null) bits.push(closedCount + " قفلت" + (hitsCount !== null ? " (" + hitsCount + " في المكسب)" : ""));
+      if (hit !== null) bits.push(hit + " وصلوا الهدف");
+      if (stopped !== null) bits.push(stopped + " وقفوا");
+    }
     if (open !== null) bits.push(open + " لسه مفتوحة");
     const period = from === to ? from : "من " + from + " لـ " + to;
     const closed = closedCount !== null ? closedCount : ((hit !== null && stopped !== null) ? hit + stopped : null);
@@ -137,7 +147,6 @@
       line: head,
       rate: null,
       note: "العدد لسه صغير (" + (closed !== null ? closed : "0") + " مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها."
-        + (closedCount !== null ? " الإشارة اللي مابتلمسش الهدف ولا الوقف بتتقفل على إغلاق أفقها (٥ جلسات)." : "")
     };
   }
 
