@@ -1,0 +1,11 @@
+{
+ "session": "2026-12-28",
+ "state": "pending",
+ "block_heights": null,
+ "file_sha256": "25558e9e37412b8106901e8bf4b307fc7c5b0099059e39a05e41025fd1f005f0",
+ "proof_sha256": "67b0cb5f9e9af4aeed9d285a92d823d93d12d7cd86496f579e7090278ab8b771",
+ "stamper": "page-side (ots 0.7.2), stamped when the session was published; the workflow's own proof for the same bytes is ledger/2026-12-28.proof.json in egx30",
+ "stamped_at": "2026-12-28T14:29:52+00:00",
+ "anchored_at": null,
+ "note": "الختم ده اتعمل وقت النشر على الصفحة، وبصمته بتطابق بصمة الملف المنشور. التثبيت في بلوك بيتكوين لسه معلّق — هيتحدّث لنفس الملف لما البلوك يتأكد، وإثبات الوركفلو منفصل وموجود في الريبو."
+}
