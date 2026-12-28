@@ -585,10 +585,18 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       const pool = kind ? sigs.filter(function (s) { return (s.kind || s.type) === kind; }) : sigs;
       const isClosed = function (s) { return String((s.outcome || {}).state) === "closed"; };
       const closedList = pool.filter(isClosed);
+      /* الفوز من حقل السجل نفسه (hit)، مش من إشارة العائد: عائد البيع رقم
+         حركة سعر، فسهم طلع في شورت بيطلع موجب وهو خسارة. لو الصف القديم
+         مافيهوش hit بنرجع لإشارة العائد. */
+      const isWin = function (s) {
+        const o = s.outcome || {};
+        if (typeof o.hit === "boolean") return o.hit;
+        return (num2(o.return_pct) || 0) > 0;
+      };
       const counts = {
         closed: closedList.length,
-        won: closedList.filter(function (s) { return (num2((s.outcome || {}).return_pct) || 0) > 0; }).length,
-        lost: closedList.filter(function (s) { return (num2((s.outcome || {}).return_pct) || 0) <= 0; }).length,
+        won: closedList.filter(isWin).length,
+        lost: closedList.filter(function (s) { return !isWin(s); }).length,
         open: pool.filter(function (s) { return !isClosed(s); }).length
       };
       const blocks = picked.map(function (sg, i) {
