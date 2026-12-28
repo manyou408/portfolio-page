@@ -701,8 +701,10 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
         const o = s.outcome || {};
         return o.state && o.state !== "open" && inRange(String(o.date || "").slice(0, 10));
       });
-      const hitTarget = closed.filter(function (s) { return /target/i.test(String((s.outcome || {}).state || "")); }).length;
-      const hitStop = closed.filter(function (s) { return /stop|invalid|loss/i.test(String((s.outcome || {}).state || "")); }).length;
+      /* القفلة بقت state "closed" ومعاها hit true/false، مش target/stop.
+         عشان كده الكسب والخسارة بيتقروا من hit، وإلا الرقم يطلع صفر على طول. */
+      const won = closed.filter(function (s) { return (s.outcome || {}).hit === true; }).length;
+      const lost = closed.length - won;
       const rec = file.record || {};
       /* حارس: من غير بلوك السجل مفيش أرقام سجل تنشر — بنرفض بدل ما نطبع null. */
       if (!rec.to || num(rec.issued) === null || num(rec.hit_target) === null || num(rec.hit_stop) === null || num(rec.open) === null) {
@@ -742,12 +744,16 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       lines.push("الأسبوع ده فيه " + sessionsWord + "، من " + SC.sessionInWords(from) + " لـ " + SC.sessionInWords(to) + ".");
       if (idxLine) { lines.push(""); lines.push(idxLine); }
       lines.push("");
-      lines.push("الفرص الجديدة: " + buys.length + " إشارة شراء · " + closed.length + " قفلت (" + hitTarget + " على الهدف · " + hitStop + " على الوقف).");
+      lines.push("الفرص الجديدة: " + buys.length + " إشارة شراء · " + closed.length + " قفلت (" + won + " كسبت · " + lost + " خسرت).");
       lines.push("");
+      /* نفس شكل سطر السجل اللي الكارت بيطبعه، بما فيه القفلات والمكسب. */
+      const recClosed = num(rec.closed), recHits = num(rec.hits);
       lines.push("السجل (BUY) من " + String(rec.from || "") + " لـ " + String(rec.to || "") + ": " + num(rec.issued) + " إشارة · " +
+        (recClosed === null ? "" : recClosed + " قفلت (" + (recHits === null ? 0 : recHits) + " في المكسب) · ") +
         num(rec.hit_target) + " وصلوا الهدف · " + num(rec.hit_stop) + " وقفوا · " + num(rec.open) + " لسه مفتوحة");
-      if (num(rec.hit_target) + num(rec.hit_stop) < SC.MIN_CLOSED) {
-        lines.push("العدد لسه صغير (" + (num(rec.hit_target) + num(rec.hit_stop)) + " مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها.");
+      const closedForNote = recClosed === null ? num(rec.hit_target) + num(rec.hit_stop) : recClosed;
+      if (closedForNote < SC.MIN_CLOSED) {
+        lines.push("العدد لسه صغير (" + closedForNote + " مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها.");
       }
       lines.push("");
       lines.push("السجل الكامل مفتوح للمراجعة: " + SITE + "record.html");
