@@ -306,8 +306,12 @@
     /* السبب ميكانيكي وبيمشي على اللي السجل بيقوله: قفلة تحت الإبطال، أو قفلة على أفق. */
     const inval = num(sig.invalidation);
     const reason = String(o.reason || "").trim();
-    if (inval !== null && exit !== null && exit < inval) {
-      lines.push("ليه: قفل تحت مستوى الإبطال " + f2(inval) + " في جلسة " + closedOn + ".");
+    /* الاتجاه جزء من الجملة: وقف الشراء تحت الدخول، ووقف البيع فوقه. القفلة
+       اللي تعدّي المستوى في اتجاه الصفقة هي الوقف؛ غير كده مفيش وقف اتضرب. */
+    const isSell = String(sig.action || "").toUpperCase() === "SELL";
+    const stopped = inval !== null && exit !== null && (isSell ? exit > inval : exit < inval);
+    if (stopped) {
+      lines.push("ليه: قفل " + (isSell ? "فوق" : "تحت") + " مستوى الإبطال " + f2(inval) + " في جلسة " + closedOn + ".");
     } else if (reason) {
       lines.push("ليه: قفل على " + reason + " عند " + f2(exit) + "، والدخول كان " + f2(sig.price) + ".");
     } else {
