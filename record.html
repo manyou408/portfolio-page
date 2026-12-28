@@ -625,7 +625,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     let hap;
     if(a!=="BUY"){
       /* قرار مش شراء: مالوش مفتوح ولا مقفول، ومش بيتحسب كسبان ولا خسران. */
-      hap='<div class="hap open">قرار '+(a==="WAIT"?"انتظار":(a==="SELL"?"بيع":"إمساك"))+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
+      hap=(a==="SELL")
+        ? '<div class="hap open">قرار بيع — إحنا شايفين السعر نازل، فبنبيع دلوقتي ونشتري تاني أرخص. ده مركز مفتوح، مش سكوت.</div>'
+        : '<div class="hap open">قرار '+(a==="WAIT"?"انتظار":"إمساك")+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
     } else if(ret==null){
       hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.'+((s.outcome&&s.outcome.why)?(' · مش قادرين نحاسبها لسه: '+String(s.outcome.why).replace(/[<>&]/g,"")):'')+'</div>';
     } else {
@@ -640,7 +642,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +levelLines(s)
       +((a==="BUY")? moneyLine(s) : '')
       +hap+typeLine(a)
-      +((a!=="BUY")? '<div class="basis">مفيش حاجة عدّت النهاردة — ومفيش حاجة تتعمل. ده مش تقصير، ده أحسن قرار في اليوم ده.</div>' : '')
+      +((a==="SELL")? '<div class="basis">البيع معناه إننا شايفين السعر نازل: بنبيع الأول ونشتري تاني أرخص، والوقف فوق سعر الدخول — لو السعر طلع للوقف، الفكرة بتبقى غلط وبنخرج.</div>'
+        : ((a!=="BUY")? '<div class="basis">مفيش حاجة عدّت النهاردة — ومفيش حاجة تتعمل. ده مش تقصير، ده أحسن قرار في اليوم ده.</div>' : ''))
       +((window.__CORR&&window.__CORR.changed[String(s.id)])? '<div class="basis" style="border-color:#7a5a1f">مصحّح — '+corrDiff(window.__CORR.changed[String(s.id)])+'</div>' : '');
     /* المتوسط: المستويات والسبب من غير تعليم كل كلمة. الخبير: نفس الكارت ومعاه أساس الوقف والسجل. */
     if(level==="expert"){
