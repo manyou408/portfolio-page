@@ -183,6 +183,18 @@ function renderFxIndex(led){
    because the file is rewritten at publish time and can be absent for a moment.
    Unknown fields are ignored: the page reads the fields it knows and nothing else,
    so a field it has never seen cannot stop the page. */
+/* Corrections: some sessions publish ledger/<session>.cN.json beside the original,
+   carrying correction_of and correction_reason. We read the highest N present;
+   the sealed original is left untouched. */
+async function loadCorrection(sess){
+  for(const n of [3,2,1]){
+    try{
+      const r=await fetch("ledger/"+sess+".c"+n+".json?t="+Date.now(),{cache:"no-store"});
+      if(r.ok){ const j=await r.json(); if(j&&j.correction_of) return {n:n, doc:j}; }
+    }catch(e){}
+  }
+  return null;
+}
 async function loadLedger(sess){
   /* A correction copy wins over the original: if <sess>.c1.json exists it is what
      the table reads, and the sealed original stays published beside it. */
@@ -207,10 +219,35 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   return Promise.all([
     sig,
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
-    session?loadLedger(session):Promise.resolve(null)
+    session?loadLedger(session):Promise.resolve(null),
+    session?loadCorrection(session):Promise.resolve(null)
   ]);
-}).then(async ([sig,names,led])=>{
+}).then(async ([sig,names,led,corr])=>{
   if(led&&!Array.isArray(led.signals)) led.signals=[];
+  /* If a correction exists we show it, and keep the original to say exactly which rows moved. */
+  let CORR=null;
+  if(corr&&corr.doc&&Array.isArray(corr.doc.signals)){
+    const orig=led||{signals:[]};
+    led=corr.doc;
+    const byId={};
+    (orig.signals||[]).forEach(function(s){ byId[String(s.id)]=s; });
+    const changed={};
+    (led.signals||[]).forEach(function(s){
+      const o=byId[String(s.id)];
+      if(o&&JSON.stringify(o)!==JSON.stringify(s)) changed[String(s.id)]={from:o,to:s};
+    });
+    CORR={file:"ledger/"+String(corr.doc.session||led.session||"")+".c"+corr.n+".json", reason:String(corr.doc.correction_reason||""), changed:changed};
+  }
+  function corrDiff(chg){
+    const f=function(v){ return v===undefined||v===null? "-" : num(v); };
+    const bits=[];
+    if(chg.from.invalidation!==chg.to.invalidation) bits.push("stop "+f(chg.to.invalidation)+" (was "+f(chg.from.invalidation)+")");
+    if(chg.from.target1!==chg.to.target1) bits.push("target "+f(chg.to.target1)+" (was "+f(chg.from.target1)+")");
+    const ro=chg.from.outcome&&chg.from.outcome.return_pct, rn=chg.to.outcome&&chg.to.outcome.return_pct;
+    if(ro!==rn) bits.push("return "+(rn==null?"-":((rn>=0?"+":"")+num(rn)+"%"))+" (was "+(ro==null?"-":((ro>=0?"+":"")+num(ro)+"%"))+")");
+    if(chg.from.stop_basis!==chg.to.stop_basis) bits.push("stop basis \""+String(chg.to.stop_basis||"-").replace(/[<>&]/g,"")+"\" (was \""+String(chg.from.stop_basis||"-").replace(/[<>&]/g,"")+"\")");
+    return bits.join(" - ");
+  }
   const nameOf=sym=>{
     const n=(names&&names.names&&names.names[sym]);
     return (n&&(n.en||n.ticker))||String(sym||"").replace(".CA","");
@@ -555,10 +592,14 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
       +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+'</td>'
       +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
-      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&s.outcome.basis)? '<div class="nm" style="margin-top:3px">scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")+'</div>':'')+recTag+((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':'')+'</td></tr>';
+      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&s.outcome.basis)? '<div class="nm" style="margin-top:3px">scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")+'</div>':'')+recTag+((CORR&&CORR.changed[String(s.id)])? '<div class="nm" style="margin-top:3px;border-color:#7a5a1f">corrected - '+esc(corrDiff(CORR.changed[String(s.id)]))+'</div>':'')+((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':'')+'</td></tr>';
   }).join("");
   html+=(LEVEL==="beginner")? '</div>' : '</tbody></table>';
-  $("rows").innerHTML=((LEVEL==="beginner")? enCourse()+enReadCard()+enTerms() : '')+html;
+  const corrBar=CORR? ('<div class="card" style="border-color:#7a5a1f;margin:0 0 12px;font-size:13.5px;line-height:1.9">'
+    +'<b>This session was corrected.</b> The page reads the correction file <span class="mono">'+esc(CORR.file)+'</span> instead of the original. '
+    +'The reason is the one written in the file itself: "'+esc(CORR.reason)+'". '
+    +'The sealed original is untouched, and the seal times above describe the original.</div>') : '';
+  $("rows").innerHTML=corrBar+((LEVEL==="beginner")? enCourse()+enReadCard()+enTerms() : '')+html;
   paintBtns();
   /* Switching level re-renders the same data at the new depth; the choice is already in localStorage. */
   window.__paintRows=function(){ location.reload(); };
@@ -614,4 +655,3 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
-
