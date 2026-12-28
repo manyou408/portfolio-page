@@ -431,6 +431,26 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     }
     if(s===day(led.session)){ curProofTime=earliest; curProofOk=ok; }
     pLines.push('<p><b>'+iso(s)+'</b> — '+line+'</p>');
+    /* نسخة التصحيح ليها ختمها المستقل: بيتقرا من ملفها هي، وبيتعرض جنب سطر الجلسة
+       عشان القارئ يشوف إن الاتنين مختومين، كل واحد بملفه. */
+    try{
+      const rc=await fetch("ledger/"+s+".c1.proof.json?t="+Date.now(),{cache:"no-store"});
+      if(rc.ok){
+        const cp=await rc.json();
+        const cbl=cp&&cp.state==="anchored"?((cp.block_heights||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
+        let cline;
+        if(cbl.length){
+          const ctimes=(await Promise.all(cbl.map(function(h){ return blockTime(h); }))).filter(Boolean).sort();
+          cline='نسخة التصحيح ليها ختمها المستقل: بصمتها متثبتة في بلوكات بيتكوين '+cbl.join(' و')+(ctimes.length?' — وأول بلوك فيهم اتعدّن '+ctimes[0]:'')+'.';
+        } else if(cp&&cp.state==="pending"){
+          cline='نسخة التصحيح ليها ختمها المستقل، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه.';
+        } else {
+          cline='نسخة التصحيح ليها ملف إثبات منشور، وحالته مش مكتوبة فيه.';
+        }
+        pLines.push('<p><b>'+iso(s)+'</b> — '+cline+'</p>');
+      }
+    }catch(e){}
+
     if(psrc&&psrc.source==="second_source"){
       const det=String(psrc.detail||"").replace(/[<>&]/g,"");
       pLines.push('<p><b>'+iso(s)+'</b> — مصدر الأسعار: '+(det||"الأسعار جت من مزوّد تاني، وتقرير البورصة للجلسة دي لسه ماتنشرش.")+'</p>');

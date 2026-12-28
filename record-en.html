@@ -378,6 +378,26 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     }
     if(s===day(led.session)){ curProofTime=earliest; curProofOk=ok; }
     pLines.push('<p><b>'+esc(day(s))+'</b> - '+line+'</p>');
+    /* A correction copy carries its own stamp; it is read from its own proof file
+       and shown beside the session line so a reader sees both are sealed. */
+    try{
+      const rc=await fetch("ledger/"+s+".c1.proof.json?t="+Date.now(),{cache:"no-store"});
+      if(rc.ok){
+        const cp=await rc.json();
+        const cbl=cp&&cp.state==="anchored"?((cp.block_heights||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
+        let cline;
+        if(cbl.length){
+          const ctimes=(await Promise.all(cbl.map(function(h){ return blockTime(h); }))).filter(Boolean).sort();
+          cline='The correction copy carries its own seal: its hash is anchored in Bitcoin blocks '+cbl.join(' and ')+(ctimes.length?' - the earliest of them mined '+ctimes[0]:'')+'.';
+        } else if(cp&&cp.state==="pending"){
+          cline='The correction copy carries its own seal, still pending: no Bitcoin block has confirmed it yet.';
+        } else {
+          cline='The correction copy has a published proof file whose state is not recorded.';
+        }
+        pLines.push('<p><b>'+esc(day(s))+'</b> - '+cline+'</p>');
+      }
+    }catch(e){}
+
     if(psrc&&psrc.source==="second_source"){
       const det=String(psrc.detail||"").replace(/[<>&]/g,"");
       pLines.push('<p><b>'+esc(day(s))+'</b> - price source: '+(det||'the closes came from a second provider, and the Exchange report for this session has not been published yet.')+'</p>');
