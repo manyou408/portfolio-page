@@ -314,9 +314,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* لو اللي اتقرا نسخة تصحيح، السبب بيبان فوق الجدول — مش مستخبي في الملف. */
   const cNote=$("correction");
   if(cNote){
-    if(led.__correction){
-      cNote.innerHTML='<b>نسخة تصحيح.</b> '+(led.correction_reason||"تصحيح بعد القفل")+'. '+
-        ' الأصل منشور زي ما هو ومختوم لوحده، ودي النسخة اللي الجدول فوق بيقرا منها.';
+    if(led.__correction || window.__CORR){
+      cNote.innerHTML='<b>نسخة تصحيح.</b> '+((window.__CORR&&window.__CORR.reason)||led.correction_reason||"تصحيح بعد القفل")+'. '+
+        ' الأصل منشور زي ما هو ومختوم لوحده، ودي النسخة اللي الجدول فوق بيقرا منها.'+
+        ((window.__CORR&&Object.keys(window.__CORR.changed||{}).length)?(' الصفوف اللي اتغيّرت معلّمة «مصحّح» في الجدول.'):'');
       cNote.hidden=false;
     } else { cNote.hidden=true; }
   }

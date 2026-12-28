@@ -269,9 +269,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* When a correction copy is what loaded, its reason is shown above the table. */
   const cNote=$("correction");
   if(cNote){
-    if(led.__correction){
-      cNote.innerHTML="<b>Correction copy.</b> "+(led.correction_reason||"corrected after the seal")+". "+
-        " The original stays published and sealed on its own; this is what the table above reads.";
+    if(led.__correction || CORR){
+      cNote.innerHTML="<b>Correction copy.</b> "+((CORR&&CORR.reason)||led.correction_reason||"corrected after the seal")+". "+
+        " The original stays published and sealed on its own; this is what the table above reads."+
+        ((CORR&&Object.keys(CORR.changed||{}).length)?(" The rows that changed are marked \u201ccorrected\u201d in the table."):"");
       cNote.hidden=false;
     } else { cNote.hidden=true; }
   }
