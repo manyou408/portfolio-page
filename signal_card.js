@@ -664,11 +664,21 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
     const readLedgers = function () {
       const dir = path.join(base, "ledger");
       if (!fs.existsSync(dir)) return [];
-      return fs.readdirSync(dir)
+      const files = fs.readdirSync(dir);
+      return files
         .filter(function (f) { return /^\d{4}-\d{2}-\d{2}\.json$/.test(f); })
         .sort()
         .map(function (f) {
-          try { return JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); } catch (e) { return null; }
+          /* نسخة التصحيح الأحدث هي اللي بتقرا، زي الصفحة بالظبط: الأصل بيفضل
+             منشور ومختوم، لكن الأرقام اللي بتتنشر أرقام التصحيح. من غير ده
+             الكارت بيطبع أرقام نسخة اتشالت من الصفحة من ساعات. */
+          const session = f.slice(0, -5);
+          let pick = f;
+          for (const n of [3, 2, 1]) {
+            const cand = session + ".c" + n + ".json";
+            if (files.indexOf(cand) >= 0) { pick = cand; break; }
+          }
+          try { return JSON.parse(fs.readFileSync(path.join(dir, pick), "utf8")); } catch (e) { return null; }
         })
         .filter(function (d) { return d && d.session; });
     };
