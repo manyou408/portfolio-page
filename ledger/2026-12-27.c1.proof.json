@@ -1,13 +1,17 @@
 {
  "session": "2026-12-27",
- "state": "pending",
- "block_heights": null,
+ "state": "anchored",
+ "block_heights": [
+  982068,
+  982094,
+  982103
+ ],
  "correction_of": "2026-12-27.json",
  "correction_reason": "تصحيح ٢٨ ديسمبر: صفوف البيع كانت بمستوى وقف تحت الدخول — والوقف في البيع فوق الدخول، والهدف تحته",
  "file_sha256": "443fb2569b3cc0c544a79a4f92cefb824d5faa0769252bb677dbc7301ff61983",
- "proof_sha256": "e53eef83703c7f25a4bb6fc0a73fd32b3001c0675ee98a543b527952f3280cff",
+ "proof_sha256": "c2d93aa7cc64507d56c833915524d04e327f99f1b58f0f2a579d28e5e8368ed1",
  "stamper": "page-side (ots 0.7.2), stamped when the correction was published; the original session file and its own proof are untouched",
  "stamped_at": "2026-12-28T20:59:14+00:00",
- "anchored_at": null,
- "note": "ده ختم نسخة التصحيح، مش الملف الأصلي: الأصل وبصمته وختمه زي ما هما. التثبيت في بلوك بيتكوين لسه معلّق."
+ "anchored_at": "2026-12-28T22:18:55Z",
+ "note": "ده ختم نسخة التصحيح، مش الملف الأصلي: الأصل وبصمته وختمه زي ما هما. الإثبات اتثبت في بلوكات بيتكوين 982068 و982094 و982103."
 }
