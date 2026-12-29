@@ -270,7 +270,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const cNote=$("correction");
   if(cNote){
     if(led.__correction || CORR){
-      cNote.innerHTML="<b>Correction copy.</b> "+((CORR&&CORR.reason)||led.correction_reason||"corrected after the seal")+". "+
+      const rsn=String((CORR&&CORR.reason)||led.correction_reason||"corrected after the seal").replace(/[.\s]+$/,'');
+      cNote.innerHTML="<b>Correction copy.</b> "+rsn+". "+
         " The original stays published and sealed on its own; this is what the table above reads."+
         ((CORR&&Object.keys(CORR.changed||{}).length)?(" The rows that changed are marked \u201ccorrected\u201d in the table."):"");
       cNote.hidden=false;
@@ -294,6 +295,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const sessTxt=(sessList.length>1)
     ? 'The file carries decisions from '+sessList.length+' sessions: '+sessList.map(d=>esc(d)+' ('+num(sessCount[d])+')').join(', ')+'. Each row is dated to the session it was made in.'
     : 'Every decision here is from the session of '+esc(sessList[0]||led.session)+'.';
+  /* The figures the return was measured from keep the precision it was measured
+     with; rounding the entry to one decimal makes a reader's division land 0.01 off. */
+  const sumNum=v=>{const t=Number(v).toFixed(4); return t.replace(/0+$/,'').replace(/\.$/,'');};
   const isClosed=s=>!!(s.outcome&&s.outcome.state&&s.outcome.state!=="open");
   const closedBuys=buys.filter(isClosed), openBuys=buys.filter(s=>!isClosed(s));
   const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
@@ -616,7 +620,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
       +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+'</td>'
       +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
-      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&s.outcome.basis)? '<div class="nm" style="margin-top:3px">scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")+((s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?(' - the sum: '+num(s.outcome.exit_used)+' \u00f7 '+num(s.outcome.entry_used)):'')+'</div>':'')+recTag+((CORR&&CORR.changed[String(s.id)])? '<div class="nm" style="margin-top:3px;border-color:#7a5a1f">corrected - '+esc(corrDiff(CORR.changed[String(s.id)]))+'</div>':'')+((a==="SELL")? '<div class="nm" style="margin-top:3px">A sell means we expect the price to fall: we sell first and buy back lower, and the stop sits above the entry - if the price rises to it, the idea is wrong and we are out.</div>':((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':''))+'</td></tr>';
+      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&s.outcome.basis)? '<div class="nm" style="margin-top:3px">scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")+((s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?(' - the sum: '+sumNum(s.outcome.exit_used)+' \u00f7 '+sumNum(s.outcome.entry_used)):'')+'</div>':'')+recTag+((CORR&&CORR.changed[String(s.id)])? '<div class="nm" style="margin-top:3px;border-color:#7a5a1f">corrected - '+esc(corrDiff(CORR.changed[String(s.id)]))+'</div>':'')+((a==="SELL")? '<div class="nm" style="margin-top:3px">A sell means we expect the price to fall: we sell first and buy back lower, and the stop sits above the entry - if the price rises to it, the idea is wrong and we are out.</div>':((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':''))+'</td></tr>';
   }).join("");
   html+=(LEVEL==="beginner")? '</div>' : '</tbody></table>';
   const corrBar=CORR? ('<div class="card" style="border-color:#7a5a1f;margin:0 0 12px;font-size:13.5px;line-height:1.9">'

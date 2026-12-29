@@ -319,7 +319,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const cNote=$("correction");
   if(cNote){
     if(led.__correction || window.__CORR){
-      cNote.innerHTML='<b>نسخة تصحيح.</b> '+((window.__CORR&&window.__CORR.reason)||led.correction_reason||"تصحيح بعد القفل")+'. '+
+      const rsn=String((window.__CORR&&window.__CORR.reason)||led.correction_reason||"تصحيح بعد القفل").replace(/[.\s]+$/,'');
+      cNote.innerHTML='<b>نسخة تصحيح.</b> '+rsn+'. '+
         ' الأصل منشور زي ما هو ومختوم لوحده، ودي النسخة اللي الجدول فوق بيقرا منها.'+
         ((window.__CORR&&Object.keys(window.__CORR.changed||{}).length)?(' الصفوف اللي اتغيّرت معلّمة «مصحّح» في الجدول.'):'');
       cNote.hidden=false;
@@ -342,6 +343,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const sessTxt=(sessList.length>1)
     ? 'الملف بيحمل قرارات من '+num(sessList.length)+' جلسات: '+sessList.map(function(d){ return iso(d)+' ('+num(sessCount[d])+' قرار)'; }).join(' · ')+'. وكل قرار في الجدول جنبه تاريخ الجلسة اللي اتاخد فيها.'
     : 'كل القرارات دي من جلسة '+iso(sessList[0]||led.session)+'.';
+  /* الأرقام اللي النسبة اتحسبت منها بتتطبع بالدقة اللي اتقاست بيها، مش
+     مقرّبة لخانة عشرية واحدة — وإلا القارئ يقسم ويطلع فرق 0.01. */
+  const sumNum=v=>{const t=Number(v).toFixed(4); return t.replace(/0+$/,'').replace(/\.$/,'');};
   const isClosed=s=>!!(s.outcome&&s.outcome.state&&s.outcome.state!=="open");
   const closedBuys=buys.filter(isClosed), openBuys=buys.filter(s=>!isClosed(s));
   const won=closedBuys.filter(s=>Number(s.outcome.return_pct)>0).length;
@@ -636,7 +640,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     } else if(ret==null){
       hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.'+((s.outcome&&s.outcome.why)?(' · مش قادرين نحاسبها لسه: '+String(s.outcome.why).replace(/[<>&]/g,"")):'')+'</div>';
     } else {
-      hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+((s.outcome&&s.outcome.basis_ar)?(' · '+String(s.outcome.basis_ar).replace(/[<>&]/g,"")):'')+((s.outcome&&s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?(' · الحساب: '+num(s.outcome.exit_used)+' ÷ '+num(s.outcome.entry_used)):'')+'</div>';
+      hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+((s.outcome&&s.outcome.basis_ar)?(' · '+String(s.outcome.basis_ar).replace(/[<>&]/g,"")):'')+((s.outcome&&s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?(' · الحساب: '+sumNum(s.outcome.exit_used)+' ÷ '+sumNum(s.outcome.entry_used)):'')+'</div>';
     }
     const wl=withdrawLine(s);
     const recTag=(a!=="BUY")?'' : (wl? '<div class="basis">'+wl+'</div>'
