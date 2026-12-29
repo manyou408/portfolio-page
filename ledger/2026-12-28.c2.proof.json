@@ -1,0 +1,13 @@
+{
+ "session": "2026-12-28",
+ "state": "pending",
+ "block_heights": null,
+ "correction_of": "2026-12-28.json",
+ "correction_reason": "تصحيح ٢٨ ديسمبر (٢): صف EFIH في ٢١ ديسمبر كان مكتوب «على الإغلاق الخام» والنسبة محسوبة على الإغلاق المعدّل — الصف بقى يقول أساسه المعدّل، وكل صف مقفول بقى يطبع الدخول والخروج اللي النسبة اتحسبت منهم. النسب نفسها ما اتغيّرتش.",
+ "file_sha256": "7614cf7b3f52ca3195f0d610dac4de4e46965e85ef9152a39dc9ef00b2d6f4d9",
+ "proof_sha256": "423fff3ec3c29dfe5c45dd9a57f5a432c662201c7a085eb349e613f98bc82ac5",
+ "stamper": "page-side (ots 0.7.2), stamped when the second correction was published; the original session file, its proof and the first correction are untouched",
+ "stamped_at": "2026-12-29T02:05:32+00:00",
+ "anchored_at": null,
+ "note": "ده ختم نسخة التصحيح التانية (c2). الأصل ونسخة التصحيح الأولى زي ما هما بختمهم. الإثبات لسه معلّق: مفيش بلوك بيتكوين أكّده."
+}
