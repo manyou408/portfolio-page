@@ -798,7 +798,22 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       const w = SC.dayWord((file.asof || {}).session_date ? String(file.asof.session_date).slice(0, 10) : null, SC.cairoToday());
       /* لو في سطر من جلسة غير جلسة الملف، العنوان مايقولش جلسة — السطور نفسها بتقولها. */
       const mixedSessions = pool.some(function (b) { return b.session && fileSession && b.session !== fileSession; });
-      const head = lines.length ? (mixedSessions ? "باقي الفرص:\n\n" : ("باقي الفرص " + (w || "") + ":\n\n")) : "";
+      /* العنوان بيقول أسهم مش مراكز، وسطر واحد تحته بيفسّر فرق الرقم عن السجل. */
+      const recR = file.record || {};
+      const n2 = function (v) { const x = Number(v); return isFinite(x) ? x : 0; };
+      /* الكارت الكامل فوق بيغطي سهم من القايمة، فعدّ الأسهم لازم يضمه. */
+      const nStocks = lines.length + (skipLead && leadSym ? 1 : 0);
+      const stocksWord = nStocks + ((nStocks >= 3 && nStocks <= 10) ? " أسهم" : " سهم");
+      const fromWords = (function () {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(recR.from || "").slice(0, 10));
+        if (!m) return String(recR.from || "");
+        const months = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+        return String(Number(m[3])) + " " + months[Number(m[2]) - 1];
+      })();
+      const expl = lines.length
+        ? stocksWord + " بس، سطر لكل سهم — والسجل فيه " + n2(recR.open) + " مركز مفتوح من " + n2(recR.issued) + " إشارة شراء من " + fromWords + ". الرقم أكبر لأنه بيعدّ الإشارات مش الأسهم."
+        : "";
+      const head = lines.length ? ("باقي الأسهم اللي قلنا عليها شراء\n\n" + expl + "\n\n") : "";
       process.stdout.write(head + lines.join("\n") + (lines.length ? "\n" : ""));
       return;
     }
