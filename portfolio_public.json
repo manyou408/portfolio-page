@@ -1,0 +1,174 @@
+{
+ "schema": 1,
+ "kind": "simulation",
+ "label": "محاكاة بفلوس وهمية — مش نصيحة ولا توصية شراء أو بيع.",
+ "asof": {
+  "session_date": "2026-12-28",
+  "written_at": "2026-12-29T16:49:14+02:00"
+ },
+ "costs": {
+  "currency": "EGP",
+  "source": "Thndr Egypt published order-fee table (August 2026 update)",
+  "checked_on": "2026-12-20",
+  "charged_on": "both sides — the buy and the sell",
+  "per_order_egp": {
+   "broker_fixed": 2.0,
+   "fra_minimum": 1.0
+  },
+  "per_side_pct": {
+   "brokerage": 0.1,
+   "egx": 0.01,
+   "mcdr": 0.01,
+   "fra": 0.005,
+   "risk_insurance": 0.005,
+   "stamp_duty": 0.05
+  },
+  "capital_gains_tax_pct": 0.0,
+  "capital_gains_tax_note": "ضريبة الأرباح الرأسمالية على الأسهم المقيدة اتلغت من ٢٩ يوليو ٢٠٢٦ (قانون ١٥١ لسنة ٢٠٢٦)، والدمغة رجعت بقانون ١٥٣ لسنة ٢٠٢٦ بنسبة ٠.٥ في الألف لكل طرف. لو القانون اتغيّر، الرقم ده هو اللي بيتغيّر.",
+  "example_10k_order_egp": 20.5
+ },
+ "rules": {
+  "sizing": "١٠ آلاف جنيه لكل إشارة (كمية = المبلغ ÷ السعر)",
+  "max_open_positions": 8,
+  "stop": "٨٪ تحت سعر الدخول — رقم ثابت. وقف ٢ × ATR متوقف لحد ما يبقى فيه مصدر قمم وقيعان مسموح نشره (تحديث ٢٠٢٦-١٢-٢٤)",
+  "target1": "الدخول + ١.٥ × مسافة الوقف",
+  "exit": "الهدف الأول أو الوقف — اللي يتلمس الأول",
+  "same_bar_rule": "لو شمعة يوم واحد لمست الوقف والهدف، بيتحسب الوقف الأول (أسوأ حالة)",
+  "marking": "كل جلسة بتقيّم المراكز المفتوحة على إغلاق الجلسة دي"
+ },
+ "capital_start": 100000.0,
+ "equity_now": 100491.63,
+ "return_pct": 0.49,
+ "sessions": 7,
+ "open_positions": [
+  {
+   "symbol": "COMI.CA",
+   "qty": 79,
+   "entry_date": "2026-12-21",
+   "entry_price": 126.49,
+   "price": 126.5,
+   "value": 9993.5,
+   "pnl_pct": 0.01,
+   "stop": 116.37,
+   "target1": 141.67
+  },
+  {
+   "symbol": "EAST.CA",
+   "qty": 298,
+   "entry_date": "2026-12-21",
+   "entry_price": 33.5,
+   "price": 32.41,
+   "value": 9658.18,
+   "pnl_pct": -3.25,
+   "stop": 30.82,
+   "target1": 37.52
+  },
+  {
+   "symbol": "EFID.CA",
+   "qty": 462,
+   "entry_date": "2026-12-20",
+   "entry_price": 21.6,
+   "price": 22.75,
+   "value": 10510.5,
+   "pnl_pct": 5.32,
+   "stop": 19.87,
+   "target1": 24.2
+  },
+  {
+   "symbol": "EFIH.CA",
+   "qty": 416,
+   "entry_date": "2026-12-20",
+   "entry_price": 24.02,
+   "price": 24.94,
+   "value": 10375.04,
+   "pnl_pct": 3.83,
+   "stop": 22.1,
+   "target1": 26.9
+  },
+  {
+   "symbol": "ETEL.CA",
+   "qty": 68,
+   "entry_date": "2026-12-20",
+   "entry_price": 145.51,
+   "price": 143.51,
+   "value": 9758.68,
+   "pnl_pct": -1.37,
+   "stop": 133.87,
+   "target1": 162.97
+  },
+  {
+   "symbol": "FWRY.CA",
+   "qty": 553,
+   "entry_date": "2026-12-20",
+   "entry_price": 18.07,
+   "price": 17.8,
+   "value": 9843.4,
+   "pnl_pct": -1.49,
+   "stop": 16.74,
+   "target1": 20.07
+  },
+  {
+   "symbol": "RAYA.CA",
+   "qty": 1683,
+   "entry_date": "2026-12-24",
+   "entry_price": 5.94,
+   "price": 6.14,
+   "value": 10333.62,
+   "pnl_pct": 3.37,
+   "stop": 5.46,
+   "target1": 6.66
+  },
+  {
+   "symbol": "TMGH.CA",
+   "qty": 116,
+   "entry_date": "2026-12-20",
+   "entry_price": 85.5,
+   "price": 85.62,
+   "value": 9931.92,
+   "pnl_pct": 0.14,
+   "stop": 78.66,
+   "target1": 95.76
+  }
+ ],
+ "closed_positions": [],
+ "wins": 0,
+ "losses": 0,
+ "fees_paid": 163.57,
+ "skipped_signals": 37,
+ "equity_series": [
+  {
+   "date": "2026-12-20",
+   "equity": 99897.88
+  },
+  {
+   "date": "2026-12-21",
+   "equity": 99590.55
+  },
+  {
+   "date": "2026-12-22",
+   "equity": 99859.15
+  },
+  {
+   "date": "2026-12-23",
+   "equity": 99841.96
+  },
+  {
+   "date": "2026-12-24",
+   "equity": 99897.92
+  },
+  {
+   "date": "2026-12-27",
+   "equity": 99637.96
+  },
+  {
+   "date": "2026-12-28",
+   "equity": 100491.63
+  }
+ ],
+ "benchmark": {
+  "pct": 1.6,
+  "source": "basket",
+  "alpha_pct": -1.11
+ }
+}
+
