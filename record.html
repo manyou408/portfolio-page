@@ -489,9 +489,16 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     /* نسخة التصحيح ليها ختمها المستقل: بيتقرا من ملفها هي، وبيتعرض جنب سطر الجلسة
        عشان القارئ يشوف إن الاتنين مختومين، كل واحد بملفه. */
     try{
-      const rc=await fetch("ledger/"+s+".c1.proof.json?t="+Date.now(),{cache:"no-store"});
-      if(rc.ok){
-        const cp=await rc.json();
+      /* أعلى نسخة تصحيح منشورة، زي الجدول والملاحظة: لو فيه c2، سطر الإثبات
+         لازم يتكلم عن ختم c2، مش عن ختم c1 اللي بقى أقدم. */
+      let rc=null, cp=null;
+      for(const cn of [3,2,1]){
+        try{
+          const r=await fetch("ledger/"+s+".c"+cn+".proof.json?t="+Date.now(),{cache:"no-store"});
+          if(r.ok){ rc=r; cp=await r.json(); break; }
+        }catch(e){}
+      }
+      if(rc){
         const cbl=cp&&cp.state==="anchored"?((cp.block_heights||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
         let cline;
         if(cbl.length){

@@ -430,9 +430,16 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     /* A correction copy carries its own stamp; it is read from its own proof file
        and shown beside the session line so a reader sees both are sealed. */
     try{
-      const rc=await fetch("ledger/"+s+".c1.proof.json?t="+Date.now(),{cache:"no-store"});
-      if(rc.ok){
-        const cp=await rc.json();
+      /* The newest published correction, matching the table and the note: with a c2
+         in place the proof line must speak about the c2 stamp, not the older c1 one. */
+      let rc=null, cp=null;
+      for(const cn of [3,2,1]){
+        try{
+          const r=await fetch("ledger/"+s+".c"+cn+".proof.json?t="+Date.now(),{cache:"no-store"});
+          if(r.ok){ rc=r; cp=await r.json(); break; }
+        }catch(e){}
+      }
+      if(rc){
         const cbl=cp&&cp.state==="anchored"?((cp.block_heights||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
         let cline;
         if(cbl.length){
