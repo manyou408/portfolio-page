@@ -280,7 +280,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       const o=byId[String(s.id)];
       if(o&&JSON.stringify(o)!==JSON.stringify(s)) changed[String(s.id)]={from:o,to:s};
     });
-    CORR={file:"ledger/"+String(corr.doc.session||led.session||"")+".c"+corr.n+".json", reason:String(corr.doc.correction_reason||""), changed:changed};
+    CORR={file:"ledger/"+String(corr.doc.session||led.session||"")+".c"+corr.n+".json", reason:String(corr.doc.correction_reason||""), changed:changed,
+          origSealed:String(orig.sealed_at||orig.generated_at||"")};
     window.__CORR=CORR;
   }
   /* سطر واحد بيقول الصف اتغيّر إزاي: الأرقام القديمة والجديدة، من الملفين. */
@@ -518,7 +519,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       pLines.push('<p><b>'+iso(s)+'</b> — مصدر الأسعار: '+(det||"الأسعار جت من مزوّد تاني، وتقرير البورصة للجلسة دي لسه ماتنشرش.")+'</p>');
     }
   }
-  const head1='<p>السجل ده مكتوب جواه إنه اتختم في <b class="ltr">'+String(led.generated_at||led.sealed_at||"").replace(/[<>&]/g,"")+'</b> — وده الوقت المسجّل جوه الملف نفسه (يوم '+iso(sealed)+')، مش وقت الإثبات. والجلسة اللي جواه '+iso(led.session)+'؛ يعني السجل مضمون من يوم الختم ورايح، وأي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>';
+  const head1=CORR
+    ? '<p>الصفوف اللي تحت جاية من ملف التصحيح <span class="ltr">'+CORR.file+'</span>، واتختم في <b class="ltr">'+String(led.sealed_at||led.generated_at||"").replace(/[<>&]/g,"")+'</b> (يوم '+iso(day(led.sealed_at||led.generated_at))+'): ده الوقت المسجّل جوه ملف التصحيح نفسه. الأصل <span class="ltr">'+CORR.file.replace(/\.c\d+\.json$/,".json")+'</span> اتختم في <b class="ltr">'+CORR.origSealed.replace(/[<>&]/g,"")+'</b> وسايبه زي ما هو، والوقت المسجّل فوق بتاع الأصل. الجلسة '+iso(led.session)+'.</p>'
+    : '<p>السجل ده مكتوب جواه إنه اتختم في <b class="ltr">'+String(led.generated_at||led.sealed_at||"").replace(/[<>&]/g,"")+'</b> — وده الوقت المسجّل جوه الملف نفسه (يوم '+iso(sealed)+')، مش وقت الإثبات. والجلسة اللي جواه '+iso(led.session)+'؛ يعني السجل مضمون من يوم الختم ورايح، وأي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>';
   const head2=curProofTime
     ? '<p>الإثبات بيّن إن الملف كان موجود قبل '+curProofTime+' — ده وقت البلوك اللي فيه الإثبات، وممكن يكون بعد وقت الختم المسجّل، وإحنا بنقول الاتنين ومش بنخلطهم.</p>'
     : '<p>مفيش بلوك بيتكوين فيه الإثبات لسه، فمش بنقول إن الإثبات بيثبت وقت الختم.</p>';
