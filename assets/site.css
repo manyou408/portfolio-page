@@ -16,13 +16,25 @@ a:hover{border-bottom-color:var(--ink)}
 .top nav a{color:var(--muted);border:0}
 .crumbs{font-size:13px;color:var(--muted);margin:14px 0 4px;border:0}
 .crumbs a{color:var(--muted);border:0}
-h1{font-size:29px;line-height:1.45;margin:6px 0 10px}
+h1{font-size:25px;line-height:1.4;margin:6px 0 2px}
+h1 .tk{color:var(--muted);font-weight:400;font-size:17px;white-space:nowrap}
+.sub{font-size:12.5px;color:var(--muted);margin:0 0 14px}
 h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .card{background:none;border:0;border-radius:0;padding:0;margin:0 0 44px}
 .card+.card{border-top:1px solid var(--line);padding-top:26px}
 .lead{color:var(--muted);font-size:15px;margin:0 0 18px}
 .pricerow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 4px}
-.big{font-size:48px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.big{font-size:44px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+/* شبكة الأرقام: تسمية ١٢ رمادي فوق، رقم كبير تحتها بأرقام ثابتة العرض، وتاريخ تحت الرقم. */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin:16px 0 0;padding:0}
+.stats>div{background:var(--bg);padding:9px 10px 10px;min-width:0}
+.stats dt{font-size:12px;color:var(--muted);margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats dd{margin:0;font-size:22px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;
+  direction:ltr;text-align:right;unicode-bidi:isolate;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats dd.up{color:var(--good)} .stats dd.down{color:var(--bad)}
+.stats .when{display:block;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats2{margin:14px 0 0;grid-template-columns:repeat(4,1fr)}
+.stats2 dd{font-size:19px}
 .cur{font-size:15px;color:var(--muted);font-weight:400}
 .chg{font-size:17px;font-weight:700}
 .chg .small{font-size:12.5px;font-weight:400;color:var(--muted)}
@@ -34,19 +46,30 @@ h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .rulebox{margin-top:6px}
 .rulebox summary{font-size:11.5px;color:var(--muted);cursor:pointer}
 .src .rule{display:block;margin-top:4px;font-size:10.5px;color:var(--muted);opacity:0.85;font-family:ui-monospace,monospace;direction:ltr;text-align:left}
-.chartbox{background:none;border:0;border-radius:0;padding:0;margin:12px 0}
+.chartbox{background:none;border:0;border-radius:0;padding:0;margin:12px 0;position:relative}
 .chartbox .chart{background:none;margin:0}
-.chartbox svg{touch-action:pan-y;cursor:grab;display:block;width:100%}
-.chartbox.live svg{cursor:grab}
-.chartbox svg:active{cursor:grabbing}
-.rngi{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.ranges{display:flex;gap:6px;margin-bottom:8px}
-.ranges label{flex:1 1 0;text-align:center;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;cursor:pointer}
-.chartbox .cv{display:none}
-#rng-1m:checked ~ .cv-1m,#rng-3m:checked ~ .cv-3m,#rng-1y:checked ~ .cv-1y,#rng-all:checked ~ .cv-all{display:block}
-#rng-1m:checked ~ .ranges label[for="rng-1m"],#rng-3m:checked ~ .ranges label[for="rng-3m"],#rng-1y:checked ~ .ranges label[for="rng-1y"],#rng-all:checked ~ .ranges label[for="rng-all"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.ranges button{flex:1 1 0;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;font-family:inherit;cursor:pointer}
-.ranges button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chartbox svg{display:block;width:100%}
+/* الشارت التفاعلي: canvas بعرض الصفحة. touch-action:pan-y معناها إن السحب الرأسي
+   بيسكرول الصفحة زي العادي، والسحب الأفقي بس هو اللي بيتحرك بيه الشارت. */
+.chartbox canvas.cchart{display:block;width:100%;height:248px;touch-action:pan-y;cursor:crosshair;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;outline:none}
+.chartbox canvas.cchart[hidden]{display:none}
+.chartbox canvas.cchart:focus-visible{outline:1px solid var(--line);outline-offset:3px}
+.periods{display:flex;gap:6px;margin:0 0 8px;overflow-x:auto;scrollbar-width:none}
+.periods::-webkit-scrollbar{display:none}
+.periods button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;
+  background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;
+  padding:6px 2px;font:inherit;font-size:12.5px;line-height:1.4;cursor:pointer;white-space:nowrap}
+.periods .pl{font-size:12px;line-height:1.5}
+.periods .pv{font-size:10px;line-height:1.45;opacity:.85;font-variant-numeric:tabular-nums;direction:ltr}
+.periods .pv.up{color:var(--good)} .periods .pv.down{color:var(--bad)}
+.periods button[aria-pressed="true"] .pv.up,.periods button[aria-pressed="true"] .pv.down{color:var(--bg);opacity:.95}
+.periods button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chartbox .ctip{position:absolute;z-index:3;pointer-events:none;background:var(--ink);color:var(--bg);
+  border-radius:2px;padding:5px 9px;font-size:11.5px;line-height:1.6;font-variant-numeric:tabular-nums;
+  white-space:nowrap;box-shadow:0 1px 4px rgba(20,17,13,0.18);transform:translate(-50%,-100%)}
+.chartbox .ctip b{font-weight:700}
+@media(min-width:720px){.chartbox canvas.cchart{height:300px}}
 .malegend{font-size:12px;color:var(--muted);margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap}
 .malegend span::before{content:"";display:inline-block;width:14px;height:2px;vertical-align:middle;margin-inline-end:6px;background:currentColor}
 .malegend .ma50{color:#8a6d1f} .malegend .ma200{color:#5b5b8a} .malegend .maclose{color:var(--ink)}
@@ -78,9 +101,14 @@ table.wide td,table.wide th{font-size:14px}
 .findrow{display:flex;gap:8px}
 .find input{flex:1;min-width:0;font:inherit;font-size:17px;padding:11px 13px;border:1px solid var(--line);border-radius:2px;background:#fffdf9;color:var(--ink)}
 .find button{font:inherit;font-size:15px;padding:0 18px;border:1px solid var(--line);border-radius:2px;background:var(--ink);color:var(--bg);cursor:pointer}
+@media (max-width:430px){
+  .stats dd{font-size:20px}
+  .stats2{grid-template-columns:repeat(2,1fr)}
+  .stats2 dd{font-size:18px}
+}
 @media (max-width:420px){
   body{font-size:18px}
-  h1{font-size:24px}
+  h1{font-size:22px}
   h2{font-size:19px}
   .big{font-size:38px}
   table.t td,table.t th{padding:7px 3px;font-size:13.5px}
