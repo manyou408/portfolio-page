@@ -14,46 +14,81 @@
 <link rel="alternate" hreflang="ar" href="https://manyou408.github.io/portfolio-page/record.html">
 <link rel="alternate" hreflang="en" href="https://manyou408.github.io/portfolio-page/record-en.html">
 <link rel="alternate" hreflang="x-default" href="https://manyou408.github.io/portfolio-page/record.html">
+<link rel="preload" href="fonts/naskh-400.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Regular.subset.woff2") format("woff2"),url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Bold.subset.woff2") format("woff2"),url("fonts/IBMPlexSansArabic-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
-:root{--bg:#0b0f14;--card:#121a23;--bd:#22303d;--ink:#f2f6fa;--soft:#c9d6e2;--muted:#8fa3b8;--acc:#4c9aff;--pos:#37d07f;--neg:#ff6b6b}
+/* record-theme.css — ستايل صفحة السجل في ثيم الموقع الجديد (فاتح، خط عربي واحد).
+   الاستخدام: امسح بلوك الـ<style> القديم من record.html وحط ده مكانه،
+   وضيف في الـhead قبل الستايل:
+     <link rel="preload" href="fonts/naskh-400.woff2" as="font" type="font/woff2" crossorigin>
+   نفس أسماء الكلاسات اللي في الصفحة — مفيش تغيير في الـHTML.
+   القاعدة: رقم واحد كبير في القسم، مساحة بدل صناديق، لون للاتجاه بس ومش لوحده. */
+@font-face{font-family:"Noto Naskh Arabic";src:url("fonts/naskh-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Noto Naskh Arabic";src:url("fonts/naskh-700.woff2") format("woff2");font-weight:700;font-display:swap}
+:root{--bg:#faf8f4;--card:transparent;--bd:#e2dbcd;--ink:#14110d;--soft:#3d372e;--muted:#6f6659;--acc:#14110d;--pos:#0f5132;--neg:#8a1c1c}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;line-height:1.65}
-.wrap{max-width:760px;margin:0 auto;padding:20px 16px 64px}
-h1{font-size:23px;margin:4px 0 4px;letter-spacing:-.2px}
-h2{font-size:16px;margin:0 0 8px}
-.lede{color:var(--soft);font-size:14px;margin:0 0 6px}
-.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
-a{color:var(--acc);text-decoration:none}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin:12px 0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Naskh Arabic",serif;line-height:1.95;font-size:19px}
+.wrap{max-width:680px;margin:0 auto;padding:20px 18px 56px}
+h1{font-size:29px;line-height:1.45;margin:6px 0 4px}
+h2{font-size:21px;line-height:1.5;margin:0 0 10px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:8px}
+a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--bd)}
+a:hover{border-bottom-color:var(--ink)}
+.card{background:none;border:0;border-radius:0;padding:0;margin:0 0 40px}
+.card+.card{border-top:1px solid var(--bd);padding-top:26px}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+/* الأعداد الكبيرة: رقم واحد كبير، والتسمية صغيرة فوقه */
+.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:0 32px;margin:6px 0 4px}
+.counts .stat:first-child{grid-column:1/-1;border-bottom:1px solid var(--bd);padding-bottom:14px;margin-bottom:14px}
+.stat{background:none;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.stat b{font-size:52px;font-weight:700;line-height:1.1;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--muted)}
+.note{color:var(--muted);font-size:13px;margin-top:10px;line-height:1.85}
+.proof{font-size:15px;color:var(--soft)}
+.proof p{margin:0 0 10px}
+.proof p:last-child{margin:0}
+.row{border-bottom:1px solid var(--bd);padding:16px 0}
+.row:last-child{border-bottom:0}
+.rname{font-size:19px;font-weight:700}
+.rmeta{color:var(--muted);font-size:13px;margin-top:4px}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-top:10px;font-size:15px}
+.levels b{font-weight:700;font-variant-numeric:tabular-nums}
+.basis{color:var(--muted);font-size:12.5px;margin-top:6px;line-height:1.8}
+.hap{font-size:15px;margin-top:10px}
+.open{color:var(--muted)}
+.pick,.lvbtn{font:inherit;font-size:14px;padding:7px 14px;border:1px solid var(--bd);border-radius:2px;background:none;color:var(--ink);cursor:pointer}
+.pick.on,.lvbtn.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#disclosure p{font-size:15px;color:var(--soft);margin:0 0 10px}
+.foot{color:var(--muted);font-size:13px;text-align:center;margin-top:34px;padding-top:18px;border-top:1px solid var(--bd);word-break:keep-all;overflow-wrap:normal;line-height:1.9}
+.foot .u{display:block;direction:ltr;unicode-bidi:isolate;margin-top:4px;white-space:nowrap}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+@media (max-width:420px){
+  body{font-size:18px}
+  h1{font-size:24px}
+  .stat b{font-size:42px}
+  .levels{grid-template-columns:1fr}
+}
+/* الصفحة الإنجليزية: الجدول والكلاسات اللي مش موجودة في الصفحة العربية */
+.lede{color:var(--soft);font-size:16px;margin:0 0 8px}
 .mono{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
-.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.counts .stat:first-child{grid-column:1/-1}
-.stat{background:#0e1620;border:1px solid var(--bd);border-radius:10px;padding:9px 11px}
-.stat b{display:block;font-size:22px;font-weight:700;line-height:1.15}
-.stat span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
-.note{color:var(--muted);font-size:12.5px;margin-top:8px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
-th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
-tr:last-child td{border-bottom:0}
 .sym{font-weight:700}
-.nm{color:var(--soft);font-size:12px;margin-top:1px}
-.pos{color:var(--pos)} .neg{color:var(--neg)} .open{color:var(--muted)}
-p{font-size:13.5px;color:var(--soft);margin:0 0 10px}
+.nm{color:var(--muted);font-size:13px;margin-top:2px;line-height:1.8}
+p{font-size:15px;color:var(--soft);margin:0 0 10px}
 p:last-child{margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0 0}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
+th{color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
 @media (max-width:560px){
   table,tbody,tr,td{display:block}
   thead{display:none}
-  tr{border:1px solid var(--bd);border-radius:10px;padding:9px 10px;margin-bottom:9px}
+  tr{border:1px solid var(--bd);padding:10px 0;margin-bottom:12px}
   td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-  td::before{content:attr(data-l);color:var(--muted);font-size:11.5px;flex:0 0 auto}
+  td::before{content:attr(data-l);color:var(--muted);font-size:12px;flex:0 0 auto}
   td:first-child{display:block;margin-bottom:4px}
   td:first-child::before{content:none}
 }
-.foot{color:var(--muted);font-size:11.5px;text-align:center;margin-top:20px}
-.foot .u{display:block;margin-top:2px;white-space:nowrap}
+
 </style>
 </head>
 <body>
@@ -63,14 +98,14 @@ p:last-child{margin:0}
   <p class="sub">Written for someone deciding whether to believe us. The Arabic version of this page is the one for Egyptian readers; this page exists so a reader who does not read Arabic can check the same record. <a href="record.html">The Arabic record page</a> · <a href="index.html">The market screen (Arabic)</a></p>
 
   <style>
-  #lvbar{display:flex;gap:8px;align-items:center;margin:0 0 14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-  #lvbar .lvbtn{background:transparent;color:inherit;border:1px solid #2a323b;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
-  #lvbar .lvbtn.on{background:#2a323b;color:#fff}
-  #chooser{margin:0 0 14px}
-  #chooser h2{margin:0 0 10px;font-size:16px}
-  #chooser .pick{display:block;width:100%;text-align:left;background:transparent;border:1px solid #2a323b;border-radius:12px;padding:12px 14px;margin:0 0 10px;color:inherit;font:inherit;cursor:pointer}
-  #chooser .pick b{display:block;font-size:15px;margin-bottom:4px}
-  #chooser .pick span{display:block;font-size:13px;color:var(--muted);line-height:1.7}
+  #lvbar{display:flex;gap:8px;align-items:center;margin:0 0 18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+  #lvbar .lvbtn{background:transparent;color:inherit;border:1px solid var(--bd);border-radius:999px;padding:7px 16px;font:inherit;font-size:14px;cursor:pointer}
+  #lvbar .lvbtn.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  #chooser{margin:0 0 18px}
+  #chooser h2{margin:0 0 12px;font-size:20px}
+  #chooser .pick{display:block;width:100%;text-align:left;background:transparent;border:1px solid var(--bd);border-radius:2px;padding:12px 14px;margin:0 0 10px;color:inherit;font:inherit;cursor:pointer}
+  #chooser .pick b{display:block;font-size:16px;margin-bottom:4px}
+  #chooser .pick span{display:block;font-size:14px;color:var(--muted);line-height:1.8}
   </style>
   <div class="card" id="chooser" hidden>
     <h2>Before any number: who are you?</h2>
@@ -103,7 +138,7 @@ p:last-child{margin:0}
 
   <div class="card" id="seal" hidden></div>
   <div class="card" id="tg">
-    <div style="font-size:13.5px;line-height:1.9">The Radar channel on Telegram - the decision card every session, in Arabic.<br><a href="https://t.me/radarelborsa" target="_blank" rel="noopener" style="color:#4c9aff">Open the channel on Telegram</a></div>
+    <div style="font-size:13.5px;line-height:1.9">The Radar channel on Telegram - the decision card every session, in Arabic.<br><a href="https://t.me/radarelborsa" target="_blank" rel="noopener">Open the channel on Telegram</a></div>
   </div>
 
 
@@ -279,7 +314,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     return (n&&(n.en||n.ticker))||String(sym||"").replace(".CA","");
   };
   if(!led){
-    $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>No sealed ledger file exists yet</span></div>';
+    $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b style="font-size:24px;line-height:1.4">not yet</b><span>No sealed ledger file exists yet</span></div>';
     $("rows").innerHTML='<div class="note">There is no ledger file for the current session. This page reads <span class="mono">ledger/</span> and does not guess.</div>';
     return;
   }
@@ -663,7 +698,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   if(LEVEL===null){ showChooser(true); paintBtns(); }
   else { showChooser(false); paintBtns(); }
 }).catch(()=>{
-  $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b>—</b><span>The ledger could not be loaded</span></div>';
+  $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b style="font-size:24px;line-height:1.4">none</b><span>The ledger could not be loaded</span></div>';
   $("rows").innerHTML='<div class="note">Try reloading the page.</div>';
 });
 
