@@ -88,6 +88,9 @@ a:hover{border-bottom-color:var(--ink)}
   .gapday{border:1px dashed var(--bd);padding:12px 14px;margin:0 0 26px}
   .gapday .gdt{font-weight:700;font-size:17px}
   .gapday .gwhy{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.85}
+  .gapnote{border-inline-start:2px solid var(--bd);padding-inline-start:12px;margin:0 0 26px;color:var(--muted)}
+  .gapnote .gnt{font-size:15px;color:var(--soft)}
+  .gapnote .gnb{font-size:13.5px;margin-top:4px;line-height:1.85}
 
   </style>
   <div class="card" id="chooser" hidden>
@@ -586,16 +589,47 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     return String(r);
   }
   let gapDays="";
+  function gapTime(x){
+    if(!x) return "";
+    const d=new Date(String(x));
+    if(isNaN(d.getTime())) return String(x);
+    try{ return d.toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"}); }
+    catch(e){ return String(x); }
+  }
+  function gapDay(x){
+    const d=new Date(String(x||""));
+    if(isNaN(d.getTime())) return "";
+    try{ return d.toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Africa/Cairo"}); }
+    catch(e){ return ""; }
+  }
+  function gapWithdrawTime(e){
+    const keys=["withdrawn_at","withdrawn_ts","withdrawn_time","withdrawal_at","superseded_at","resolved_at","published_at"];
+    for(let i=0;i<keys.length;i++){ const v=e[keys[i]]; if(v) return v; }
+    return null;
+  }
   function gapBlocks(list){
-    return (list||[]).filter(function(e){
-      return e&&typeof e==="object"&&String(e.state||"").toLowerCase()==="no_session";
-    }).map(function(e){
+    return (list||[]).map(function(e){
+      if(!e||typeof e!=="object") return "";
+      const st=String(e.state||"").toLowerCase();
       const d=String(e.date||e.session||"").slice(0,10);
       const why=gapDayReason(e);
-      return '<div class="gapday">'
-        +'<div class="gdt">مفيش جلسة في '+(d?iso(day(d)):"—")+'</div>'
-        +'<div class="gwhy">اليوم ده مش جلسة في السجل: مفيش له صف، ومش داخل في أي عدّ ولا متوسط ولا سلسلة في الصفحة دي.'
-        +(why?(' السبب من الملف: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
+      if(st==="no_session"){
+        return '<div class="gapday">'
+          +'<div class="gdt">مفيش جلسة في '+(d?iso(day(d)):"—")+'</div>'
+          +'<div class="gwhy">اليوم ده مش جلسة في السجل: مفيش له صف، ومش داخل في أي عدّ ولا متوسط ولا سلسلة في الصفحة دي.'
+          +(why?(' السبب من الملف: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
+      }
+      if(st==="withdrawn"){
+        const t1=gapTime(e.checked_at||e.reported_at||e.first_seen_at);
+        const wt=gapWithdrawTime(e);
+        const t2=gapTime(wt);
+        const sameDay=(gapDay(e.checked_at||e.reported_at||e.first_seen_at)&&gapDay(wt)&&gapDay(e.checked_at||e.reported_at||e.first_seen_at)===gapDay(wt));
+        return '<div class="gapnote">'
+          +'<div class="gnt">جلسة '+(d?iso(day(d)):"—")+': اتسجلت فجوة، وبعدها اتنشرت</div>'
+          +'<div class="gnb">اتسجلت فجوة الساعة '+(t1||"—")+((t2)?('، واتنشرت الساعة '+t2+(sameDay?' نفس اليوم':'')):'')+' — بتوقيت القاهرة. الملاحظة دي مسحوبة، والصف بقى في السجل.'
+          +(why?(' السبب اللي اتسجل وقتها: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
+      }
+      return "";
     }).join("");
   }
   async function loadGaps(){
