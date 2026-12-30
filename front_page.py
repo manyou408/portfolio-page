@@ -68,9 +68,6 @@ LVL = idx["closes"][-1]; PREV = idx["closes"][-2]; CHG = (LVL / PREV - 1) * 100
 STOCKS = len(D("symbols.json"))
 NPAGES = len([f for f in os.listdir(os.path.join(ROOT, "stock")) if f.endswith(".html")]) if os.path.isdir(os.path.join(ROOT, "stock")) else 0
 REC = sig["record"]
-# الخسارة = اللي اتقفل ناقص اللي قفل فوق سعر الدخول. الاتنين من ملف الإشارات، مفيش رقم مخترع.
-LOSSES = max(0, int(REC.get("closed") or 0) - int(REC.get("hits") or 0))
-LESSONS = D("learn.json").get("lessons") or []
 AR_MONTH = {1:"يناير",2:"فبراير",3:"مارس",4:"أبريل",5:"مايو",6:"يونيو",7:"يوليو",8:"أغسطس",9:"سبتمبر",10:"أكتوبر",11:"نوفمبر",12:"ديسمبر"}
 y, m, d = (int(x) for x in ASOF.split("-"))
 SESS = f"{d} {AR_MONTH[m]} {y}"
@@ -129,6 +126,34 @@ def head_from_index():
     return "\n".join(x for x in [(m.group(0) if m else ""), (canon.group(0) if canon else ""), (desc.group(0) if desc else "")] if x)
 
 RANGE = re.compile(r"\((\d[\d.,]*)\s+و\s+(\d[\d.,]*)\)")
+# كل مصطلح على الكارت بيشاور على درسه في learn.html بدل ما يتشرح بين قوسين.
+# الشرح مكانه الدرس، والكارت بيوصّل له. النص الأصلي جاي من signal_card.js زي ما هو،
+# عشان القناة وصورة الكارت ما يتغيروش: التبديل بيحصل وقت كتابة HTML بس.
+CARD_GLOSSES = [
+    ("(الوقف — آخر حد بنستحمله، لو عداه بنخرج)",
+     '، وده <a href="learn.html#track-stop">الوقف</a>'),
+    ("(آخر حد بنستحمله)", ""),
+    ("(منطقة التجميع — السعر الحلو اللي بنشتري منه)",
+     '، يعني <a href="learn.html#track-zone">منطقة التجميع</a>'),
+    ("(الهدف — السعر اللي لو وصله بنبيع ونبقى كسبنا)",
+     '، وده <a href="learn.html#track-target">الهدف</a>'),
+]
+CARD_TERMS = [("منطقة التجميع", "track-zone"), ("الهدف", "track-target"), ("الوقف", "track-stop")]
+
+
+def link_terms(txt):
+    for old, new in CARD_GLOSSES:
+        txt = txt.replace(old, new)
+    for term, anchor in CARD_TERMS:
+        if 'learn.html#' + anchor + '"' in txt:
+            continue
+        i = txt.find(term)
+        if i >= 0:
+            txt = txt[:i] + '<a href="learn.html#' + anchor + '">' + term + '</a>' + txt[i + len(term):]
+    txt = txt.replace(" ،", "،").replace("  ", " ")
+    return txt
+
+
 def fix_range(txt):
     """(139.49 و 147.53) بتطلع مقلوبة في RTL — بنكتبها (من أ لـ ب) جوّه bdi."""
     return RANGE.sub(lambda m: f"(<bdi>من {m.group(1)} لـ {m.group(2)}</bdi>)", txt)
@@ -243,9 +268,6 @@ news_items = sorted(news if isinstance(news, list) else (news.get("items") or []
                     key=lambda t: str(t.get("published_at") or ""), reverse=True)[:4]
 news_rows = "".join(_news_row(t) for t in news_items)
 NEWS_WHEN = _news_when(news_items[0]["published_at"]) if news_items and news_items[0].get("published_at") else SESS
-# لو آخر خبر أقدم من جلسة الأرقام، بنقولها في العنوان بدل ما القارئ يفترض إنه خبر الجلسة.
-_last_news_day = str((news_items[0].get("published_at") if news_items else "") or "")[:10]
-NEWS_LAG = (f" · أقدم من جلسة {SESS}" if _last_news_day and _last_news_day != str(ASOF)[:10] else "")
 
 movers_rows = "".join(
     f'<tr><td class="nm">{html.escape(disp_name(s))} <span class="tk">{ticker(s)}</span></td>'
@@ -377,20 +399,6 @@ td.num{{text-align:left;font-variant-numeric:tabular-nums}}
 footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   font-size:12.5px;color:var(--mut);line-height:1.9}}
 
-/* ---------- أول شاشة ---------- */
-.pitch{{font-size:21px;line-height:1.7;font-weight:700;margin:0 0 16px;letter-spacing:-0.2px}}
-.trust{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 10px}}
-.ts{{border-top:2px solid var(--line);padding-top:8px;text-align:center}}
-.ts b{{display:block;font-size:29px;line-height:1.15;font-variant-numeric:tabular-nums}}
-.ts span{{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.5}}
-.trustnote{{font-size:13px;line-height:1.95;color:var(--mut);margin:0 0 18px}}
-.cta{{display:block;background:var(--ink);color:var(--bg);text-align:center;padding:15px 12px;
-  border-radius:3px;font-size:16px;font-weight:700;text-decoration:none}}
-.ctanote{{font-size:12px;color:var(--mut);text-align:center;margin:8px 0 0}}
-.qtop{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
-.qchg{{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}}
-.qchg .qnote{{display:block;font-size:11.5px;font-weight:400;color:var(--mut);margin-top:-2px}}
-
 /* ---------- الديسكتوب ---------- */
 @media (min-width:900px){{
   .wrap{{padding:0 40px 80px;max-width:880px}}
@@ -408,25 +416,8 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 <body><div class="wrap">
 
 <header>
-  <div class="brand">رادار البورصة<span>البورصة المصرية بلغة تفهمها · مجاني ومن غير إعلانات</span></div>
+  <h1 class="brand">رادار البورصة<span>البورصة المصرية بلغة تفهمها · مجاني ومن غير إعلانات</span></h1>
   <nav>{nav}</nav>
-</header>
-
-<!-- ٠ · أول شاشة: تلات أسئلة، ومفيش حاجة بتنافسهم -->
-<section id="start">
-  <h1 class="pitch">بنقولك تشتري إيه وتبيع إيه في البورصة المصرية كل جلسة، وكل قرار بننشره بيتقفل في سجل مينفعش يتعدل بعد كده.</h1>
-  <div class="trust">
-    <div class="ts"><b class="up">{bd(REC['hits'])}</b><span>قرار قفل بمكسب</span></div>
-    <div class="ts"><b class="dn">{bd(LOSSES)}</b><span>قرار قفل بخسارة</span></div>
-    <div class="ts"><b>{bd(REC['open'])}</b><span>قرار لسه مفتوح</span></div>
-  </div>
-  <p class="trustnote">من {bd(REC['issued'])} قرار نشرناهم من {ar_date(REC['from'])} لـ {ar_date(REC['to'])}: {bd(REC['closed'])} اتقفلوا — {bd(REC['hits'])} كسبوا و{bd(LOSSES)} خسروا. بنكتب الاتنين في نفس السطر، ومفيش قرار بنشيله بعد ما ينشر. المستقبل مش مضمون.</p>
-  <a class="cta" href="learn.html">ابدأ من هنا: إزاي تشتري أول سهم خطوة بخطوة ←</a>
-  <p class="ctanote">{bd(len(LESSONS))} دروس قصيرة، من غير كلام فاضي، تخلصهم في أقل من عشر دقايق.</p>
-</section>
-
-<!-- البحث: تحت أول شاشة -->
-<section id="find">
   <form class="find" action="stocks.html" method="get" role="search">
     <label class="k" for="q">دوّر على سهم</label>
     <div class="findrow">
@@ -436,14 +427,14 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
     </div>
   </form>
   <p class="mut findhint">أو ابدأ من الأسماء اللي نشرنا عليها إشارات: {_watched_links()} · <a href="stocks.html">كل الأسهم</a></p>
-</section>
+</header>
 
 <!-- ١ · أول شاشة: السوق بيعمل إيه النهاردة -->
 <section id="today">
   <p class="k">مؤشر EGX30 · جلسة {SESS}</p>
-  <div class="qtop">
+  <div class="hero">
     <div class="bignum {'dn' if CHG<0 else ('up' if CHG>0 else '')}">{bd(n2(LVL))}</div>
-    <div class="qchg {'dn' if CHG<0 else ('up' if CHG>0 else '')}"><span class="ar">{arrow(CHG)}</span> {bd(pct(CHG))}<span class="qnote">عن الجلسة اللي قبلها</span></div>
+    <div class="bigsub"><span class="{'dn' if CHG<0 else ('up' if CHG>0 else '')}"><span class="ar">{arrow(CHG)}</span> {bd(pct(CHG))}</span><br>عن الجلسة اللي قبلها</div>
   </div>
   {IDX_CHART}
   <p class="chartcap">مؤشر EGX30 من {IDX_FROM} لـ {IDX_TO} · {bd(str(IDX_N))} جلسة عندنا · أعلى {bd(n2(IDX_HI))} · أدنى {bd(n2(IDX_LO))} · آخر إغلاق <b>{bd(n2(LVL))}</b></p>
@@ -454,7 +445,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
     <span><span class="ar">＝</span> <b>{bd(FLAT)}</b> ثابت</span>
     <span>من <b>{bd(N)}</b> سهم</span>
   </div>
-  <p class="mut" style="margin-top:14px">الأرقام من ملف الأسعار بتاريخ {SESS}. آخر جلسة عندنا {SESS}، والبورصة بتفتح من الأحد للخميس.</p>
+  <p class="mut" style="margin-top:14px">الأرقام من ملف الأسعار بتاريخ {SESS}. البورصة بتفتح من الأحد للخميس، والجلسة اللي فاتت عندنا هي آخر جلسة نزل فيها سعر.</p>
 </section>
 
 <!-- ٢ · إشارة آخر جلسة: رقم واحد قوي، وتحته البيانات -->
@@ -471,9 +462,9 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 
   <div class="tier simple">
     <p class="t">بسيط</p>
-    <p>{fix_range(html.escape(BEGIN[1]))}</p>
-    <p>{fix_range(html.escape(BEGIN[3]))}</p>
-    <p>{fix_range(html.escape(BEGIN[4]))}</p>
+    <p>{link_terms(fix_range(html.escape(BEGIN[1])))}</p>
+    <p>{link_terms(fix_range(html.escape(BEGIN[3])))}</p>
+    <p>{link_terms(fix_range(html.escape(BEGIN[4])))}</p>
   </div>
 
   <div class="tier mid">
@@ -527,7 +518,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 
 <!-- ٥ · أخبار: كل خبر بتاريخه، ومش بيتكلم عن جلسة الأرقام -->
 <section id="news">
-  <p class="k">أخبار السوق · آخر خبر {NEWS_WHEN}{NEWS_LAG}</p>
+  <p class="k">أخبار السوق · آخر خبر {NEWS_WHEN}</p>
   <ul class="news">
     {news_rows}
   </ul>
@@ -548,7 +539,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 
 <footer>
   رادار البورصة مجاني ومن غير إعلانات. مفيش توصية بشراء أو بيع، والقرار قرارك.<br>
-  كل رقم في الصفحة دي من ملفات بيانات الموقع نفسها، والصفحة بتتكلم عن <b>جلسة {SESS}</b> — آخر جلسة عندنا. الأرقام مكتوبة جوه الصفحة وقت البناء، مش بتتحمّل بعد كده.
+  كل رقم في الصفحة دي من ملفات بيانات الموقع نفسها، والصفحة بتتكلم عن <b>جلسة {SESS}</b> — آخر جلسة نزل فيها سعر عندنا. الأرقام مكتوبة جوه الصفحة وقت البناء، مش بتتحمّل بعد كده.
   {('<p class="lang"><a href="en/index.html" hreflang="en" lang="en">English</a></p>') if EN_READY else ''}
   <p class="lang"><a href="https://t.me/radarelborsa">قناة تليجرام — نفس الأرقام والنتايج بتوصل هناك كمان</a></p>
 </footer>
