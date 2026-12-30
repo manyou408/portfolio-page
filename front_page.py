@@ -170,7 +170,27 @@ def _watched_links():
 NAV = [("index.html","الرئيسية"),("stocks.html","الأسهم"),("record.html","السجل"),("learn.html","تعلّم")]
 nav = "".join(f'<a href="{h}"{" class=on" if h=="index.html" else ""}>{t}</a>' for h, t in NAV)
 
-news_items = news[:4]
+# أخبار: كل خبر بتاريخه. لو الخبر من نفس جلسة الأرقام بنكتب الوقت بس،
+# ولو من يوم تاني بنكتب اليوم معاه — عشان مفيش سطر بيوعد بتاريخ مش بتاعه.
+def _news_when(iso):
+    y, m, d = (int(x) for x in str(iso)[:10].split("-"))
+    return f"{d} {AR_MONTH[m]} {y}"
+
+
+def _news_row(t):
+    when = str(t.get("published_at") or "")
+    day = _news_when(when) if when else ""
+    clock = when[11:16] if len(when) >= 16 else ""
+    stamp = (f"{day} · {clock}" if str(when)[:10] != ASOF else clock)
+    return (f'<li><a href="{html.escape(t["source_url"])}"><div class="h">{html.escape(t["text"])}</div>'
+            f'<div class="m">{html.escape(t["source_name"])} · {stamp}</div></a></li>')
+
+
+news_items = sorted(news if isinstance(news, list) else (news.get("items") or []),
+                    key=lambda t: str(t.get("published_at") or ""), reverse=True)[:4]
+news_rows = "".join(_news_row(t) for t in news_items)
+NEWS_WHEN = _news_when(news_items[0]["published_at"]) if news_items and news_items[0].get("published_at") else SESS
+
 movers_rows = "".join(
     f'<tr><td class="nm">{html.escape(disp_name(s))} <span class="tk">{ticker(s)}</span></td>'
     f'<td class="num">{bd(n2(v["price"]))}</td>'
@@ -345,9 +365,9 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   <p class="mut" style="margin-top:14px">الأرقام من ملف الأسعار بتاريخ {SESS}. البورصة بتفتح من الأحد للخميس، والجلسة اللي فاتت عندنا هي آخر جلسة نزل فيها سعر.</p>
 </section>
 
-<!-- ٢ · إشارة النهاردة: رقم واحد قوي، وتحته البيانات -->
+<!-- ٢ · إشارة آخر جلسة: رقم واحد قوي، وتحته البيانات -->
 <section id="signal">
-  <p class="k">إشارة النهاردة · من سجل الإشارات</p>
+  <p class="k">إشارة آخر جلسة عندنا · من سجل الإشارات</p>
   <div class="stockhead">
     <h2>{html.escape(card['title'])}</h2>
     <span class="tk">{html.escape(card['symbol'])} · {SESS}</span>
@@ -413,12 +433,13 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   <p class="mut">قايمتنا فيها {bd(STOCKS)} شركة، {bd(NPAGES)} منهم ليهم صفحة، و{bd(N)} عندهم سعر من جلسة {SESS}.</p>
 </section>
 
-<!-- ٥ · أخبار -->
+<!-- ٥ · أخبار: كل خبر بتاريخه، ومش بيتكلم عن جلسة الأرقام -->
 <section id="news">
-  <p class="k">أخبار السوق · {SESS}</p>
+  <p class="k">أخبار السوق · آخر خبر {NEWS_WHEN}</p>
   <ul class="news">
-    {''.join(f'<li><a href="{html.escape(t["source_url"])}"><div class="h">{html.escape(t["text"])}</div><div class="m">{html.escape(t["source_name"])} · {t["published_at"][11:16]}</div></a></li>' for t in news_items)}
+    {news_rows}
   </ul>
+  <p class="mut">الأخبار بتوصل بأوقاتها زي ما نزلت. أرقام السوق فوق من جلسة {SESS}، ولو الجلسة الجديدة نزلت هتتحدث لوحدها.</p>
 </section>
 
 <!-- ٦ · تعلّم -->
