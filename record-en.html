@@ -623,7 +623,6 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     return '<div class="row" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">'
       +'<div class="sym">'+nm+'</div>'+body+'</div>';
   }
-  let html=gapDays+((LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
   /* Days with no session at all: the ledger keeps them in their own array, and the
      page shows them on their own - they never enter a count, an average or a streak.
      If the array is absent nothing renders and the page is exactly as it was. */
@@ -653,6 +652,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
         +(why?(' The reason, from the file: '+esc(why)):'')+'</div></div>';
     }).join("");
   })();
+  let html=gapDays+((LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
   if(led.gap&&typeof led.gap==="object"){
     if(LEVEL!=="beginner") html+='<tr><td><div class="sym">'+esc(day(led.session))+'</div><div class="nm">session existed</div></td>'
       +'<td class="mono" data-l="Session">'+esc(day(led.session))+'</td>'
