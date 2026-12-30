@@ -37,12 +37,13 @@ a:hover{border-bottom-color:var(--ink)}
 .card{background:none;border:0;border-radius:0;padding:0;margin:0 0 40px}
 .card+.card{border-top:1px solid var(--bd);padding-top:26px}
 .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
-/* الأعداد الكبيرة: رقم واحد كبير، والتسمية صغيرة فوقه */
-.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:0 32px;margin:6px 0 4px}
-.counts .stat:first-child{grid-column:1/-1;border-bottom:1px solid var(--bd);padding-bottom:14px;margin-bottom:14px}
-.stat{background:none;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
-.stat b{font-size:52px;font-weight:700;line-height:1.1;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
-.stat span{font-size:13px;color:var(--muted)}
+/* الأعداد: شبكة مضغوطة — عمودين على الموبايل وتلاتة على الشاشة الكبيرة.
+   الرقم في حجم سطر والتسمية تحته، ومفيش رقم بياخد عرض الصفحة كلها. */
+.counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin:12px 0 6px;align-items:start}
+@media (min-width:520px){.counts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.stat{background:none;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.stat b{font-size:27px;font-weight:700;line-height:1.25;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;line-height:1.5;color:var(--muted)}
 .note{color:var(--muted);font-size:13px;margin-top:10px;line-height:1.85}
 .proof{font-size:15px;color:var(--soft)}
 .proof p{margin:0 0 10px}
@@ -65,7 +66,7 @@ a:hover{border-bottom-color:var(--ink)}
 @media (max-width:420px){
   body{font-size:18px}
   h1{font-size:24px}
-  .stat b{font-size:42px}
+  .stat b{font-size:26px}
   .levels{grid-template-columns:1fr}
 }
 /* الصفحة الإنجليزية: الجدول والكلاسات اللي مش موجودة في الصفحة العربية */
@@ -775,41 +776,42 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 });
 
 /* Exclusions read from prices.json: a stock dropped from a session because the report had no
-   acceptable row is named, so the gap is stated rather than silently missing. */
+   acceptable row is named, so the gap is stated rather than silently missing. The session named
+   is the one in the published ledger, so the note cannot date itself to a stale price file. */
 (function(){
-  fetch("prices.json?t="+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
-  .then(function(pr){
+  var get=function(u){ return fetch(u+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}); };
+  Promise.all([get("prices.json"),get("signals_public.json")]).then(function(res){
+    var pr=res[0], sig=res[1];
     if(!pr) return;
     var un=pr.unavailable||{};
     var bad=Object.keys(un).filter(function(k){return un[k]&&un[k].reason==='no_usable_row';});
     if(!bad.length) return;
     var note=document.querySelector('#counts .note'); if(!note) return;
-    note.innerHTML += ' In the '+esc(String(pr.asof||'').slice(0,10))+' session, '
+    var sess=(sig&&sig.asof&&sig.asof.session_date)?String(sig.asof.session_date):String(pr.asof||'');
+    note.innerHTML += ' In the '+esc(sess.slice(0,10))+' session, '
       +bad.map(function(k){return esc(String(k).replace('.CA',''));}).join(' and ')
       +' are excluded: the exchange report carried no acceptable row for them. A stated gap, not a guessed number.';
   });
 })();
 
 
-/* Our latest session against the official index series: if the index has a newer day than
-   prices.json, that session is missing on our side and we say so above the cards.
-   The line removes itself as soon as the prices catch up. */
+/* Our latest session is the one in the published ledger (signals_public.json), not prices.json:
+   a session built from the exchange report is never written into the price file, so this line
+   used to announce a published session as missing. What we state now is the real gap: a session
+   the source has and we have not built yet. */
 (function(){
   var bar=document.getElementById("gapbar"); if(!bar) return;
-  fetch("prices.json?t="+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
-  .then(function(pr){
-    return fetch("index_history.json?t="+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
-      .then(function(ix){
-        var asof=(pr&&pr.asof)? String(pr.asof).slice(0,10) : null;
-        var dates=(ix&&ix.dates&&ix.dates.length)? ix.dates : [];
-        var last=dates.filter(function(d){ return /^\d{4}-\d{2}-\d{2}$/.test(String(d)); }).sort().pop() || null;
-        if(asof && last && last>asof){
-          bar.innerHTML='<p>Our latest session is <span class="mono">'+esc(asof)+'</span> — the session of <span class="mono">'+esc(last)+'</span> is missing at the source, and we are working on it.</p>';
-          bar.style.display="";
-        } else {
-          bar.style.display="none";
-        }
-      });
+  var get=function(u){ return fetch(u+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}); };
+  Promise.all([get("signals_public.json"),get("index_history.json")]).then(function(res){
+    var sig=res[0], ix=res[1];
+    var ours=(sig&&sig.asof&&sig.asof.session_date)? String(sig.asof.session_date).slice(0,10) : null;
+    var dates=(ix&&ix.dates&&ix.dates.length)? ix.dates : [];
+    var last=dates.filter(function(d){ return /^\d{4}-\d{2}-\d{2}$/.test(String(d)); }).sort().pop() || null;
+    if(!ours){ bar.style.display="none"; return; }
+    var txt='<p>Our latest session is <span class="mono">'+esc(ours)+'</span>';
+    if(last && last>ours){ txt+=' — the session of <span class="mono">'+esc(last)+'</span> is not built on our side yet, and we are working on it'; }
+    bar.innerHTML=txt+'.</p>';
+    bar.style.display="";
   }).catch(function(){ bar.style.display="none"; });
 })();
 
@@ -843,3 +845,4 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+
