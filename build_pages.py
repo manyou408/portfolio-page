@@ -142,9 +142,12 @@ class Data:
         self.signals_public = load("signals_public.json") or {}
         self.ledger_sessions, self.ledger_signals = self._ledgers()
         self.card_targets = {}
+        self.card_levels = {}
         for c in (self.signals_public.get("cards") or []):
-            if c.get("symbol") and c.get("target2"):
-                self.card_targets[c["symbol"]] = c["target2"]
+            if c.get("symbol"):
+                if c.get("target2"):
+                    self.card_targets[c["symbol"]] = c["target2"]
+                self.card_levels[c["symbol"]] = c
 
     def _ledgers(self):
         """كل جلسة: بنقرا نسخة التصحيح لو موجودة، زي ما صفحة السجل بتعمل."""
@@ -729,7 +732,20 @@ def stock_page(D, sym):
         ]
         if t2:
             levels.append(("الهدف التاني", n2(t2)))
-        levels.append(("الوقف", n2(last_sig["invalidation"]) if last_sig.get("invalidation") else "—"))
+        _card = D.card_levels.get(sym) or {}
+        # منطقة الوقف من الكارت نفسه — نفس اللي الصفحة الرئيسية بتعرضه.
+        # سطر السجل بيقول مستوى الإبطال الواحد؛ لو مفيش كارت بنرجعله.
+        if _card.get("stop_low") is not None and _card.get("stop_high") is not None:
+            _stop = f'{n2(_card["stop_low"])} – {n2(_card["stop_high"])}'
+        elif last_sig.get("invalidation"):
+            _stop = n2(last_sig["invalidation"])
+        elif _card.get("stop_high") is not None:
+            _stop = n2(_card["stop_high"])
+        elif _card.get("stop_low") is not None:
+            _stop = n2(_card["stop_low"])
+        else:
+            _stop = "—"
+        levels.append(("الوقف", _stop))
 
         if o.get("state") == "closed":
             state_txt = (f"اتقفلت في {ar_date(o.get('date'))} على {n2(o.get('price'))} جنيه، "
@@ -1196,7 +1212,8 @@ def main():
         return
 
     if args.front:
-        write_front(D)
+        import front_page
+        front_page.build()
         return
 
     if args.hubs:
