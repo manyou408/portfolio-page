@@ -378,6 +378,21 @@ def stock_page(D, sym):
     i1y = index_ret_pct(idx_s, st["last_date"], 365) if st else None
     i3m = index_ret_pct(idx_s, st["last_date"], 91) if st else None
 
+    # ---- حجم التداول: بنكتبه بس لو الملف فيه الرقم. غيابه معناه «السطر مش منطبق»،
+    # مش «صفر» — فمفيش شرطة ومفيش صفر.
+    vol_rows = ""
+    if pb:
+        v30, b30 = pb.get("vol_avg_30"), pb.get("vol_bars_30")
+        v90, b90 = pb.get("vol_avg_90"), pb.get("vol_bars_90")
+        if isinstance(v30, (int, float)) and v30 > 0:
+            extra = f" (متوسط {int(b30)} جلسة)" if isinstance(b30, (int, float)) and b30 else ""
+            vol_rows += (f'<div><dt>متوسط حجم التداول — ٣٠ يوم</dt>'
+                         f'<dd class="num">{n0(v30)} سهم{extra}</dd></div>')
+        if isinstance(v90, (int, float)) and v90 > 0:
+            extra = f" (متوسط {int(b90)} جلسة)" if isinstance(b90, (int, float)) and b90 else ""
+            vol_rows += (f'<div><dt>متوسط حجم التداول — ٩٠ يوم</dt>'
+                         f'<dd class="num">{n0(v90)} سهم{extra}</dd></div>')
+
     # ---- الإشارات ----
     sigs = D.signals_for(sym)
     last_sig = sigs[-1] if sigs else None
@@ -498,6 +513,7 @@ def stock_page(D, sym):
     <div><dt>الرمز</dt><dd class="num">{esc(tick)}</dd></div>
     <div><dt>الكود الموحد (ISIN)</dt><dd class="num">{esc(isin)}</dd></div>
     <div><dt>الاسم الرسمي</dt><dd>{esc(official)}</dd></div>
+    {vol_rows}
   </dl>
 </section>
 """)
