@@ -12,6 +12,8 @@ on:
       - index_history.json
       - names.json
       - signals_public.json
+      - news.json
+      - learn.json
       - "ledger/**"
       - build_pages.py
       - front_page.py
