@@ -479,7 +479,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   }
   /* جملتين منفصلتين: وقت الختم اللي مكتوب جوه السجل، ووقت الإثبات اللي الإثبات نفسه بيقوله.
      الاتنين بيتكتبوا، والصفحة مش بتقول إن الإثبات بيثبت وقت الختم. */
-  let curProofTime=null, curProofOk=null;
+  let curProofTime=null, curProofOk=null, curProofState="";
   /* سطر التوقيت بقى قايمة لكل جلسة، وكل سطر بيتقرا من ledger/<session>.proof.json.
      مفيش رقم بلوك مكتوب بإيد هنا، ومفيش رجوع لخريطة قديمة. */
   /* حالة الإثبات لكل جلسة: كل سطر بيتقرا من ledger/<session>.proof.json بس.
@@ -532,7 +532,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(ok===false){
       line+=' والنسخة اللي جنب السجل هنا مش هي اللي الإثبات المنشور بيغطيها (البصمة مختلفة)، فإحنا مش بنعرضها كإثبات.';
     }
-    if(s===day(led.session)){ curProofTime=earliest; curProofOk=ok; }
+    if(s===day(led.session)){ curProofTime=earliest; curProofOk=ok; curProofState=st?String(st.state||""):""; }
     pLines.push('<p><b>'+iso(s)+'</b> — '+line+'</p>');
     /* نسخة التصحيح ليها ختمها المستقل: بيتقرا من ملفها هي، وبيتعرض جنب سطر الجلسة
        عشان القارئ يشوف إن الاتنين مختومين، كل واحد بملفه. */
@@ -547,7 +547,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
         }catch(e){}
       }
       if(rc){
-        if(CORR) CORR.proof=true;
+        if(CORR){ CORR.proof=true; CORR.proofPending=!!(cp&&cp.state==="pending"); }
         const cbl=cp&&cp.state==="anchored"?((cp.block_heights||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
         let cline;
         if(cbl.length){
@@ -574,9 +574,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     ? '<p>الوقت اللي فوق بتاع الأصل. '
       +(curProofTime
         ? 'الإثبات بيّن إن الأصل كان موجود قبل '+curProofTime+'، وده وقت البلوك اللي فيه إثبات الأصل. '
-        : 'مفيش ملف إثبات منشور للأصل لحد دلوقتي، فمفيش وقت بلوك نذكره للأصل. ')
+        : (curProofState==="pending"
+          ? 'الأصل عنده ملف إثبات منشور، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه، فمفيش وقت بلوك نذكره للأصل. '
+          : 'مفيش ملف إثبات منشور للأصل لحد دلوقتي، فمفيش وقت بلوك نذكره للأصل. '))
       +(CORR.proof
-        ? 'والتصحيح اللي الصفوف جاية منه له ملف إثبات جنبه <span class="ltr">'+CORR.file.replace(/\.json$/,".proof.json")+'</span>، ووقته هو اللي يتحسب للصفوف دي. '
+        ? (CORR.proofPending
+          ? 'والتصحيح اللي الصفوف جاية منه له ملف إثبات منشور جنبه <span class="ltr">'+CORR.file.replace(/\.json$/,".proof.json")+'</span>، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه. '
+          : 'والتصحيح اللي الصفوف جاية منه له ملف إثبات جنبه <span class="ltr">'+CORR.file.replace(/\.json$/,".proof.json")+'</span>، ووقته هو اللي يتحسب للصفوف دي. ')
         : 'والتصحيح اللي الصفوف جاية منه مفيش ملف إثبات منشور جنبه لحد دلوقتي، فمفيش وقت بلوك ننسبه للصفوف دي. ')
       +'الاتنين بيتقروا لوحدهم ومش بنخلطهم.</p>'
     : (curProofTime
