@@ -191,6 +191,7 @@ class Data:
                 continue
             dates = raw.get("dates") or raw.get("date") or []
             closes = raw.get("closes") or raw.get("close") or raw.get("prices") or []
+            vols = raw.get("volumes") or raw.get("volume") or []
             pairs = []
             if isinstance(dates, list) and isinstance(closes, list):
                 for d, c in zip(dates, closes):
@@ -201,6 +202,13 @@ class Data:
                     if isinstance(row, (list, tuple)) and len(row) >= 2 and isinstance(row[1], (int, float)) and row[1] > 0:
                         pairs.append((str(row[0])[:10], float(row[1])))
             if len(pairs) >= 30:
+                vol_map = {}
+                if isinstance(vols, list) and len(vols) == len(dates):
+                    for d, v in zip(dates, vols):
+                        if isinstance(v, (int, float)) and v > 0:
+                            vol_map[str(d)[:10]] = float(v)
+                self._volumes_cache = getattr(self, "_volumes_cache", {})
+                self._volumes_cache[sym] = vol_map
                 return sorted(dict(pairs).items()), f"history/{tick}.json"
         dates = self.hist.get("dates") or []
         closes = (self.hist.get("symbols") or {}).get(sym) or []
@@ -409,7 +417,7 @@ def rel_performance(series, index_series, sessions):
             "stock": stock_ret, "index": index_ret, "diff": stock_ret - index_ret}
 
 
-def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None):
+def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None):
     """شارت SVG ثابت: بيتكتب في الـHTML، مش بيترسم بالجافاسكريبت.
     لو المقاطع اتقطعت (فجوة في البيانات) كل مقطع بيتعرض لوحده، فمفيش خط بيعبر شهر ناقص."""
     if segments is None:
@@ -440,6 +448,26 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
     aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} جنيه"
     last_y = y_of(flat[-1][1])
     mid_y = pad_t + ih / 2
+    volume_svg = ""
+    if volumes:
+        # شريط الحجم. لو الجلسات أكتر من اللي يتقري على الشاشة، بنجمع كل مجموعة جلسات
+        # في عمود واحد بجمع أحجامها — عمود أرفع من نص بكسل بيبقى نقطة مش معلومة.
+        MAXBARS = 160
+        buckets = []
+        step = max(1, len(flat) // MAXBARS)
+        for i in range(0, len(flat), step):
+            chunk = flat[i:i + step]
+            total = sum(volumes.get(p[0], 0) or 0 for p in chunk)
+            if total > 0:
+                buckets.append((x_of(chunk[0]), x_of(chunk[-1]), total))
+        vmax = max((b[2] for b in buckets), default=0)
+        if vmax > 0:
+            bars = []
+            for x0, x1, total in buckets:
+                bh = (total / vmax) * (ih * 0.26)
+                bw = max(1.0, x1 - x0)          # مش w — w دي عرض الشارت نفسه
+                bars.append(f'<rect x="{x0:.1f}" y="{pad_t + ih - bh:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="{col}" opacity="0.20"/>')
+            volume_svg = "".join(bars)
     overlay_svg = []
     pos_all = {d: i for i, (d, _) in enumerate(flat)}
     for o in (overlays or []):
@@ -457,7 +485,7 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
         f'<line x1="{pad_l}" y1="{last_y:.1f}" x2="{pad_l+iw}" y2="{last_y:.1f}" '
         f'stroke="{col}" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>'
         f'<circle cx="{x_of(flat[-1]):.1f}" cy="{last_y:.1f}" r="3.4" fill="{col}"/>'
-        + "".join(overlay_svg) +
+        + "".join(overlay_svg) + volume_svg +
         f"</svg>"
     )
 
@@ -757,6 +785,15 @@ def stock_page(D, sym):
     rel_1y = rel_performance(chart_series, idx_series, 250)
     rel_3m = rel_performance(chart_series, idx_series, 63)
     chart_overlays = [{"points": ma50, "colour": "#8a6d1f"}, {"points": ma200, "colour": "#5b5b8a"}]
+    chart_volumes = (getattr(D, "_volumes_cache", {}) or {}).get(sym) or {}
+    chart_svg = svg_chart(chart_series, label=name, segments=chart_segments,
+                          overlays=chart_overlays, volumes=chart_volumes)
+    # فحص الشارت نفسه مش بس إن الصفحة اتبنت: شارت فاضي بيترسم تمام.
+    # عرض الـviewBox لازم يفضل ٣٦٠ (متغير بيتسرق اسمه = شارت مختفي)، ولازم يكون فيه خط واحد على الأقل.
+    assert 'viewBox="0 0 360 140"' in chart_svg, f"{sym}: viewBox غلط في الشارت"
+    assert chart_svg.count("<polyline") >= 1, f"{sym}: الشارت من غير خط"
+    if chart_volumes:
+        assert chart_svg.count("<rect") >= 1, f"{sym}: فيه أحجام ومفيش أعمدة"
     chart_note = ""
     if chart_missing:
         share = chart_missing / max(1, chart_sessions + chart_missing)
@@ -815,8 +852,8 @@ def stock_page(D, sym):
   </div>
   <p class="src">{price_note}</p>
   <div class="chartbox">
-    {svg_chart(chart_series, label=name, segments=chart_segments, overlays=chart_overlays)}
-    <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span></div>
+    {chart_svg}
+    <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
     <div class="readout">{ar_date(chart_series[0][0])} ← {ar_date(chart_series[-1][0])} · {n0(chart_sessions)} جلسة · بين {n2(min(c for _, c in chart_series))} و{n2(max(c for _, c in chart_series))} جنيه · آخر إغلاق <b>{n2(chart_series[-1][1])}</b></div>
         <div class="hintbar">الشارت من {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه. {chart_note}</div>
     <table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
