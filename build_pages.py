@@ -50,7 +50,7 @@ SECTOR_SLUG = {
     "Technology Services": "technology",
     "Industrial Services": "industrial-services",
     "Health Technology": "health-tech",
-    "Communications": "communications",
+    "Communications": "telecom",
     "Non-Energy Minerals": "minerals",
 }
 
@@ -382,16 +382,26 @@ def stock_page(D, sym):
     # مش «صفر» — فمفيش شرطة ومفيش صفر.
     vol_rows = ""
     if pb:
-        v30, b30 = pb.get("vol_avg_30"), pb.get("vol_bars_30")
-        v90, b90 = pb.get("vol_avg_90"), pb.get("vol_bars_90")
-        if isinstance(v30, (int, float)) and v30 > 0:
-            extra = f" (متوسط {int(b30)} جلسة)" if isinstance(b30, (int, float)) and b30 else ""
-            vol_rows += (f'<div><dt>متوسط حجم التداول — ٣٠ يوم</dt>'
-                         f'<dd class="num">{n0(v30)} سهم{extra}</dd></div>')
-        if isinstance(v90, (int, float)) and v90 > 0:
-            extra = f" (متوسط {int(b90)} جلسة)" if isinstance(b90, (int, float)) and b90 else ""
-            vol_rows += (f'<div><dt>متوسط حجم التداول — ٩٠ يوم</dt>'
-                         f'<dd class="num">{n0(v90)} سهم{extra}</dd></div>')
+        # المتوسط على عدد الجلسات اللي فيها رقم حجم، مش على أيام التقويم — والتسمية بتقول كده.
+        # ولو صف السهم نفسه قديم (تاريخه قبل جلسة الملف)، الرقم بيتنسب لجلسة الصف مش للجلسة.
+        row_date = str(pb.get("date") or "")[:10]
+        sess = str(D.prices.get("asof") or "")[:10]
+        stale = bool(row_date and sess and row_date != sess)
+        def vol_row(avg, bars, nbars, word):
+            if not (isinstance(avg, (int, float)) and avg > 0):
+                return ""
+            bits = []
+            if isinstance(bars, (int, float)) and bars:
+                bits.append("محسوب على " + str(int(bars)) + " جلسة فيها حجم")
+            if stale:
+                bits.append("الرقم من جلسة " + ar_date(row_date))
+            tail = (" · " + " · ".join(bits)) if bits else ""
+            return (f'<div><dt>متوسط حجم التداول — آخر {nbars} جلسة</dt>'
+                    f'<dd><span class="num">{n0(avg)}</span> سهم'
+                    + (f'<div class="src">{tail.lstrip(" ·")}</div>' if tail else '')
+                    + '</dd></div>')
+        vol_rows += vol_row(pb.get("vol_avg_30"), pb.get("vol_bars_30"), "٣٠", "")
+        vol_rows += vol_row(pb.get("vol_avg_90"), pb.get("vol_bars_90"), "٩٠", "")
 
     # ---- الإشارات ----
     sigs = D.signals_for(sym)
@@ -601,9 +611,17 @@ def stock_page(D, sym):
 
     # روابط
     peers = [s for s in D.names if (D.names[s].get("sector") == sector) and s != sym]
-    peers.sort(key=lambda s: display_name(D.names[s].get("ar")))
+    peers.sort(key=lambda s: display_name(D.names[s].get("ar"), D.names[s].get("en")))
+    # أقرب ٥ أسهم في نفس القطاع: خطوة تانية للقارئ، ومسار تاني للزاحف.
+    peer_links = []
+    for ps in peers[:5]:
+        ptick = str((D.names[ps] or {}).get("ticker") or "")
+        if re.match(r"^[A-Z0-9]{1,6}$", ptick):
+            peer_links.append(f'<a href="../stock/{ptick}.html">{esc(display_name(D.names[ps].get("ar"), D.names[ps].get("en") or ptick))}</a>')
+    peers_html = ('<p>أسهم قريبة من نفس القطاع: ' + " · ".join(peer_links) + '</p>') if peer_links else ""
     out.append(f"""<section class="card">
   <h2>أسهم تانية في قطاع {esc(sector_ar)}</h2>
+  {peers_html}
   <p><a href="../sector/{sector_slug}.html">كل أسهم قطاع {esc(sector_ar)} بأسعارها</a>
   ({esc(plural(len(peers) + 1, 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} في القطاع).</p>
   <p><a href="../stocks.html">كل أسهم البورصة المصرية</a> · <a href="../record.html">السجل المفتوح</a> ·
@@ -637,9 +655,13 @@ def hub_page(D, built):
         rows.append(f"<tr><td>{nm_html}</td><td class='num'>{esc(tick)}</td>"
                     f"<td class='num'>{price}</td><td class='num {cls}'>{chg}</td>"
                     f"<td class='small'>{esc(date_s)}</td></tr>")
-    title = "أسهم البورصة المصرية — الأسعار والتغيّر | رادار البورصة"
-    desc = (f"جدول كل أسهم البورصة المصرية ({len(order)} سهم) بآخر سعر وتغيّره، بأسمائها العربية، "
-            f"من إغلاق جلسة {ar_date(D.prices.get('asof'))}.")
+    # الرقم لازم يطابق اللي في الجدول: القايمة كلها، والصفحات اللي ليها صفحة سعر.
+    total = len(order)
+    no_page = [display_name(D.names[s].get("ar"), D.names[s].get("en")) for s in order
+               if str((D.names[s] or {}).get("ticker") or "") not in built]
+    title = f"أسهم البورصة المصرية — {total} سهم بأسعارها | رادار البورصة"
+    desc = (f"جدول {total} سهم من أسهم البورصة المصرية بآخر سعر وتغيّره، بأسمائها العربية، "
+            f"من إغلاق جلسة {ar_date(D.prices.get('asof'))}. {len(built)} منهم ليهم صفحة سعر خاصة.")
     ld = breadcrumb_ld([("الرئيسية", SITE), ("كل الأسهم", SITE + "stocks.html")])
     return (head(title, desc, SITE + "stocks.html", ld, css="assets/site.css", depth=0)
             + f"""<nav class="crumbs" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> › <span>كل الأسهم</span></nav>
@@ -647,10 +669,15 @@ def hub_page(D, built):
 <p class="lead">كل الأسهم اللي بنتابعها، بآخر سعر وتغيّره من إغلاق جلسة {esc(ar_date(D.prices.get('asof')))}.
 الجدول ده HTML عادي، بيفتح على أي موبايل ضعيف ومن غير جافاسكريبت.</p>
 <table class="t wide">
-  <caption>{esc(plural(len(order), 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} — الاسم، الرمز، آخر سعر، التغيّر</caption>
+  <caption>{esc(plural(total, 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} — الاسم، الرمز، آخر سعر، التغيّر. {len(built)} منهم ليهم صفحة سعر، والباقي في الجدول بأرقامه من غير صفحة.</caption>
   <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th><th>الجلسة</th></tr></thead>
   <tbody>{''.join(rows)}</tbody>
 </table>
+<h2>الأسهم بالقطاع</h2>
+<p class="lead">كل قطاع في البورصة المصرية وصفحته: الأسعار والتغيّر لكل سهم فيه.</p>
+<ul class="sectors">
+{''.join(f'<li><a href="sector/{SECTOR_SLUG.get(sec, "other")}.html">{esc(sector_label(sec))}</a> <span class="small">({sum(1 for s2 in D.names if D.names[s2].get("sector") == sec)} سهم)</span></li>' for sec in sorted({D.names[s].get("sector") for s in D.names if D.names[s].get("sector")}, key=lambda x: sector_label(x)))}
+</ul>
 """
             + foot().replace('href="../', 'href="'))
 
@@ -740,6 +767,9 @@ table.wide td,table.wide th{font-size:13.5px}
 .sighead{font-size:15px;margin:0 0 8px}
 .steps{padding-inline-start:20px;margin:6px 0}
 .steps li{margin-bottom:10px}
+.sectors{list-style:none;padding:0;margin:6px 0 10px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px}
+.sectors li{background:#101820;border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+.sectors .small{color:var(--muted);font-size:12px}
 .foot{max-width:680px;margin:0 auto;padding:0 14px 40px;color:var(--muted);font-size:12px;line-height:1.8}
 .foot a{color:var(--muted)}
 @media (max-width:420px){h1{font-size:19px}.big{font-size:26px}table.t td,table.t th{padding:6px 3px;font-size:13px}}
@@ -772,8 +802,16 @@ def main():
     if args.hubs:
         built = {f[:-5] for f in os.listdir(os.path.join(ROOT, "stock")) if f.endswith(".html")}
         sectors = sorted({D.names[s].get("sector") for s in D.names if D.names[s].get("sector")})
+        for fn in os.listdir(os.path.join(ROOT, "sector")):
+            if fn.endswith(".html") and fn[:-5] not in {SECTOR_SLUG.get(x, "other") for x in sectors}:
+                os.remove(os.path.join(ROOT, "sector", fn))
+        written = set()
         for sec in sectors:
-            with open(os.path.join(ROOT, "sector", f"{SECTOR_SLUG.get(sec, 'other')}.html"), "w", encoding="utf-8") as f:
+            slug = SECTOR_SLUG.get(sec, "other")
+            if slug in written:
+                continue
+            written.add(slug)
+            with open(os.path.join(ROOT, "sector", f"{slug}.html"), "w", encoding="utf-8") as f:
                 f.write(sector_page(D, sec, built))
         with open(os.path.join(ROOT, "stocks.html"), "w", encoding="utf-8") as f:
             f.write(hub_page(D, built))
@@ -794,12 +832,37 @@ def main():
             f.write(page)
         built.add(tick)
     sectors = sorted({D.names[s].get("sector") for s in D.names if D.names[s].get("sector")})
+    allowed = {SECTOR_SLUG.get(x, "other") for x in sectors}
+    for fn in os.listdir(os.path.join(ROOT, "sector")):
+        if fn.endswith(".html") and fn[:-5] not in allowed:
+            os.remove(os.path.join(ROOT, "sector", fn))
+    written = set()
     for sec in sectors:
-        with open(os.path.join(ROOT, "sector", f"{SECTOR_SLUG.get(sec, 'other')}.html"), "w", encoding="utf-8") as f:
+        slug = SECTOR_SLUG.get(sec, "other")
+        if slug in written:
+            continue
+        written.add(slug)
+        with open(os.path.join(ROOT, "sector", f"{slug}.html"), "w", encoding="utf-8") as f:
             f.write(sector_page(D, sec, built))
     with open(os.path.join(ROOT, "stocks.html"), "w", encoding="utf-8") as f:
         f.write(hub_page(D, built))
-    print(f"كتبت {len(built)} صفحة سهم، و{len(sectors)} صفحة قطاع، وstocks.html")
+    # sitemap.xml من نفس اللي اتكتب دلوقتي — مش من قائمة قديمة.
+    today = D.prices.get("asof") or ""
+    urls = [(SITE, "1.0"), (SITE + "stocks.html", "0.9"), (SITE + "record.html", "0.9")]
+    urls += [(f"{SITE}stock/{t}.html", "0.8") for t in sorted(built)]
+    slugs = sorted({SECTOR_SLUG.get(x, "other") for x in sectors})
+    urls += [(f"{SITE}sector/{sl}.html", "0.6") for sl in slugs]
+    seen, out = set(), []
+    for u, pr in urls:
+        if u in seen:
+            continue
+        seen.add(u)
+        out.append(f"  <url><loc>{u}</loc>" + (f"<lastmod>{today}</lastmod>" if today else "") +
+                   f"<changefreq>daily</changefreq><priority>{pr}</priority></url>")
+    with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                + "\n".join(out) + "\n</urlset>\n")
+    print(f"كتبت {len(built)} صفحة سهم، و{len(sectors)} قطاع، وstocks.html، وsitemap.xml فيه {len(seen)} رابط")
     if skipped:
         print("من غير صفحة (رمز مش محلول): " + ", ".join(skipped))
 
