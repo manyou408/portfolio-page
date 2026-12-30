@@ -1,0 +1,12 @@
+{
+ "anchored_at": null,
+ "block_heights": [],
+ "file_sha256": "97991c3a83a299b63a93041bb98b49fe85793109b1df62736090f6f76f9fd521",
+ "note": "الملف ده اتنشر قبل ما يتختم. مفيش إثبات توقيت متحقق بيغطي البايتات دي على الموقع لحد دلوقتي. الوركفلو اليومي بيختم ملفات السجل، والزوج المتحقق بيتبدّل هنا لما البصمة تتطابق.",
+ "note_en": "Published before it was stamped. No verified timestamp proof covers these bytes on the site yet. The daily workflow stamps the ledger files; this file is replaced by the verified pair once the digest matches.",
+ "proof_sha256": null,
+ "session": "2026-12-30",
+ "stamped_at": null,
+ "stamper": "not stamped yet — no verified .ots for these bytes on the site",
+ "state": "pending"
+}
