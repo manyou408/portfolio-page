@@ -2,6 +2,14 @@ name: build-pages
 
 # بيبني صفحات الأسهم والقطاعات من ملفات البيانات نفسها، ويرفعها.
 # الأرقام بتتكتب في الـHTML هنا، مش بتتجاب بالجافاسكريبت في المتصفح.
+#
+# الحدود (من 2026-12-30): البوت بيكتب الملفات اللي بتيجي من البيانات وبس —
+# stock/ sector/ share/ stocks.html sitemap.xml. ملفين اتنين مابيكتبهمش خلاص:
+# index.html و learn.html. الاتنين بيتولّدوا من قوالب (front_page.py و
+# build_pages.py)، واللي بيغيّر القالب هو اللي بيعيد توليدهم في نفس الكوميت.
+# السبب: البوت بيقرا القالب اللي كان في الريبو أول ما التشغيل بدأ، وبيعيد
+# المحاولة تلات مرات، فتشغيل قديم يقدر يوصل بعد دفعة أحدث ويشيل شغل حد تاني.
+# الملف اللي مصدره اتغيّر في نفس الدفعة مايتولّدش من آلة ممكن تكون شايلة نسخة قديمة.
 
 on:
   push:
@@ -13,11 +21,11 @@ on:
       - names.json
       - signals_public.json
       - news.json
-      - learn.json
       - "ledger/**"
       - build_pages.py
-      - front_page.py
       - signal_size.py
+      # learn.json و front_page.py اتشالوا من القائمة: بقوا بيغيّروا learn.html
+      # و index.html بس، والبوت مابيكتبهمش خلاص.
       - ".github/workflows/build-pages.yml"
   schedule:
     # بعد تحديث البيانات اليومي (15:20 UTC) بفرق نص ساعة
@@ -47,9 +55,9 @@ jobs:
         run: pip install --quiet pillow
 
       - name: Build pages
+        # من غير --front: الصفحة الرئيسية مابتتولّدش هنا خلاص.
         run: |
           python3 build_pages.py --all
-          python3 build_pages.py --front
           python3 build_pages.py --sitemap
 
       - name: Commit the generated pages
@@ -57,7 +65,10 @@ jobs:
           set -e
           git config user.name "radar-pages-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stock sector share stocks.html sitemap.xml index.html learn.html assets/site.css assets/chart.js
+          # learn.html بيتولّد جوّه --all، وبنرجّعه لنسخة الريبو بدل ما نرفعه.
+          # نفس الحكاية لأي أصل بيتولّد من قالب: مش من شغل البوت.
+          git checkout -- index.html learn.html assets/site.css assets/chart.js 2>/dev/null || true
+          git add stock sector share stocks.html sitemap.xml
           if git diff --cached --quiet; then
             echo "no change in the generated pages"
             exit 0
