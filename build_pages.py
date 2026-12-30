@@ -141,6 +141,7 @@ class Data:
         self.names = (load("names.json") or {}).get("names", {})
         self.idx = load("index_history.json") or {}
         self.signals_public = load("signals_public.json") or {}
+        self.learn = load("learn.json") or {}
         self.ledger_sessions, self.ledger_signals = self._ledgers()
         self.card_targets = {}
         self.card_levels = {}
@@ -338,6 +339,7 @@ def _font(size, bold=False):
     return ImageFont.truetype(os.path.join(ROOT, "fonts", name), size)
 
 
+EN_BRAND = "Radar El Borsa"   # الاسم الإنجليزي للبراند. مش "EGX Radar" — ده اسم حد تاني.
 TG_URL = "https://t.me/radarelborsa"
 TG_HANDLE = "t.me/radarelborsa"
 
@@ -394,8 +396,10 @@ def share_card(path, title, price_txt=None, pct_txt=None, sub=None, series=None,
     return True
 
 
-def share_card_en(path, title, sub=None, foot="EGX Radar · " + TG_HANDLE):
+def share_card_en(path, title, sub=None, foot=None):
     """نفس قالب كارت المشاركة، بالإنجليزي ومن الشمال، لصفحة السجل الإنجليزية."""
+    if foot is None:
+        foot = EN_BRAND + " · " + TG_HANDLE
     try:
         from PIL import Image, ImageDraw
     except Exception as e:
@@ -405,7 +409,7 @@ def share_card_en(path, title, sub=None, foot="EGX Radar · " + TG_HANDLE):
     d = ImageDraw.Draw(img)
     d.rounded_rectangle([24, 24, SHARE_W - 24, SHARE_H - 24], radius=28, outline=(36, 44, 54), width=2)
     d.rectangle([24, 24, SHARE_W - 24, 34], fill=(76, 154, 255))
-    d.text((60, 70), "EGX Radar", font=_font(34, True), fill=INK, anchor="la")
+    d.text((60, 70), EN_BRAND, font=_font(34, True), fill=INK, anchor="la")
     d.text((60, 118), "The Egyptian market, in plain words", font=_font(24), fill=MUTED, anchor="la")
     size = 62 if len(title) <= 26 else (52 if len(title) <= 34 else 44)
     d.text((60, 230), title, font=_font(size, True), fill=INK, anchor="la")
@@ -478,7 +482,7 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 <meta name="twitter:title" content="{esc(og_title or title)}">
 <meta name="twitter:description" content="{esc(og_desc or desc)}">
 <meta name="twitter:image" content="{esc(og_image)}">
-<link rel="stylesheet" href="{css}">
+{('<link rel="stylesheet" href="' + css + '">') if css else ''}
 {extra_ld}
 </head>
 <body>
@@ -866,6 +870,138 @@ FIND_SCRIPT = """<script>
   if (inp) inp.value = q;
 })();
 </script>"""
+
+
+
+# ---------- learn.html: التعلّم من الأول ----------
+# المحتوى من learn.json نفسه. الأمثلة اللي فيها أرقام محفظة ({qty} و{weight} و{vol} ...)
+# مابتتكتبش هنا لأنها أرقام محفظة حد، ومش من حقنا نخترعها: بنسيب الجملة العامة
+# وبنقول الأرقام بتتحسب فين. كل رقم بيتطبع هنا موجود في ملفات الموقع.
+LEARN_OVERRIDES = {
+    ("weight", 1): "قيمتهم، ونسبة كل سهم من إجمالي فلوسك، بتتحسب على الأسهم اللي عندك انت في صفحة محفظتي.",
+    ("vol", 1): "الرقم ده لكل سهم في صفحته، وبيتقاس على آخر سنتين من التغيّر اليومي.",
+    ("dd", 1): "أقصى تراجع لكل سهم مكتوب في صفحته، محسوب من قمة لأقل نقطة بعدها.",
+    ("beta", 1): "بيتا كل سهم مكتوبة في صفحته، وبتتقاس على خط سوق متوسط متساوي الأوزان، مش على مؤشر EGX30.",
+    ("orders", 1): "أمر محدد بسعر تحدده انت: مش بيتنفّذ غير لو السوق وصله أو جاب أحسن منه.",
+}
+
+
+def bd(v):
+    return f"<bdi>{v}</bdi>"
+
+
+def fix_range_html(txt):
+    """نفس قاعدة المدى: (أ و ب) بتطلع مقلوبة في RTL — بنكتبها (من أ لـ ب)."""
+    import re as _re
+    return _re.sub(r"\((\d[\d.,]*)\s+و\s+(\d[\d.,]*)\)", r"(<bdi>من \1 لـ \2</bdi>)", txt)
+
+
+LEARN_CSS = """@font-face{font-family:'Noto Naskh Arabic';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/naskh-400.woff2) format('woff2')}
+@font-face{font-family:'Noto Naskh Arabic';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/naskh-700.woff2) format('woff2')}
+:root{--bg:#faf8f4;--ink:#14110d;--mut:#6f6659;--line:#e2dbcd;--card:#fffdf9}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Naskh Arabic',serif;font-size:19px;line-height:1.95}
+.wrap{max-width:680px;margin:0 auto;padding:22px 18px 64px}
+a{color:inherit}
+.crumbs{font-size:14px;color:var(--mut);margin-bottom:18px}
+.crumbs a{color:var(--mut)}
+h1{font-size:30px;line-height:1.45;margin:6px 0 10px}
+h2{font-size:23px;line-height:1.5;margin:0 0 10px}
+.lead{font-size:19px;color:var(--ink);margin:0 0 6px}
+.mut{color:var(--mut);font-size:15px;margin:0 0 4px}
+.k{font-size:12.5px;color:var(--mut);letter-spacing:0;margin:0}
+.lesson{margin:0 0 46px}
+.lesson p{margin:0 0 12px}
+.glossary{margin-top:10px}
+.glossary dl{margin:0}
+.term{border-top:1px solid var(--line);padding:18px 0}
+.term dt{font-weight:700;font-size:20px}
+.term dt span{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+.term dd{margin:8px 0 0;font-size:17px;color:var(--ink)}
+.term dd p{margin:0 0 8px}
+.links{margin-top:40px;border-top:1px solid var(--line);padding-top:18px}
+.links p{margin:0;font-size:17px}
+footer{margin-top:44px;border-top:1px solid var(--line);padding-top:18px;font-size:14px;color:var(--mut);line-height:1.9}
+"""
+
+
+def learn_page(D):
+    """learn.html — شرح المصطلحات والدروس من learn.json، بنفس خط الصفحة الرئيسية."""
+    learn = D.learn or {}
+    terms = learn.get("terms") or []
+    lessons = learn.get("lessons") or []
+    sess = ar_date(D.prices.get("asof"))
+    ex_sym, ex_price, ex_pct = None, None, None
+    for c in (D.signals_public.get("cards") or []):
+        sym = c.get("symbol")
+        pb = D.price_block(sym) if sym else None
+        if pb:
+            ex_sym = sym
+            ex_price, ex_pct = pb["price"], pb.get("pct")
+            break
+    ex_tick = (D.names.get(ex_sym) or {}).get("ticker") if ex_sym else None
+    ex_name = display_name((D.names.get(ex_sym) or {}).get("ar"), (D.names.get(ex_sym) or {}).get("en")) if ex_sym else ""
+
+    def fill(text, lid, idx):
+        if (lid, idx) in LEARN_OVERRIDES:
+            return LEARN_OVERRIDES[(lid, idx)]
+        out = text.replace("{session}", sess)
+        if ex_sym:
+            out = out.replace("{name}", ex_name).replace("{price}", n2(ex_price)).replace("{pct}", pct(ex_pct))
+        if "{" in out:          # أي رقم محفظة لسه placeholder → مش بنطبع جملة فيها قوس فاضي
+            return None
+        return out
+
+    lesson_html = []
+    for li, les in enumerate(lessons, 1):
+        steps = []
+        for si, st in enumerate(les.get("steps") or []):
+            filled = fill(st, les.get("id"), si)
+            if filled:
+                steps.append(f"<p>{fix_range_html(esc(filled))}</p>")
+        lesson_html.append(f"""<section class="lesson">
+      <p class="k">الدرس {bd(str(li))} من {bd(str(len(lessons)))}</p>
+      <h2>{esc(les.get('title'))}</h2>
+      {''.join(steps)}
+    </section>""")
+
+    term_html = "".join(
+        f"""<div class="term"><dt>{esc(t.get('ar'))}<span>{esc(t.get('en') or '')}</span></dt>
+      <dd><p>{fix_range_html(esc(t.get('s1') or ''))}</p>{('<p>' + fix_range_html(esc(t.get('s2'))) + '</p>') if t.get('s2') else ''}</dd></div>"""
+        for t in terms)
+
+    title = "تعلّم البورصة من الأول — المصطلحات والدروس | رادار البورصة"
+    desc = ("شرح بالعربي لكل مصطلح في الموقع: منطقة التجميع، الهدف، الوقف، التقلّب، أقصى تراجع، بيتا، "
+            f"وأمر السوق وأمر محدد. من غير نصايح، والأرقام من جلسة {sess}.")
+    ld = breadcrumb_ld([("الرئيسية", SITE), ("تعلّم", SITE + "learn.html")])
+    example = (f'<p class="mut">الأمثلة الرقمية على سهم {esc(ex_name)} ({esc(ex_tick)}) '
+               f'بآخر سعر {bd(n2(ex_price))} جنيه في جلسة {esc(sess)}.</p>') if ex_sym else ""
+    return (head(title, desc, SITE + "learn.html", ld, css="", depth=0,
+                 og_title="تعلّم البورصة من الأول — رادار البورصة", og_desc=desc,
+                 og_image=SITE + "share/home.png")
+            + f"""<style>
+{LEARN_CSS}
+</style></head><body><div class="wrap">
+<nav class="crumbs" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> › <span>تعلّم</span></nav>
+<h1>تعلّم من الأول، مصطلح ورا مصطلح</h1>
+<p class="lead">مفيش نصايح هنا. كل درس بيشرح حاجة واحدة، وكل مصطلح في الموقع مشروح في مكانه كمان.
+لو لقيت كلمة مش فاهمها وانت بتقرا صفحة سهم، ارجع هنا.</p>
+{example}
+{''.join(lesson_html)}
+<section class="glossary">
+  <h2>المصطلحات</h2>
+  <dl>{term_html}</dl>
+</section>
+<section class="links">
+  <h2>بعد ما تقرا</h2>
+  <p><a href="stocks.html">قايمة الأسهم</a> · <a href="record.html">السجل المفتوح</a> · <a href="index.html">الصفحة الرئيسية</a></p>
+</section>
+<footer>
+  رادار البورصة مجاني ومن غير إعلانات. مفيش توصية بشراء أو بيع، والقرار قرارك.<br>
+  الأرقام في الأمثلة من ملفات بيانات الموقع نفسها، والصفحة بتتكلم عن <b>جلسة {esc(sess)}</b>.
+</footer>
+</div></body></html>""")
 
 
 def hub_page(D, built):
@@ -1266,7 +1402,8 @@ def write_sitemap():
     sector_files = sorted(f for f in os.listdir(os.path.join(ROOT, "sector")) if f.endswith(".html"))
     urls = [(SITE, "1.0", "index.html"),
             (SITE + "stocks.html", "0.9", "stocks.html"),
-            (SITE + "record.html", "0.9", "record.html")]
+            (SITE + "record.html", "0.9", "record.html"),
+            (SITE + "learn.html", "0.7", "learn.html")]
     urls += [(f"{SITE}stock/{f}", "0.8", f"stock/{f}") for f in stock_files]
     urls += [(f"{SITE}sector/{f}", "0.6", f"sector/{f}") for f in sector_files]
     seen, out, dates = set(), [], {}
@@ -1367,6 +1504,8 @@ def main():
             f.write(sector_page(D, sec, built))
     with open(os.path.join(ROOT, "stocks.html"), "w", encoding="utf-8") as f:
         f.write(hub_page(D, built))
+    with open(os.path.join(ROOT, "learn.html"), "w", encoding="utf-8") as f:
+        f.write(learn_page(D))
     make_share_images(D, built)
     print(f"كتبت {len(built)} صفحة سهم، و{len(sectors)} قطاع، وstocks.html")
     if skipped:

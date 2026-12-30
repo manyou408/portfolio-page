@@ -167,7 +167,7 @@ def _watched_links():
         out.append(f'<a href="stock/{html.escape(t)}.html">{html.escape(label)}</a>')
     return " · ".join(out)
 
-NAV = [("index.html","الرئيسية"),("stocks.html","الأسهم"),("record.html","السجل")]
+NAV = [("index.html","الرئيسية"),("stocks.html","الأسهم"),("record.html","السجل"),("learn.html","تعلّم")]
 nav = "".join(f'<a href="{h}"{" class=on" if h=="index.html" else ""}>{t}</a>' for h, t in NAV)
 
 news_items = news[:4]
@@ -427,7 +427,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   <h2>مش لازم تفهم كل حاجة عشان تبدأ</h2>
   <p class="lead">كل مصطلح في الموقع مشروح في مكانه: افتح صفحة أي سهم وهتلاقي جنب كل رقم تفسيره هو معناه إيه. ولو حبيت تشوف إيه اللي حصل للإشارات اللي فاتت، السجل قدامك بالكامل.</p>
   <div class="links">
-    <a href="stock/COMI.html">مثال: صفحة سهم ←</a>
+    <a href="learn.html">تعلّم من الأول ←</a>
     <a href="record.html">السجل كامل ←</a>
     <a href="stocks.html">قائمة الأسهم ←</a>
   </div>
