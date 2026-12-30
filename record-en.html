@@ -89,6 +89,7 @@ p:last-child{margin:0}
     <p><b>hold</b> — if you already own it, keep it; if you do not, do not buy in. Nothing to do.</p>
     <p><b>stop</b> — the stop sits 8% below the entry price: if the stock falls 8% from where we got in, we are out, no waiting. The 8% is measured from the entry price, not from the top of the buy zone.</p>
     <p><b>Update 27 December 2026 — the stop basis:</b> it is now a fixed 8% below the entry price for every row. In the 24 December session, 12 of 170 rows were computed under the earlier 2x ATR rule and the other 158 under the 8%; those rows are left exactly as published, and the change applies from the next session.</p>
+    <p><b>Update 30 December 2026 — the buy cap and the accounting horizon:</b> from the first session built after this date, at most two new buy calls are issued per session, and every new call is scored over 20 sessions. Rows published before that keep the 5-session horizon they were published with; nothing is re-scored against a rule that did not exist when it was published. Calls above the cap are recorded as WAIT with a written reason, and every post says how many candidates fell below the bar. That is why the table shows rows marked "5-session horizon" and rows marked "20-session horizon": both are correct, and the difference is the date they were published.</p>
   </div>
 
   <div class="card" id="seal" hidden></div>
@@ -616,7 +617,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(a==="SELL") out='<span class="open">sell - a short position</span>';
     else if(a!=="BUY") out='<span class="open">decision only — not a position</span>';
     else if(ret==null) out='<span class="open">still open</span>'+((s.outcome&&s.outcome.why)?'<div class="nm" style="margin-top:3px">not scored yet: no usable price for its exit</div>':'');
-    else out='<span class="'+(ret>=0?"pos":"neg")+' mono">'+(ret>=0?"+":"")+num(ret)+'%</span>';
+    else out='<span class="'+(ret>=0?"pos":"neg")+' mono">'+(ret>=0?"+":"")+num(ret)+'%</span>'+((s.outcome&&s.outcome.horizon)?(' · '+(String(s.outcome.horizon).replace("d","")==="20"?"20-session horizon":"5-session horizon")):'');
     const wl=withdrawLine(s);
     const recTag=(a!=="BUY")?'' : (wl? '<div class="nm" style="margin-top:3px">'+wl+'</div>'
       : (hasPub(s)? '' : '<div class="nm" style="margin-top:3px">reconstructed from the internal record — no recorded publication time</div>'));
