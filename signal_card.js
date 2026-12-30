@@ -163,8 +163,13 @@
     if (!hit) return null;
     const rank = num(hit.rank), score = num(hit.score);
     if (rank === null || score === null) return null;
-    /* M = عدد إشارات الجلسة اللي ليها نتيجة، مش عدد الكروت — الكروت أول الترتيب بس. */
-    const scored = signals.filter(function (x) { return x && num(x.score) !== null; }).length;
+    /* M = عدد إشارات الجلسة نفسها اللي ليها نتيجة، مش كل الإشارات المفتوحة.
+       الجلسة بتتاخد من الكارت نفسه، عشان الرقم يبقى عن الجلسة اللي بيتكلم عنها. */
+    const day = function (x) { return String((x && (x.issue_date || x.issued || x.date || x.session_date)) || "").slice(0, 10); };
+    const cardDay = day(c);
+    const scored = signals.filter(function (x) {
+      return x && num(x.score) !== null && (!cardDay || day(x) === cardDay);
+    }).length;
     if (!scored) return null;
     return "ترتيب الإشارة: " + rank + " من " + scored;
   }
@@ -408,7 +413,7 @@
   function expertLines(b) {
     const out = [];
     const bits = [];
-    if (b.rank) bits.push("الإشارة " + String(b.rank).replace("ترتيب الإشارة: ", "رقم ") + " في ترتيب الجلسة");
+    if (b.rank) bits.push(String(b.rank).replace("ترتيب الإشارة: ", "الإشارة رقم ") + " في ترتيب الجلسة");
     /* الهدف ونسبة الوقف موجودين في الكارت؛ الخبير بياخد اللي مش موجود. */
     if (b.score !== null && b.score !== undefined) bits.push("ثقة الموديل " + b.score + " من 100 وقت الإصدار");
     if (bits.length) out.push("للمتخصصين: " + bits.join(" · ") + ".");
