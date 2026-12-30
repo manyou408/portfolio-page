@@ -1,9 +1,9 @@
 [
  {
   "date": "2026-12-29",
-  "state": "no_session",
+  "state": "withdrawn",
   "checked_at": "2026-12-30T05:49:00+00:00",
-  "reason": "المصدر السعري بيرجّع شمعة للجلسة بإغلاق وفوليوم فاضيين، ومصدر التقرير الرسمي بيرفض الرنر",
+  "reason": "اتسحبت: المصدر نزّل جلسة 2026-12-29 في نفس اليوم (البيانات ظهرت في إعادة بناء 10:44)، والجلسة اتبنت واتنشرت. السبب الأصلي كان إن المصدر رجّع شمعة بإغلاق null وفوليوم null، وتقرير البورصة الرسمي بيرفض الرنر — الفجوة بتتسحب، مش بتتصحح.",
   "evidence": {
    "sampled_symbols": [
     "COMI.CA",
@@ -19,6 +19,7 @@
    "rebuild_run": "https://github.com/manyou408/egx30/actions/runs/52697463595",
    "rebuild_error": "تنزيل تقرير البورصة فشل بعد ٣ محاولات — RemoteDisconnected"
   },
-  "reason_en": "The price source returned a session bar with an empty close and empty volume, and the official report source refuses the runner."
+  "reason_en": "Withdrawn: the source published the 29 December session later the same day (its data appeared in the 10:44 rebuild), and the session was built and published. The original reason was that the source returned a bar with a null close and null volume and the official EGX report refuses the runner. The gap is withdrawn, not corrected.",
+  "withdrawn_at": "2026-12-30T11:09:00+02:00"
  }
 ]
