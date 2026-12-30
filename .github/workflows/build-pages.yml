@@ -39,6 +39,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install the image library for share cards
+        run: pip install --quiet pillow
+
       - name: Build pages
         run: |
           python3 build_pages.py --all
@@ -49,7 +52,7 @@ jobs:
           set -e
           git config user.name "radar-pages-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add stock sector stocks.html sitemap.xml index.html assets/site.css assets/chart.js
+          git add stock sector share stocks.html sitemap.xml index.html assets/site.css assets/chart.js
           if git diff --cached --quiet; then
             echo "no change in the generated pages"
             exit 0
