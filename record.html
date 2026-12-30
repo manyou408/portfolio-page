@@ -73,6 +73,8 @@ h2{font-size:16px;margin:0 0 8px}
 
   <div class="card counts" id="counts">…</div>
 
+  <div class="card" id="pf" hidden></div>
+
   <div class="card" id="keybox" style="font-size:13.5px;line-height:1.95">
     <b>إزاي تقرا القرارات:</b>
     <div>شراء — دي الفرصة اللي بنشوفها، ومنطقة الدخول هي اللي بنشتري منها لو نزل عندها.</div>
@@ -98,7 +100,6 @@ h2{font-size:16px;margin:0 0 8px}
     <p>محدش بيدفع لنا. مفيش وسيط بيدفع لنا عمولة، ومفيش شركة ولا صندوق بيدفع عشان اسمه يظهر على الصفحة، وإحنا مش بناخد فلوس من حد النهاردة. لو ده اتغير في يوم، هيتكتب هنا بنفس حجم الخط ده، مش في سطر صغير في الآخر.</p>
     <p>الأسعار: إغلاق جلسة يومي من Yahoo Finance، يعني مش سعر لحظي. كل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منها.</p>
     <p>الأسعار جاية من مصدر مجاني طرف تالت، وبيحصل إنه يفقد جلسة تداول كاملة: مفيش إغلاقات للأسهم كلها، وأحياناً بتفضل ناقصة للأبد. لما ده يحصل بنسجّل الجلسة في السجل كفجوة — اليوم اتداول فعلاً، وإحنا معندناش أسعاره، ومش بنملا الرقم ومش بنشيل اليوم من السجل.</p>
-    <p>المحفظة الورقية مش منشورة. بنعرض الإشارة ومستوياتها ونتيجتها، ومش بنقول لحد يشتري إيه.</p>
     <p>السجل ده مش بنعدله بعد الختم: القرار بيفضل بتاريخه زي ما اتسجل، والنتيجة بتتضاف عليه. مفيش قرار بيتشال عشان خسر.</p>
     <p>وده مش نصيحة استثمارية ولا توصية شخصية. القرار قرارك.</p>
   </div>
@@ -713,6 +714,34 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   }).catch(function(){ bar.style.display="none"; });
 })();
 
+</script>
+<script>
+/* المحفظة الورقية: الأرقام من portfolio_public.json المنشور على نفس الموقع.
+   مفيش رقم بيتكتب بالإيد، ولو الملف مش موجود البلوك بيفضل مخفي. */
+(function(){
+  var box=document.getElementById("pf"); if(!box) return;
+  fetch("portfolio_public.json?ts="+Date.now(),{cache:"no-store"})
+    .then(function(r){ return r.ok? r.json(): null; }).catch(function(){ return null; })
+    .then(function(d){
+      if(!d) return;
+      var n=function(v){ var x=parseFloat(v); return isFinite(x)?x:null; };
+      var eq=n(d.equity_now), st=n(d.capital_start);
+      if(eq===null||st===null||!st) return;
+      var pos=Array.isArray(d.open_positions)? d.open_positions.length : n(d.open_positions);
+      var pct=n(d.return_pct); if(pct===null) pct=(eq/st-1)*100;
+      var f2=function(v){ return Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); };
+      var asof=String((d.asof&&(d.asof.session_date||d.asof))||"");
+      box.innerHTML='<h2>المحفظة الورقية</h2>'
+        +'<div class="levels">'
+        +'<div>القيمة دلوقتي: <b class="ltr">'+f2(eq)+'</b> جنيه</div>'
+        +'<div>من '+f2(st)+': <b class="ltr">'+(pct>=0?"+":"")+pct.toFixed(2)+'%</b></div>'
+        +'<div>مراكز مفتوحة: <b class="ltr">'+(pos===null?"—":pos)+'</b></div>'
+        +'</div>'
+        +'<div class="src">'+String(d.label||"محاكاة بفلوس وهمية — مش نصيحة ولا توصية شراء أو بيع.").replace(/[<>&]/g,"")
+        +' الأرقام من ملف المحفظة المنشور'+(asof? '، وآخر جلسة '+asof : '')+'.</div>';
+      box.hidden=false;
+    });
+})();
 </script>
 </body>
 </html>
