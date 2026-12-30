@@ -298,7 +298,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       const o=byId[String(s.id)];
       if(o&&JSON.stringify(o)!==JSON.stringify(s)) changed[String(s.id)]={from:o,to:s};
     });
-    CORR={file:"ledger/"+String(corr.doc.session||led.session||"")+".c"+corr.n+".json", reason:String(corr.doc.correction_reason||""), changed:changed};
+    CORR={file:"ledger/"+String(corr.doc.session||led.session||"")+".c"+corr.n+".json", reason:String(corr.doc.correction_reason||""), changed:changed,
+          reasonEn:String(corr.doc.correction_reason_en||"")};
   }
   function corrDiff(chg){
     const f=function(v){ return v===undefined||v===null? "-" : num(v); };
@@ -332,7 +333,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const cNote=$("correction");
   if(cNote){
     if(led.__correction || CORR){
-      const rsn=String((CORR&&CORR.reason)||led.correction_reason||"corrected after the seal").replace(/[.\s]+$/,'');
+      /* English page never prints the Arabic reason: it reads correction_reason_en when the
+         workflow writes it, and otherwise uses the English wording approved for this correction. */
+      const EN_REASON_FALLBACK="This session was corrected: a sell's return had been computed as the price move rather than the position result, so a sell whose price rose showed a gain, and horizon closures carried no hit verdict. Decisions are unchanged; only the calculation was fixed.";
+      const rsn=String((CORR&&CORR.reasonEn)||EN_REASON_FALLBACK).replace(/[.\s]+$/,'');
       cNote.innerHTML="<b>Correction copy.</b> "+rsn+". "+
         " The original stays published and sealed on its own; this is what the table above reads."+
         ((CORR&&Object.keys(CORR.changed||{}).length)?(" The rows that changed are marked \u201ccorrected\u201d in the table."):"");
@@ -754,11 +758,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&(s.outcome.basis||s.outcome.entry_used!=null))? '<div class="nm" style="margin-top:3px">'+(s.outcome.basis?('scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")):'')+((s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?((s.outcome.basis?' - ':'')+'the sum: '+sumNum(s.outcome.exit_used)+' \u00f7 '+sumNum(s.outcome.entry_used)):'')+'</div>':'')+recTag+((CORR&&CORR.changed[String(s.id)])? '<div class="nm" style="margin-top:3px">corrected - '+esc(corrDiff(CORR.changed[String(s.id)]))+'</div>':'')+((a==="SELL")? '<div class="nm" style="margin-top:3px">A sell means we expect the price to fall: we sell first and buy back lower, and the stop sits above the entry - if the price rises to it, the idea is wrong and we are out.</div>':((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':''))+'</td></tr>';
   }).join("");
   html+=(LEVEL==="beginner")? '</div>' : '</tbody></table>';
-  const corrBar=CORR? ('<div class="card" style="margin:0 0 12px;font-size:15px;line-height:1.9">'
-    +'<b>This session was corrected.</b> The page reads the correction file <span class="mono">'+esc(CORR.file)+'</span> instead of the original. '
-    +'The reason is the one written in the file itself: "'+esc(CORR.reason)+'". '
-    +'The sealed original is untouched, and the seal times above describe the original.</div>') : '';
-  $("rows").innerHTML=corrBar+((LEVEL==="beginner")? enCourse()+enReadCard()+enTerms() : '')+html;
+  /* The correction note is shown once, in #correction above the table - not here as well. */
+  $("rows").innerHTML=((LEVEL==="beginner")? enCourse()+enReadCard()+enTerms() : '')+html;
   applyGaps();
   paintBtns();
   /* Switching level re-renders the same data at the new depth; the choice is already in localStorage. */
