@@ -281,6 +281,27 @@ class Data:
             if prev is None or str(r.get("built_at") or "") >= str(prev.get("built_at") or ""):
                 by_id[k] = r
         rows = list(by_id.values())
+        # إشارة أحدث من اللي في السجل المختوم (الـpipeline بينشرها في signals_public.json
+        # قبل ما يبني ملف السجل): بنعرضها هي، عشان الصفحة والرئيسية يقولوا نفس الرقم.
+        for s in (self.signals_public.get("signals") or []):
+            if str(s.get("symbol")) != sym:
+                continue
+            day = str(s.get("issue_date") or s.get("issued") or s.get("date") or "")[:10]
+            if not day:
+                continue
+            newest = max((str(r.get("session") or "")[:10] for r in rows), default="")
+            if day > newest:
+                rows.append({
+                    "id": f"{day}-{sym}-published", "symbol": sym, "session": day,
+                    "action": s.get("action"),
+                    "price": s.get("issue_price") or s.get("price"),
+                    "issue_price": s.get("issue_price") or s.get("price"),
+                    "entry_low": s.get("entry_low"), "entry_high": s.get("entry_high"),
+                    "target1": s.get("target1"), "target2": s.get("target2"),
+                    "stop_low": s.get("stop_low"), "stop_high": s.get("stop_high"),
+                    "score": s.get("score"), "rank": s.get("rank"),
+                    "built_at": day, "source": "signals_public",
+                })
         rows.sort(key=lambda r: str(r.get("session") or ""))
         return rows
 
@@ -700,7 +721,7 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 
 
 def foot():
-    return """</main>
+    return f"""</main>
 <footer class="foot">
   <p>الأرقام من ملفات الموقع نفسه: إغلاقات الجلسات، وقرارات السجل المختوم، وأسماء الشركات من قائمة البورصة.
   مفيش رقم هنا متحسوب بالتقدير.</p>
