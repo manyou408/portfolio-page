@@ -586,18 +586,20 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     return typeof r==="string"?r:"";
   }
   let gapDays="";
-  function gapTime(x){
-    if(!x) return "";
-    const d=new Date(String(x));
-    if(isNaN(d.getTime())) return String(x);
-    try{ return d.toLocaleString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"Africa/Cairo"}); }
-    catch(e){ return String(x); }
-  }
-  function gapDay(x){
+  function gapDayKey(x){
     const d=new Date(String(x||""));
     if(isNaN(d.getTime())) return "";
-    try{ return d.toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Africa/Cairo"}); }
+    try{ return new Intl.DateTimeFormat("en-GB",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Africa/Cairo"}).format(d); }
     catch(e){ return ""; }
+  }
+  function gapMoment(x){
+    const d=new Date(String(x||""));
+    if(isNaN(d.getTime())) return "";
+    try{
+      const ds=d.toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Cairo"});
+      const ts=d.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Africa/Cairo"});
+      return ds+" الساعة "+ts;
+    }catch(e){ return String(x); }
   }
   function gapBlocks(list){
     return (list||[]).map(function(e){
@@ -612,13 +614,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
           +(why?(' السبب من الملف: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
       }
       if(st==="withdrawn"){
-        const t1=gapTime(e.checked_at);
+        const t1=gapMoment(e.checked_at);
         const wt=e.withdrawn_at;
-        const t2=gapTime(wt);
-        const sameDay=(gapDay(e.checked_at)&&gapDay(wt)&&gapDay(e.checked_at)===gapDay(wt));
+        const t2=gapMoment(wt);
+        const sameDay=(gapDayKey(e.checked_at)&&gapDayKey(wt)&&gapDayKey(e.checked_at)===gapDayKey(wt));
         return '<div class="gapnote">'
           +'<div class="gnt">جلسة '+(d?iso(day(d)):"—")+': اتسجلت فجوة، وبعدها اتنشرت</div>'
-          +'<div class="gnb">اتسجلت فجوة الساعة '+(t1||"—")+((t2)?('، واتنشرت الساعة '+t2+(sameDay?' نفس اليوم':'')):'')+' — بتوقيت القاهرة. الملاحظة دي مسحوبة، والصف بقى في السجل.'
+          +'<div class="gnb">اتسجلت فجوة يوم '+(t1||"—")+((t2)?('، واتنشرت يوم '+t2+(sameDay?' نفس اليوم':'')):'')+' — بتوقيت القاهرة. الملاحظة دي مسحوبة، والصف بقى في السجل.'
           +(why?(' السبب اللي اتسجل وقتها: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
       }
       return "";
