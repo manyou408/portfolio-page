@@ -298,10 +298,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(chg.from.stop_basis!==chg.to.stop_basis) bits.push("أساس الوقف «"+String(chg.to.stop_basis||"—").replace(/[<>&]/g,"")+"» (كان «"+String(chg.from.stop_basis||"—").replace(/[<>&]/g,"")+"»)");
     if(!bits.length){
       const fo=(chg.from&&chg.from.outcome)||{}, tn=(chg.to&&chg.to.outcome)||{};
-      const sub=["state","date","price","return_pct","horizon","basis","reason","why","entry_used","exit_used"].filter(k=>JSON.stringify(fo[k])!==JSON.stringify(tn[k]));
-      if(sub.length&&sub.every(k=>k==="entry_used"||k==="exit_used")) bits.push("الحساب اتضاف (الدخول والخروج المستخدمين)، والنتيجة زي ما هي");
-      else if(sub.length) bits.push("النتيجة اتغيّر فيها: "+sub.join("، "));
-      else { const top=Array.from(new Set([...Object.keys(chg.from||{}),...Object.keys(chg.to||{})])).filter(k=>JSON.stringify((chg.from||{})[k])!==JSON.stringify((chg.to||{})[k])); bits.push(top.length?("اتغيّر: "+top.join("، ")):"الصف اتكتب من جديد"); }
+      const L={entry_used:"سعر الدخول المستخدم",exit_used:"سعر الخروج المستخدم",basis:"أساس الحساب",date:"تاريخ الإقفال",price:"سعر الإقفال",horizon:"الأفق",state:"حالة الصف",reason:"السبب",why:"سبب عدم الحساب"};
+      const sub=Object.keys(L).filter(k=>JSON.stringify(fo[k])!==JSON.stringify(tn[k]));
+      if(sub.length) bits.push("تفاصيل الحساب اتغيّرت ("+sub.map(k=>L[k]).join("، ")+")، والنتيجة زي ما هي");
+      else bits.push("الصف اتكتب من جديد، والنتيجة زي ما هي");
     }
     return bits.join(" · ");
   }
