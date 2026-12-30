@@ -85,6 +85,10 @@ a:hover{border-bottom-color:var(--ink)}
   #chooser .pick{display:block;width:100%;text-align:right;background:transparent;border:1px solid var(--bd);border-radius:2px;padding:12px 14px;margin:0 0 10px;color:inherit;font:inherit;cursor:pointer}
   #chooser .pick b{display:block;font-size:16px;margin-bottom:4px}
   #chooser .pick span{display:block;font-size:14px;color:var(--muted);line-height:1.8}
+  .gapday{border:1px dashed var(--bd);padding:12px 14px;margin:0 0 26px}
+  .gapday .gdt{font-weight:700;font-size:17px}
+  .gapday .gwhy{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.85}
+
   </style>
   <div class="card" id="chooser" hidden>
     <h2>قبل أي رقم: انت مين؟</h2>
@@ -572,6 +576,35 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
 
+  /* الأيام اللي مفيش فيها جلسة خالص: السجل بيكتبها في مصفوفة لوحدها،
+     وبتتعرض لوحدها كمان — مش بتدخل أي عدّ ولا متوسط ولا سلسلة فوق.
+     لو المصفوفة مش موجودة، مفيش حاجة بتتعرض والصفحة زي ما هي. */
+  function gapDayReason(e){
+    const r=(e.reason!==undefined?e.reason:(e.why!==undefined?e.why:(e.note!==undefined?e.note:(e.evidence!==undefined?e.evidence:e.detail))));
+    if(r==null) return "";
+    if(typeof r==="string") return r;
+    if(typeof r==="object") return String(r.text||r.summary||r.message||r.note||"");
+    return String(r);
+  }
+  const gapDays=(function(){
+    const out=[];
+    Object.keys(led||{}).forEach(function(k){
+      if(k==="signals") return;
+      const v=led[k];
+      if(!Array.isArray(v)) return;
+      v.forEach(function(e){
+        if(e&&typeof e==="object"&&String(e.state||"").toLowerCase()==="no_session") out.push(e);
+      });
+    });
+    return out.map(function(e){
+      const d=String(e.session||e.date||e.session_date||e.day||"").slice(0,10);
+      const why=gapDayReason(e);
+      return '<div class="gapday">'
+        +'<div class="gdt">مفيش جلسة في <span class="ltr">'+(d?iso(day(d)):"—")+'</span></div>'
+        +'<div class="gwhy">اليوم ده مش جلسة في السجل: مفيش له صف، ومش داخل في أي عدّ ولا متوسط ولا سلسلة في الصفحة دي.'
+        +(why?(' السبب من الملف: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
+    }).join("");
+  })();
   const gapRow=(led.gap&&typeof led.gap==="object")
     ? '<div class="row"><div class="rname">جلسة '+iso(day(led.session))+'</div><div class="rmeta">السوق اتداول فيها</div><div class="hap open">الجلسة دي موجودة في السجل، والمصدر ما نزّلش أسعارها. بنسجّلها فجوة — مش بنملا الرقم ومش بنشيل اليوم من السجل.</div></div>'
     : '';
@@ -678,7 +711,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'</div>';
   }
   function rowsHtml(level){
-    return gapRow+rows.map(({s,ret})=>{
+    return gapDays+gapRow+rows.map(({s,ret})=>{
     const sym=s.symbol||"", nm=nameOf(sym), px=priceOf(sym);
     const a=String(s.action||"").toUpperCase();
     if(level==="beginner") return beginnerHtml(s,a,nm);
