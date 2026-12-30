@@ -888,11 +888,26 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       var pct=n(d.return_pct); if(pct===null) pct=(eq/st-1)*100;
       var f2=function(v){ return Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); };
       var asof=String((d.asof&&(d.asof.session_date||d.asof))||"");
+      /* The cap, what it left unbought, and wins/losses: all read from the file, nothing typed here. */
+      var cap=(d.rules&&d.rules.max_open_positions!=null)? n(d.rules.max_open_positions) : null;
+      var skip=n(d.skipped_signals), wins=n(d.wins), losses=n(d.losses);
       box.innerHTML='<h2>The paper portfolio</h2>'
         +'<div class="levels">'
         +'<div>Value now: <b class="ltr">'+f2(eq)+'</b> EGP</div>'
         +'<div>From '+f2(st)+': <b class="ltr">'+(pct>=0?"+":"")+pct.toFixed(2)+'%</b></div>'
         +'<div>Open positions: <b class="ltr">'+(pos===null?"-":pos)+'</b></div>'
+        +'</div>'
+        +((cap!==null||skip!==null)
+          ? '<div class="src">'
+            +(cap!==null? 'The book holds at most <b class="ltr">'+num(cap)+'</b> open positions at a time':'')
+            +((cap!==null&&skip!==null)? '; ':'')
+            +(skip!==null? '<b class="ltr">'+num(skip)+'</b> signals were left unbought':'')
+            +'.</div>'
+          : '')
+        +'<div class="src">The portfolio closes a position on its target or its stop only, while the record above closes a call when its horizon ends - the two counts measure different things. '
+        +(((wins||0)+(losses||0))===0
+          ? 'Nothing has closed on target or stop yet, so the portfolio shows 0 won and 0 lost.'
+          : num((wins||0)+(losses||0))+' positions have closed: '+num(wins||0)+' won and '+num(losses||0)+' lost.')
         +'</div>'
         +'<div class="src">Simulated money, not real money, and not a recommendation. The numbers come from the published portfolio file'+(asof? ', last session '+asof : '')+'.</div>';
       /* While the visitor still has the "who are you" question in front of them, the portfolio stays
@@ -904,5 +919,6 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+
 
 
