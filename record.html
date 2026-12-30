@@ -102,9 +102,9 @@ a:hover{border-bottom-color:var(--ink)}
   </div>
 
   <div id="lvbar" hidden><span>مستوى التفاصيل:</span>
-    <button type="button" class="lvbtn" id="lv_beginner">مبتدئ</button>
-    <button type="button" class="lvbtn" id="lv_mid">متوسط</button>
-    <button type="button" class="lvbtn" id="lv_expert">خبير</button>
+    <button type="button" class="lvbtn" id="lv_beginner" data-lv="beginner">مبتدئ</button>
+    <button type="button" class="lvbtn" id="lv_mid" data-lv="mid">متوسط</button>
+    <button type="button" class="lvbtn" id="lv_expert" data-lv="expert">خبير</button>
   </div>
 
   <div class="card" id="gapbar" style="display:none;font-size:15px;line-height:1.9"></div>
@@ -120,7 +120,7 @@ a:hover{border-bottom-color:var(--ink)}
     <div>إمساك — اللي معاه يمسك، واللي بره ميدخلش، ومفيش حاجة تتعمل.</div>
     <div>الوقف — الوقف بيتحط 8% تحت سعر الدخول: لو السهم نزل ٨٪ عن السعر اللي دخلنا بيه، بنخرج ومبنستناش. والحسبة من سعر الدخول نفسه، مش من أول منطقة التجميع.</div>
     <div><b>تحديث ٢٠٢٦-١٢-٢٧ — أساس الوقف:</b> بقى ٨٪ ثابتة تحت سعر الدخول في كل الصفوف. في جلسة ٢٤ ديسمبر، ١٢ صف من ١٧٠ اتحسبوا على قاعدة ٢ × ATR اللي كانت شغالة قبل التحديث، والباقي ١٥٨ على الـ٨٪. الصفوف دي مسيبة زي ما اتنشرت، والتغيير ماشي من الجلسة اللي بعدها.</div>
-    <div><b>تحديث ٢٠٢٦-١٢-٣٠ — سقف الشراء وأفق المحاسبة:</b> من الجلسة اللي تتبني بعد التاريخ ده، أقصى إشارات شراء جديدة في الجلسة اتنين، وكل إشارة جديدة بتتحاسب على ٢٠ جلسة. الصفوف اللي اتنشرت قبل كده مسيبة على أفقها اللي اتنشرت بيه — ٥ جلسات — ومحدش بيعيد محاسبتها على قاعدة ماكانتش موجودة وقت نشرها. الصفوف اللي عدّت السقف بتتسجل «انتظار» بسبب مكتوب، وكل بوست بيقول كام مرشح كان تحت الحد. عشان كده هتلاقي في الجدول صفوف مكتوب عليها «أفق ٥ جلسات» وصفوف «أفق ٢٠ جلسة»: الاتنين صح، والفرق هو تاريخ النشر.</div>
+    <div><b>تحديث ٢٠٢٦-١٢-٣٠ — سقف الشراء وأفق المحاسبة:</b> من الجلسة اللي تتبني بعد التاريخ ده، أقصى إشارات شراء جديدة في الجلسة اتنين، وكل إشارة جديدة بتتحاسب على ٢٠ جلسة. الصفوف اللي اتنشرت قبل كده مسيبة على أفقها اللي اتنشرت بيه — ٥ جلسات — ومحدش بيعيد محاسبتها على قاعدة ماكانتش موجودة وقت نشرها. وكل بوست بيقول كام مرشح كان تحت الحد. عشان كده هتلاقي في الجدول صفوف مكتوب عليها «أفق ٥ جلسات» وصفوف «أفق ٢٠ جلسة»: الاتنين صح، والفرق هو تاريخ النشر.</div>
   </div>
 
   <div class="card proof" id="proof" hidden></div>
@@ -137,7 +137,7 @@ a:hover{border-bottom-color:var(--ink)}
   <div class="card" id="disclosure">
     <h2>الإفصاح</h2>
     <p>محدش بيدفع لنا. مفيش وسيط بيدفع لنا عمولة، ومفيش شركة ولا صندوق بيدفع عشان اسمه يظهر على الصفحة، وإحنا مش بناخد فلوس من حد النهاردة. لو ده اتغير في يوم، هيتكتب هنا بنفس حجم الخط ده، مش في سطر صغير في الآخر.</p>
-    <p>الأسعار: إغلاق جلسة يومي من Yahoo Finance، يعني مش سعر لحظي. كل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منها.</p>
+    <p id="srcnote">الأسعار: إغلاق جلسة يومي، مش سعر لحظي. كل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منها.</p>
     <p>الأسعار جاية من مصدر مجاني طرف تالت، وبيحصل إنه يفقد جلسة تداول كاملة: مفيش إغلاقات للأسهم كلها، وأحياناً بتفضل ناقصة للأبد. لما ده يحصل بنسجّل الجلسة في السجل كفجوة — اليوم اتداول فعلاً، وإحنا معندناش أسعاره، ومش بنملا الرقم ومش بنشيل اليوم من السجل.</p>
     <p>السجل ده مش بنعدله بعد الختم: القرار بيفضل بتاريخه زي ما اتسجل، والنتيجة بتتضاف عليه. مفيش قرار بيتشال عشان خسر.</p>
     <p>الأرقام اللي فوق كلها من السجل. الرقم اللي جاي مش منه: ده قياس عملناه إحنا على ١٠ سنين من إغلاقات السوق المصري. في القياس ده، الهدف 12% بيتمس في 30.6% من الحالات والوقف 8% في 35.3% خلال 20 جلسة، وعلى 5 جلسات 8.4% و10.6%. يعني المستويات بتتمس أكتر بكتير على 20 جلسة منها على 5، والوقف بيتلمس شوية أكتر من الهدف. بنكتبه هنا عشان تبقى عارف شكل الأرقام دي قبل ما تشوفها، مش عشان نفسّر أي نتيجة.</p>
@@ -165,7 +165,8 @@ function paintBtns(){
 }
 function showChooser(on){
   const c=document.getElementById("chooser"); if(c) c.hidden=!on;
-  ["lvbar","counts","proof","learnbox","readcard","termsbox","keybox","disclosure","rows"].forEach(function(id){
+  /* المحفظة كمان: الشاشة الأولى بتقول «قبل أي رقم» فمينفعش رقم المحفظة يظهر فوقها. */
+  ["lvbar","counts","pf","proof","learnbox","readcard","termsbox","keybox","disclosure","rows"].forEach(function(id){
     const e=document.getElementById(id); if(!e) return;
     e.hidden=on; e.style.display=on? "none" : "";
   });
@@ -177,6 +178,55 @@ function setLevel(v){
   if(LEVELS.indexOf(v)<0) return;
   LEVEL=v; try{ localStorage.setItem("egx_level",v); }catch(e){}
   showChooser(false); paintBtns(); if(window.__paintRows) window.__paintRows();
+}
+
+/* مصدر الأرقام بيتكتب من الملفات نفسها، مش من جملة في القالب:
+   price_source لكل جلسة من سجل الجلسة (اللي الصفحة بتقراه أصلاً لقسم الختم)،
+   ومصدر المؤشر من index_history.json. الجملة الثابتة القديمة (Yahoo) اتشالت،
+   واللي بيتكتب هو اللي الملفات بتقوله — ولو المصدر مش متسجل بنقول مش متسجل. */
+function arCount(n){
+  n=Number(n);
+  if(n===1) return "جلسة واحدة";
+  if(n===2) return "جلستين";
+  if(n>=3&&n<=10) return num(n)+" جلسات";
+  return num(n)+" جلسة";
+}
+function srcLabel(s){
+  var t=String(s||"");
+  if(t==="exchange_report") return "تقرير البورصة اليومي";
+  if(t==="primary_feed"||/yahoo/i.test(t)) return "المصدر السعري اليومي (Yahoo)";
+  if(t==="second_source") return "مصدر سعر تاني";
+  if(/investing/i.test(t)) return "Investing.com";
+  return t.replace(/[<>&]/g,"");
+}
+function fillSourceNote(sessions,PSRC){
+  var p=document.getElementById("srcnote"); if(!p) return;
+  var get=function(u){ return fetch(u+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}); };
+  get("index_history.json").then(function(ix){
+    var known={}, unknown=[];
+    sessions.forEach(function(d){
+      var ps=PSRC&&PSRC[d];
+      var s=ps&&ps.source?String(ps.source):null;
+      if(s){ (known[s]=known[s]||[]).push(d); } else { unknown.push(d); }
+    });
+    var keys=Object.keys(known), bits=[];
+    keys.forEach(function(k){
+      bits.push(arCount(known[k].length)+" من "+srcLabel(k)+" ("+known[k].map(function(d){ return iso(d); }).join(" · ")+")");
+    });
+    if(unknown.length){
+      bits.push(arCount(unknown.length)+" المصدر بتاعها مش متسجل في ملف السجل ("+unknown.map(function(d){ return iso(d); }).join(" · ")+")");
+    }
+    var txt="أسعار الأسهم: إغلاق جلسة يومي، مش سعر لحظي. والمصدر مكتوب جلسة بجلسة في ملف السجل: ";
+    txt+=(bits.length?bits.join("، و"):"مفيش جلسات مسجّلة")+". ";
+    var isrc=ix&&ix.source?String(ix.source):"";
+    if(isrc){
+      txt+=(/egx\.com\.eg|getIndexChartData/i.test(isrc))
+        ? "ومستوى المؤشر مش من المصدر السعري: من خدمة البورصة الرسمية نفسها. "
+        : "ومستوى المؤشر من: "+isrc.replace(/[<>&]/g,"")+". ";
+    }
+    txt+="وكل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منه.";
+    p.innerHTML=txt;
+  }).catch(function(){});
 }
 const day=d=>String(d||"").slice(0,10);
 const AR_MONTH=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
@@ -487,6 +537,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
      لو الملف مش موجود، السطر بيقول معلّق — ومفيش رقم بلوك مكتوب بإيد هنا. */
   /* نفس sessList اللي فوق: الجلسات الموجودة في السجل، مرتبة. */
   const pLines=[];
+  /* مصدر أسعار كل جلسة بيتجمع هنا، وسطر الإفصاح بيتكتب منه بعد ما اللوب يخلص. */
+  const PSRC={};
   for(const s of sessList){
     let st=null, psrc=null, ok=null;
     try{
@@ -515,6 +567,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       const r2=await fetch("ledger/"+s+".json?t="+Date.now(),{cache:"no-store"});
       if(r2.ok){ const L2=await r2.json(); if(L2&&L2.price_source&&typeof L2.price_source==="object") psrc=L2.price_source; }
     }catch(e){}
+    if(psrc) PSRC[s]=psrc;
     const bl=st&&st.state==="anchored"?((st.block_heights||st.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
     let line;
     let earliest=null;
@@ -588,6 +641,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       ? '<p>الإثبات بيّن إن الملف كان موجود قبل '+curProofTime+' — ده وقت البلوك اللي فيه الإثبات، وممكن يكون بعد وقت الختم المسجّل، وإحنا بنقول الاتنين ومش بنخلطهم.</p>'
       : '<p>مفيش بلوك بيتكوين فيه الإثبات لسه، فمش بنقول إن الإثبات بيثبت وقت الختم.</p>');
   const head3='<p>الختم بيثبت إن الملف كان موجود قبل وقت الإثبات، ومش بيثبت إننا صادقين. البصمة بتثبت إن المحتوى ماتغيّرش بعد كده.</p>';
+  /* الإفصاح بيتكتب دلوقتي من اللي الملفات قالته، مش قبل كده. */
+  fillSourceNote(sessList,PSRC);
   proof.innerHTML=head1+head2+head3+'<p>حالة التوقيت لكل جلسة موجودة في السجل، وكل سطر متقرا من ملف الإثبات اللي جنب جلسته (ledger/&lt;session&gt;.proof.json):</p>'+pLines.join('');
 
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
@@ -771,6 +826,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       hap=(a==="SELL")
         ? '<div class="hap open">قرار بيع — ده مركز مفتوح، مش سكوت.</div>'
         : '<div class="hap open">قرار '+(a==="WAIT"?"انتظار":"إمساك")+' — مش صفقة، ومش بيتحسب كسبان ولا خسران.</div>';
+      /* السبب بيتطبع بس لو الصف جايبه. السجلات المختومة اللي فيها الصفوف دي مكتوبة من غير حقل السبب،
+         فالصفحة مش بتقول إن السبب مكتوب وهو مش موجود. */
+      var whyTxt=(s.reason!=null&&String(s.reason).trim())?String(s.reason).trim():((s.why!=null&&String(s.why).trim())?String(s.why).trim():"");
+      if(whyTxt) hap+='<div class="basis">السبب: '+whyTxt.replace(/[<>&]/g,"")+'</div>';
     } else if(ret==null){
       hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.'+((s.outcome&&s.outcome.why)?(' · مش قادرين نحاسبها لسه: '+String(s.outcome.why).replace(/[<>&]/g,"")):'')+'</div>';
     } else {
@@ -804,6 +863,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   };
   document.querySelectorAll("#chooser .pick").forEach(function(b){
     b.addEventListener("click",function(){ setLevel(b.getAttribute("data-lv")); });
+  });
+  /* شريط المستوى فوق: الأزرار دي كانت من غير مستمع خالص، فالضغط عليها مكانش بيعمل حاجة. */
+  document.querySelectorAll("#lvbar .lvbtn").forEach(function(b){
+    b.addEventListener("click",function(){ setLevel(b.getAttribute("data-lv")||String(b.id||"").replace(/^lv_/,"")); });
   });
   if(LEVEL===null){ showChooser(true); paintBtns(); }
   else { showChooser(false); window.__paintRows(); }
@@ -856,10 +919,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
         +'</div>'
         +'<div class="src">'+String(d.label||"محاكاة بفلوس وهمية — مش نصيحة ولا توصية شراء أو بيع.").replace(/[<>&]/g,"")
         +' الأرقام من ملف المحفظة المنشور'+(asof? '، وآخر جلسة '+asof : '')+'.</div>';
-      box.hidden=false;
+      /* لو الزائر لسه قدامه سؤال «انت مين؟»، المحفظة تفضل مستخبية — أول رقم بيتشاف بعد الاختيار. */
+      var ch=document.getElementById('chooser');
+      box.hidden=!!(ch&&!ch.hidden);
     });
 })();
 </script>
 </body>
 </html>
+
 
