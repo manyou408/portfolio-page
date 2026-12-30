@@ -841,6 +841,33 @@ def stock_page(D, sym):
     return "".join(out), tick
 
 
+FIND_SCRIPT = """<script>
+(function () {
+  var q = new URLSearchParams(location.search).get("q");
+  if (!q) return;
+  var t = q.trim().toLowerCase();
+  if (!t) return;
+  var rows = document.querySelectorAll("table.t tbody tr");
+  var shown = 0;
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var hay = ((r.getAttribute("data-ar") || "") + " " + (r.getAttribute("data-en") || "") + " " + (r.getAttribute("data-tk") || "")).toLowerCase();
+    var hit = hay.indexOf(t) >= 0;
+    r.hidden = !hit;
+    if (hit) shown++;
+  }
+  var n = document.getElementById("findnote");
+  if (n) {
+    n.hidden = false;
+    n.textContent = shown ? ("نتايج البحث عن " + q + ": " + shown + " سهم. امسح البحث عشان تشوف القايمة كلها.")
+                          : ("مفيش سهم بالاسم ده. جرّب الاسم العربي أو الرمز، أو امسح البحث عشان تشوف القايمة كلها.");
+  }
+  var inp = document.getElementById("q");
+  if (inp) inp.value = q;
+})();
+</script>"""
+
+
 def hub_page(D, built):
     """stocks.html — كل الأسهم في جدول HTML حقيقي، بأسمائها العربية."""
     rows = []
@@ -860,11 +887,12 @@ def hub_page(D, built):
             nm_html = f'<a href="stock/{tick}.html">{esc(name)}</a>'
         else:
             nm_html = esc(name)
-        rows.append(f"<tr><td>{nm_html}</td><td class='num'>{esc(tick)}</td>"
+        rows.append(f"<tr data-ar='{esc(name)}' data-en='{esc(nm.get('en') or '')}' data-tk='{esc(tick)}'><td>{nm_html}</td><td class='num'>{esc(tick)}</td>"
                     f"<td class='num'>{price}</td><td class='num {cls}'>{chg}</td>"
                     f"<td class='small'>{esc(date_s)}</td></tr>")
     # الرقم لازم يطابق اللي في الجدول: القايمة كلها، والصفحات اللي ليها صفحة سعر.
     total = len(order)
+    priced = [s for s in order if D.price_block(s)]
     no_page = [display_name(D.names[s].get("ar"), D.names[s].get("en")) for s in order
                if str((D.names[s] or {}).get("ticker") or "") not in built]
     title = f"أسهم البورصة المصرية — {total} سهم بأسعارها | رادار البورصة"
@@ -875,14 +903,19 @@ def hub_page(D, built):
                  og_title=f"أسهم البورصة المصرية — {total} سهم بأسعارها", og_desc=desc,
                  og_image=SITE + "share/stocks.png")
             + f"""<nav class="crumbs" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> › <span>كل الأسهم</span></nav>
+<form class="find" action="stocks.html" method="get" role="search">
+  <label for="q">دوّر على سهم بالاسم أو الرمز</label>
+  <div class="findrow"><input id="q" name="q" type="search" autocomplete="off" placeholder="مثال: البنك التجاري أو COMI"><button type="submit">دوّر</button></div>
+</form>
+<p id="findnote" class="lead" hidden></p>
 <h1>أسهم البورصة المصرية</h1>
-<p class="lead">كل الأسهم اللي بنتابعها، بآخر سعر وتغيّره من إغلاق جلسة {esc(ar_date(D.prices.get('asof')))}.
+<p class="lead">قايمتنا فيها {esc(str(total))} شركة، {esc(str(len(built)))} منهم ليهم صفحة، و{esc(str(len(priced)))} عندهم سعر من جلسة {esc(ar_date(D.prices.get('asof')))}.
 الجدول ده HTML عادي، بيفتح على أي موبايل ضعيف ومن غير جافاسكريبت.</p>
 <table class="t wide">
   <caption>{esc(plural(total, 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} — الاسم، الرمز، آخر سعر، التغيّر. {len(built)} منهم ليهم صفحة سعر، والباقي في الجدول بأرقامه من غير صفحة.</caption>
   <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th><th>الجلسة</th></tr></thead>
   <tbody>{''.join(rows)}</tbody>
-</table>
+</table>{FIND_SCRIPT}
 <h2>الأسهم بالقطاع</h2>
 <p class="lead">كل قطاع في البورصة المصرية وصفحته: الأسعار والتغيّر لكل سهم فيه.</p>
 <ul class="sectors">

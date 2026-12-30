@@ -66,6 +66,7 @@ FLAT = len(PR) - UP - DN
 N = len(PR)
 LVL = idx["closes"][-1]; PREV = idx["closes"][-2]; CHG = (LVL / PREV - 1) * 100
 STOCKS = len(D("symbols.json"))
+NPAGES = len([f for f in os.listdir(os.path.join(ROOT, "stock")) if f.endswith(".html")]) if os.path.isdir(os.path.join(ROOT, "stock")) else 0
 REC = sig["record"]
 AR_MONTH = {1:"يناير",2:"فبراير",3:"مارس",4:"أبريل",5:"مايو",6:"يونيو",7:"يوليو",8:"أغسطس",9:"سبتمبر",10:"أكتوبر",11:"نوفمبر",12:"ديسمبر"}
 y, m, d = (int(x) for x in ASOF.split("-"))
@@ -139,6 +140,33 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # اللغة الإنجليزية مش في القايمة: مكانها الفوتر، لأن تبديل اللغة مش قسم من الصفحة.
 # واللينك مبيظهرش غير لما en/index.html يبقى موجود فعلاً — مفيش لينكات ميتة.
 EN_READY = os.path.exists(os.path.join(BASE, "en", "index.html"))
+
+# ---------- البحث على أول شاشة ----------
+# القايمة كلها مكتوبة في الـHTML وقت البناء: مفيش fetch، والاقتراحات من المتصفح نفسه (datalist).
+# لو الجافاسكريبت مقفول، الفورم بيروح لصفحة كل الأسهم — مش باب مقفول.
+def _datalist_options():
+    opts = []
+    for sym, nm in sorted(names.get("names", names).items(), key=lambda kv: (kv[1].get("ar") or "")):
+        tick = nm.get("ticker") or sym.replace(".CA", "")
+        ar = nm.get("ar") or ""
+        en = nm.get("en") or ""
+        label = (ar + (" · " + en if en else "")).strip(" ·")
+        opts.append(f'<option value="{html.escape(tick)}" label="{html.escape(label)}"></option>')
+    return "".join(opts)
+
+
+def _watched_links():
+    seen, out = [], []
+    for x in (sig.get("signals") or []):
+        t = str(x.get("symbol") or "").replace(".CA", "").upper()
+        if t and t not in seen:
+            seen.append(t)
+    for t in seen[:5]:
+        nm = names.get("names", names).get(t + ".CA") or names.get("names", names).get(t) or {}
+        label = nm.get("ar") or t
+        out.append(f'<a href="stock/{html.escape(t)}.html">{html.escape(label)}</a>')
+    return " · ".join(out)
+
 NAV = [("index.html","الرئيسية"),("stocks.html","الأسهم"),("record.html","السجل")]
 nav = "".join(f'<a href="{h}"{" class=on" if h=="index.html" else ""}>{t}</a>' for h, t in NAV)
 
@@ -259,6 +287,14 @@ td.num{{text-align:left;font-variant-numeric:tabular-nums}}
 .links{{display:flex;gap:26px;flex-wrap:wrap;font-size:15px}}
 .links a{{text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:2px}}
 .links a:hover{{border-color:var(--ink)}}
+.find{{margin-top:22px}}
+.findrow{{display:flex;gap:8px;align-items:stretch}}
+.find input{{flex:1;min-width:0;font:inherit;font-size:17px;padding:12px 14px;border:1px solid var(--line);
+  border-radius:2px;background:var(--card);color:var(--ink)}}
+.find input:focus{{outline:2px solid var(--up);outline-offset:1px}}
+.find button{{font:inherit;font-size:15px;padding:0 18px;border:1px solid var(--line);border-radius:2px;
+  background:var(--ink);color:var(--bg);cursor:pointer}}
+.findhint{{font-size:14px;margin:10px 0 0;line-height:1.9}}
 footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   font-size:12.5px;color:var(--mut);line-height:1.9}}
 
@@ -279,8 +315,17 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 <body><div class="wrap">
 
 <header>
-  <p class="brand">رادار البورصة<span>البورصة المصرية بلغة تفهمها · مجاني ومن غير إعلانات</span></p>
+  <h1 class="brand">رادار البورصة<span>البورصة المصرية بلغة تفهمها · مجاني ومن غير إعلانات</span></h1>
   <nav>{nav}</nav>
+  <form class="find" action="stocks.html" method="get" role="search">
+    <label class="k" for="q">دوّر على سهم</label>
+    <div class="findrow">
+      <input id="q" name="q" type="search" autocomplete="off"
+             placeholder="اسم الشركة أو الرمز — مثال: البنك التجاري أو COMI">
+      <button type="submit">دوّر</button>
+    </div>
+  </form>
+  <p class="mut findhint">أو ابدأ من الأسماء اللي نشرنا عليها إشارات: {_watched_links()} · <a href="stocks.html">كل الأسهم</a></p>
 </header>
 
 <!-- ١ · أول شاشة: السوق بيعمل إيه النهاردة -->
@@ -364,7 +409,8 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
     <thead><tr><th>السهم</th><th style="text-align:left">آخر سعر</th><th style="text-align:left">التغير</th></tr></thead>
     <tbody>{movers_rows}</tbody>
   </table>
-  <p style="margin-top:18px"><a href="stocks.html" class="mut">كل الأسهم ({bd(STOCKS)} سهم) — سعر كل واحد وصفحته ←</a></p>
+  <p style="margin-top:18px"><a href="stocks.html">كل الأسهم ←</a></p>
+  <p class="mut">قايمتنا فيها {bd(STOCKS)} شركة، {bd(NPAGES)} منهم ليهم صفحة، و{bd(N)} عندهم سعر من جلسة {SESS}.</p>
 </section>
 
 <!-- ٥ · أخبار -->
