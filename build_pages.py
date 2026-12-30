@@ -209,6 +209,16 @@ class Data:
                             vol_map[str(d)[:10]] = float(v)
                 self._volumes_cache = getattr(self, "_volumes_cache", {})
                 self._volumes_cache[sym] = vol_map
+                # الفترات اللي مفيش فيها تداول بتيجي من الملف نفسه (non_trading_spans)
+                # بتعريف مكتوب جنبها. مفيش حساب هنا: الملف هو التعريف.
+                spans = []
+                for s in (raw.get("non_trading_spans") or []):
+                    if isinstance(s, dict) and s.get("start") and s.get("end"):
+                        spans.append((str(s["start"])[:10], str(s["end"])[:10], int(s.get("sessions") or 0)))
+                self._spans_cache = getattr(self, "_spans_cache", {})
+                self._spans_cache[sym] = spans
+                self._rule_cache = getattr(self, "_rule_cache", {})
+                self._rule_cache[sym] = str(raw.get("non_trading_rule") or "")
                 return sorted(dict(pairs).items()), os.path.relpath(cand, ROOT)
         dates = self.hist.get("dates") or []
         closes = (self.hist.get("symbols") or {}).get(sym) or []
@@ -417,30 +427,7 @@ def rel_performance(series, index_series, sessions):
             "stock": stock_ret, "index": index_ret, "diff": stock_ret - index_ret}
 
 
-def nontrading_spans(flat, volumes):
-    """فترات مفيش فيها تداول: إغلاق متكرر ٣٠ جلسة أو أكتر، والحجم فيها أقل من عُشر
-    الحجم المعتاد للسهم. بترجع [(index_start, index_end)] على flat."""
-    if not flat or not volumes:
-        return []
-    posvol = sorted(v for v in volumes.values() if v)
-    typical = posvol[len(posvol)//2] if posvol else 0
-    if typical <= 0:
-        return []
-    out = []
-    i = 0
-    while i < len(flat):
-        j = i
-        while j + 1 < len(flat) and flat[j+1][1] == flat[i][1]:
-            j += 1
-        if j - i + 1 >= 30:
-            inv = sorted(volumes.get(flat[k][0], 0) or 0 for k in range(i, j+1))
-            if inv[len(inv)//2] < 0.10 * typical:
-                out.append((i, j))
-        i = j + 1
-    return out
-
-
-def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None):
+def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None, nontraded=None):
     """شارت SVG ثابت: بيتكتب في الـHTML، مش بيترسم بالجافاسكريبت.
     لو المقاطع اتقطعت (فجوة في البيانات) كل مقطع بيتعرض لوحده، فمفيش خط بيعبر شهر ناقص."""
     if segments is None:
@@ -471,13 +458,14 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
     aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} جنيه"
     last_y = y_of(flat[-1][1])
     mid_y = pad_t + ih / 2
-    # فترات مفيش فيها تداول: إغلاق متكرر ٣٠ جلسة أو أكتر، والحجم فيها أقل من عُشر
-    # الحجم المعتاد للسهم. السعر بيتكرر لأن مفيش بيع ولا شرا، مش لأن السهم وقف على سعره.
+    # فترات مفيش فيها تداول: بتيجي من ملف السهم (non_trading_spans) بتعريفها المكتوب جنبها.
     # الخط بيفضل متواصل (الفجوة نفسها هي المعلومة)، والفترة بتتظلل ويتكتب عليها مرة واحدة.
-    flatspans = nontrading_spans(flat, volumes)
     flat_svg = []
-    for i, j in flatspans:
-        x0, x1 = x_of(flat[i]), x_of(flat[j])
+    for _d0, _d1, _ns in (nontraded or []):
+        sel = [k for k, (d, _) in enumerate(flat) if _d0 <= d <= _d1]
+        if not sel:
+            continue
+        x0, x1 = x_of(flat[sel[0]]), x_of(flat[sel[-1]])
         if x1 - x0 < 1.5:
             x1 = x0 + 1.5
         flat_svg.append(f'<rect x="{x0:.1f}" y="{pad_t:.1f}" width="{x1-x0:.1f}" height="{ih:.1f}" fill="#e8e0d0" opacity="0.55"/>')
@@ -825,31 +813,34 @@ def stock_page(D, sym):
     rel_3m = rel_performance(chart_series, idx_series, 63)
     chart_overlays = [{"points": ma50, "colour": "#8a6d1f"}, {"points": ma200, "colour": "#5b5b8a"}]
     chart_volumes = (getattr(D, "_volumes_cache", {}) or {}).get(sym) or {}
-    _flat = [p for seg in (chart_segments or []) for p in seg]
-    _spans = nontrading_spans(_flat, chart_volumes)
+    chart_spans = (getattr(D, "_spans_cache", {}) or {}).get(sym) or []
     flat_note = ""
-    if _spans:
-        longest = max(_spans, key=lambda s: s[1] - s[0])
-        _count = (f"المنطقة المظللة دي فترة مفيش فيها تداول" if len(_spans) == 1 else
-                  f"المناطق المظللة ({n0(len(_spans))} فترات) فترات مفيش فيها تداول")
-        _longest = ("" if len(_spans) == 1 else "أطولها ")
+    if chart_spans:
+        _count = ("المنطقة المظللة دي فترة مفيش فيها تداول" if len(chart_spans) == 1 else
+                  f"المناطق المظللة ({n0(len(chart_spans))} فترات) فترات مفيش فيها تداول")
+        _longest = ("" if len(chart_spans) == 1 else "أطولها ")
+        _ls = max(chart_spans, key=lambda s: s[2])
+        _rule = (getattr(D, "_rule_cache", {}) or {}).get(sym) or ""
         flat_note = (f"{_count} — السعر واقف عند نفس الإغلاق والحجم أقل من عُشر المعتاد، "
                      f"فالسعر المتكرر ده مش سعر اتداول. "
-                     f"{_longest}من {ar_date(_flat[longest[0]][0])} لـ {ar_date(_flat[longest[1]][0])} "
-                     f"({n0(longest[1]-longest[0]+1)} جلسة).")
+                     f"{_longest}من {ar_date(_ls[0])} لـ {ar_date(_ls[1])} ({n0(_ls[2])} جلسة)."
+                     + (f'<details class="rulebox"><summary>تعريف الفترة اللي مظللة (من ملف البيانات)</summary>'
+                        f'<span class="rule" dir="ltr">{esc(_rule)}</span></details>' if _rule else ""))
     RANGES = [("1m", 20, "شهر"), ("3m", 63, "٣ شهور"), ("1y", 250, "سنة"), ("all", None, "الكل")]
     rng_inputs, rng_labels, rng_bodies = [], [], []
     for _k, _n, _lbl in RANGES:
         _pts = chart_series[-_n:] if _n else chart_series
         _segs = split_segments(_pts, calendar)[0]
         _svg = svg_chart(chart_series, label=name, segments=_segs,
-                         overlays=chart_overlays, volumes=chart_volumes)
+                         overlays=chart_overlays, volumes=chart_volumes, nontraded=chart_spans)
         # فحص كل شارت على حدة، مش أول واحد بس.
         assert _svg.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}/{_k}: عرض الـviewBox غلط"
         assert ('height="188"' if chart_volumes else 'height="140"') in _svg, f"{sym}/{_k}: ارتفاع الشارت مش متوقع"
         assert _svg.count("<polyline") >= 1, f"{sym}/{_k}: الشارت من غير خط"
         if chart_volumes:
             assert _svg.count("<rect") >= 1, f"{sym}/{_k}: فيه أحجام ومفيش أعمدة"
+        if chart_spans and _k == "all":
+            assert 'fill="#e8e0d0"' in _svg, f"{sym}/{_k}: الملف فيه فترات غير متداولة ومفيش تظليل"
         _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
                     f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} جنيه · "
                     f"آخر إغلاق <b>{n2(_pts[-1][1])}</b>")
@@ -1531,6 +1522,9 @@ h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .src{font-size:12.5px;color:var(--muted);line-height:1.8;margin:8px 0 0}
 .chart{display:block;margin:8px 0 2px;background:none;border-radius:0}
 .chart .ax{fill:#6f6659;font-size:9px;font-family:inherit;direction:rtl}
+.rulebox{margin-top:6px}
+.rulebox summary{font-size:11.5px;color:var(--muted);cursor:pointer}
+.src .rule{display:block;margin-top:4px;font-size:10.5px;color:var(--muted);opacity:0.85;font-family:ui-monospace,monospace;direction:ltr;text-align:left}
 .chartbox{background:none;border:0;border-radius:0;padding:0;margin:12px 0}
 .chartbox .chart{background:none;margin:0}
 .chartbox svg{touch-action:pan-y;cursor:grab;display:block;width:100%}
