@@ -124,7 +124,7 @@ tr:last-child td{border-bottom:0}
     <button type="button" class="lvbtn" id="lv_expert">Expert</button>
   </div>
 
-  <div class="card" id="gapbar" style="display:none;border-color:#7a5a1f"></div>
+  <div class="card" id="gapbar" style="display:none"></div>
 
   <div class="card counts" id="counts">…</div>
 
@@ -161,7 +161,7 @@ tr:last-child td{border-bottom:0}
 
   <div class="card">
     <h2>Every decision, newest session first</h2>
-    <div id="correction" hidden style="border:1px solid #7a5c1e;background:#221c10;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13.5px;line-height:1.9"></div>
+    <div id="correction" hidden style="border:0;padding:0;margin:12px 0;font-size:15px;line-height:1.9"></div>
     <div id="rows"><div class="note">Loading the sealed ledger…</div></div>
   </div>
 
@@ -714,10 +714,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'<td class="mono" data-l="Entry zone">'+esc(rng(s.entry_low,s.entry_high))+'</td>'
       +'<td class="mono" data-l="Stop">'+esc(num(s.invalidation))+stopCell+'</td>'
       +'<td class="mono" data-l="Target">'+esc(num(s.target1))+'</td>'
-      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&(s.outcome.basis||s.outcome.entry_used!=null))? '<div class="nm" style="margin-top:3px">'+(s.outcome.basis?('scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")):'')+((s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?((s.outcome.basis?' - ':'')+'the sum: '+sumNum(s.outcome.exit_used)+' \u00f7 '+sumNum(s.outcome.entry_used)):'')+'</div>':'')+recTag+((CORR&&CORR.changed[String(s.id)])? '<div class="nm" style="margin-top:3px;border-color:#7a5a1f">corrected - '+esc(corrDiff(CORR.changed[String(s.id)]))+'</div>':'')+((a==="SELL")? '<div class="nm" style="margin-top:3px">A sell means we expect the price to fall: we sell first and buy back lower, and the stop sits above the entry - if the price rises to it, the idea is wrong and we are out.</div>':((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':''))+'</td></tr>';
+      +'<td data-l="Outcome">'+out+((a==="BUY"&&s.outcome&&(s.outcome.basis||s.outcome.entry_used!=null))? '<div class="nm" style="margin-top:3px">'+(s.outcome.basis?('scored on the '+(s.outcome.basis==="close"?"raw close":"adjusted close")):'')+((s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?((s.outcome.basis?' - ':'')+'the sum: '+sumNum(s.outcome.exit_used)+' \u00f7 '+sumNum(s.outcome.entry_used)):'')+'</div>':'')+recTag+((CORR&&CORR.changed[String(s.id)])? '<div class="nm" style="margin-top:3px">corrected - '+esc(corrDiff(CORR.changed[String(s.id)]))+'</div>':'')+((a==="SELL")? '<div class="nm" style="margin-top:3px">A sell means we expect the price to fall: we sell first and buy back lower, and the stop sits above the entry - if the price rises to it, the idea is wrong and we are out.</div>':((a!=="BUY")? '<div class="nm" style="margin-top:3px">Nothing passed today - and nothing is the thing to do. That is not a shortfall; it is the best decision available today.</div>':''))+'</td></tr>';
   }).join("");
   html+=(LEVEL==="beginner")? '</div>' : '</tbody></table>';
-  const corrBar=CORR? ('<div class="card" style="border-color:#7a5a1f;margin:0 0 12px;font-size:13.5px;line-height:1.9">'
+  const corrBar=CORR? ('<div class="card" style="margin:0 0 12px;font-size:15px;line-height:1.9">'
     +'<b>This session was corrected.</b> The page reads the correction file <span class="mono">'+esc(CORR.file)+'</span> instead of the original. '
     +'The reason is the one written in the file itself: "'+esc(CORR.reason)+'". '
     +'The sealed original is untouched, and the seal times above describe the original.</div>') : '';
