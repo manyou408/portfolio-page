@@ -19,7 +19,7 @@
   python3 build_pages.py --all            # كل الأسهم + الفهارس
 """
 import json, os, re, sys, html, argparse
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://manyou408.github.io/portfolio-page/"
@@ -776,9 +776,76 @@ table.wide td,table.wide th{font-size:13.5px}
 """
 
 
+NEWS_MAX_AGE_DAYS = 3
+
+
+def news_items(D, limit=3):
+    """نفس شرط الصفحة: عنوان له مصدر وتاريخ، مش أقدم من ٣ أيام. الترتيب بالأحدث."""
+    raw = load("news.json") or []
+    items = []
+    for x in raw if isinstance(raw, list) else []:
+        if not (x.get("text") and x.get("source_url") and x.get("published_at")):
+            continue
+        try:
+            at = datetime.fromisoformat(str(x["published_at"]).replace("Z", "+00:00"))
+        except Exception:
+            continue
+        items.append((at, x))
+    items.sort(key=lambda t: t[0], reverse=True)
+    if not items:
+        return []
+    newest = items[0][0]
+    now = datetime.now(newest.tzinfo) if newest.tzinfo else datetime.now()
+    if (now - newest).days > NEWS_MAX_AGE_DAYS:
+        return []
+    return items[:limit]
+
+
+def front_block(D):
+    """عناوين السوق كـHTML ثابت: الزاحف بيقراها، والقارئ على موبايل ضعيف بيشوفها من غير جافاسكريبت."""
+    items = news_items(D)
+    if not items:
+        return ('<div class="src" style="margin-top:6px">مفيش عناوين جديدة النهاردة.</div>')
+    out = []
+    for at, x in items:
+        url = esc(x["source_url"])
+        out.append('<div style="margin:10px 0 0">'
+                   f'<a href="{url}" target="_blank" rel="noopener" style="color:#4c9aff;font-size:14.5px;line-height:1.85;text-decoration:none">{esc(x["text"])}</a>'
+                   f'<div class="hint" style="font-size:12.5px;margin-top:3px">{esc(x.get("source_name") or "")} · {esc(ar_date(at.date().isoformat()))}</div>'
+                   '</div>')
+    return "".join(out)
+
+
+def write_front(D):
+    """بيكتب بلوك العناوين جوه index.html بين علامتين. باقي الصفحة زي ما هي."""
+    path = os.path.join(ROOT, "index.html")
+    with open(path, encoding="utf-8") as f:
+        html_src = f.read()
+    start, end = "<!-- NEWS:START -->", "<!-- NEWS:END -->"
+    if start not in html_src or end not in html_src:
+        # أول مرة: بنحط العلامات بنفسنا مكان قايمة الأخبار، وبنشيل «hidden» عن الكارت
+        # عشان الصفحة تبان من غير جافاسكريبت.
+        m = re.search(r'<div id="newsList">\s*</div>', html_src)
+        if not m:
+            print("مش لاقي مكان قايمة الأخبار في index.html — مفيش تغيير")
+            return False
+        html_src = html_src[:m.start()] + '<div id="newsList">' + start + end + '</div>' + html_src[m.end():]
+        html_src = html_src.replace('<div class="card hidden" id="newsCard">', '<div class="card" id="newsCard">')
+    i, j = html_src.index(start) + len(start), html_src.index(end)
+    new = html_src[:i] + front_block(D) + html_src[j:]
+    if new != html_src:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(new)
+        print("كتبت بلوك العناوين في index.html")
+        return True
+    print("بلوك العناوين زي ما هو")
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
+    ap.add_argument("--front", action="store_true", help="يكتب بلوك العناوين في index.html")
     ap.add_argument("--hubs", action="store_true", help="فهارس بس: الأسهم والقطاعات، بالروابط للصفحات الموجودة")
     ap.add_argument("--all", action="store_true")
     args = ap.parse_args()
@@ -797,6 +864,10 @@ def main():
         with open(os.path.join(ROOT, "stock", f"{tick}.html"), "w", encoding="utf-8") as f:
             f.write(page)
         print(f"كتبت stock/{tick}.html ({len(page):,} حرف)")
+        return
+
+    if args.front:
+        write_front(D)
         return
 
     if args.hubs:
