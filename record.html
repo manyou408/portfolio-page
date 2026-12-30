@@ -296,6 +296,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const ro=chg.from.outcome&&chg.from.outcome.return_pct, rn=chg.to.outcome&&chg.to.outcome.return_pct;
     if(ro!==rn) bits.push("النتيجة "+(rn==null?"—":((rn>=0?"+":"")+num(rn)+"%"))+" (كانت "+(ro==null?"—":((ro>=0?"+":"")+num(ro)+"%"))+")");
     if(chg.from.stop_basis!==chg.to.stop_basis) bits.push("أساس الوقف «"+String(chg.to.stop_basis||"—").replace(/[<>&]/g,"")+"» (كان «"+String(chg.from.stop_basis||"—").replace(/[<>&]/g,"")+"»)");
+    if(!bits.length){
+      const fo=(chg.from&&chg.from.outcome)||{}, tn=(chg.to&&chg.to.outcome)||{};
+      const sub=["state","date","price","return_pct","horizon","basis","reason","why","entry_used","exit_used"].filter(k=>JSON.stringify(fo[k])!==JSON.stringify(tn[k]));
+      if(sub.length&&sub.every(k=>k==="entry_used"||k==="exit_used")) bits.push("الحساب اتضاف (الدخول والخروج المستخدمين)، والنتيجة زي ما هي");
+      else if(sub.length) bits.push("النتيجة اتغيّر فيها: "+sub.join("، "));
+      else { const top=Array.from(new Set([...Object.keys(chg.from||{}),...Object.keys(chg.to||{})])).filter(k=>JSON.stringify((chg.from||{})[k])!==JSON.stringify((chg.to||{})[k])); bits.push(top.length?("اتغيّر: "+top.join("، ")):"الصف اتكتب من جديد"); }
+    }
     return bits.join(" · ");
   }
   const nameOf=sym=>{
