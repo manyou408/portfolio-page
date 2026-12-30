@@ -126,6 +126,34 @@ def head_from_index():
     return "\n".join(x for x in [(m.group(0) if m else ""), (canon.group(0) if canon else ""), (desc.group(0) if desc else "")] if x)
 
 RANGE = re.compile(r"\((\d[\d.,]*)\s+و\s+(\d[\d.,]*)\)")
+# كل مصطلح على الكارت بيشاور على درسه في learn.html بدل ما يتشرح بين قوسين.
+# الشرح مكانه الدرس، والكارت بيوصّل له. النص الأصلي جاي من signal_card.js زي ما هو،
+# عشان القناة وصورة الكارت ما يتغيروش: التبديل بيحصل وقت كتابة HTML بس.
+CARD_GLOSSES = [
+    ("(الوقف — آخر حد بنستحمله، لو عداه بنخرج)",
+     '، وده <a href="learn.html#track-stop">الوقف</a>'),
+    ("(آخر حد بنستحمله)", ""),
+    ("(منطقة التجميع — السعر الحلو اللي بنشتري منه)",
+     '، يعني <a href="learn.html#track-zone">منطقة التجميع</a>'),
+    ("(الهدف — السعر اللي لو وصله بنبيع ونبقى كسبنا)",
+     '، وده <a href="learn.html#track-target">الهدف</a>'),
+]
+CARD_TERMS = [("منطقة التجميع", "track-zone"), ("الهدف", "track-target"), ("الوقف", "track-stop")]
+
+
+def link_terms(txt):
+    for old, new in CARD_GLOSSES:
+        txt = txt.replace(old, new)
+    for term, anchor in CARD_TERMS:
+        if 'learn.html#' + anchor + '"' in txt:
+            continue
+        i = txt.find(term)
+        if i >= 0:
+            txt = txt[:i] + '<a href="learn.html#' + anchor + '">' + term + '</a>' + txt[i + len(term):]
+    txt = txt.replace(" ،", "،").replace("  ", " ")
+    return txt
+
+
 def fix_range(txt):
     """(139.49 و 147.53) بتطلع مقلوبة في RTL — بنكتبها (من أ لـ ب) جوّه bdi."""
     return RANGE.sub(lambda m: f"(<bdi>من {m.group(1)} لـ {m.group(2)}</bdi>)", txt)
@@ -434,9 +462,9 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 
   <div class="tier simple">
     <p class="t">بسيط</p>
-    <p>{fix_range(html.escape(BEGIN[1]))}</p>
-    <p>{fix_range(html.escape(BEGIN[3]))}</p>
-    <p>{fix_range(html.escape(BEGIN[4]))}</p>
+    <p>{link_terms(fix_range(html.escape(BEGIN[1])))}</p>
+    <p>{link_terms(fix_range(html.escape(BEGIN[3])))}</p>
+    <p>{link_terms(fix_range(html.escape(BEGIN[4])))}</p>
   </div>
 
   <div class="tier mid">

@@ -146,6 +146,7 @@ class Data:
         self.idx = load("index_history.json") or {}
         self.signals_public = load("signals_public.json") or {}
         self.learn = load("learn.json") or {}
+        self.track = load("track.json") or {}
         self.ledger_sessions, self.ledger_signals = self._ledgers()
         self.card_targets = {}
         self.card_levels = {}
@@ -1193,10 +1194,71 @@ h2{font-size:23px;line-height:1.5;margin:0 0 10px}
 .term dt span{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 .term dd{margin:8px 0 0;font-size:17px;color:var(--ink)}
 .term dd p{margin:0 0 8px}
+.toc{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 30px;background:var(--card)}
+.toc p{margin:0 0 8px}
+.toc ol{margin:0;padding-inline-start:22px;font-size:16px;line-height:2}
+.toc a{text-decoration:none;border-bottom:1px solid var(--line)}
+.part{margin:44px 0 18px;padding-top:16px;border-top:1px solid var(--line)}
+.part h2{margin:0 0 6px}
+.key{border-inline-start:3px solid var(--ink);padding:2px 12px;margin:14px 0 10px;font-weight:700;font-size:18px;line-height:1.8}
+.callout{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0;background:var(--card);font-size:16.5px;line-height:1.85}
+.callout b{display:block;margin:0 0 4px;font-size:15px}
+.src{font-size:13.5px;color:var(--mut);margin:10px 0 0;line-height:1.9}
+.src a{color:var(--mut);border-bottom:1px solid var(--line)}
+.gaps{border-top:1px solid var(--line);margin:26px 0 0;padding-top:16px}
+.gaps ul{margin:8px 0 0;padding-inline-start:22px;font-size:16.5px;line-height:1.9}
 .links{margin-top:40px;border-top:1px solid var(--line);padding-top:18px}
 .links p{margin:0;font-size:17px}
 footer{margin-top:44px;border-top:1px solid var(--line);padding-top:18px;font-size:14px;color:var(--mut);line-height:1.9}
 """
+
+
+def track_html(D):
+    """المسار الصفري: من فتح حساب لحد البيع. كل درس section لوحده بـ id ثابت،
+    عشان الكارت يقدر يشاور على الدرس بدل ما يحط الشرح بين قوسين."""
+    tr = D.track or {}
+    lessons = tr.get("lessons") or []
+    parts = tr.get("parts") or []
+    if not lessons:
+        return "", ""
+    order = {l.get("id"): i + 1 for i, l in enumerate(lessons)}
+    toc_items = "".join(
+        f'<li><a href="#track-{esc(l.get("id"))}">{esc(l.get("title"))}</a></li>' for l in lessons)
+    toc = ('<div class="toc" id="track">'
+           f'<p><b>المسار الصفري</b> · {esc(tr.get("note") or "")}</p>'
+           f'<ol>{toc_items}</ol></div>')
+    blocks = []
+    for part in parts:
+        group = [l for l in lessons if l.get("part") == part.get("id")]
+        if not group:
+            continue
+        blocks.append(
+            f'<section class="part" id="track-part-{esc(part.get("id"))}">'
+            f'<p class="k">{esc(part.get("label"))}</p>'
+            f'<h2>{esc(part.get("title"))}</h2>'
+            f'<p class="mut">{esc(part.get("lead") or "")}</p></section>')
+        for l in group:
+            n = order.get(l.get("id"))
+            body = "".join(f'<p>{fix_range_html(esc(x))}</p>' for x in (l.get("body") or []))
+            key = f'<p class="key">{fix_range_html(esc(l.get("key")))}</p>' if l.get("key") else ""
+            co = l.get("callout") or {}
+            call = (f'<div class="callout"><b>{esc(co.get("title"))}</b>'
+                    f'{fix_range_html(esc(co.get("text")))}</div>') if co else ""
+            srcs = " · ".join(
+                f'<a href="{esc(x.get("href"))}">{esc(x.get("label"))}</a>' for x in (l.get("sources") or []))
+            src = f'<p class="src">المصدر: {srcs}</p>' if srcs else ""
+            blocks.append(
+                f'<section class="lesson" id="track-{esc(l.get("id"))}">'
+                f'<p class="k">{esc(part.get("label"))} · الدرس {bd(str(n))} من {bd(str(len(lessons)))}</p>'
+                f'<h2>{esc(l.get("title"))}</h2>{body}{key}{call}{src}</section>')
+    gaps = tr.get("gaps") or []
+    if gaps:
+        items = "".join(f"<li>{esc(g)}</li>" for g in gaps)
+        blocks.append(
+            '<section class="gaps" id="track-gaps"><h2>إيه اللي مش في المسار</h2>'
+            '<p class="mut">اللي مش مكتوب هنا مش موجود، ومكان الفاضي أهم من رقم متألف.</p>'
+            f'<ul>{items}</ul></section>')
+    return toc, "".join(blocks)
 
 
 def learn_page(D):
@@ -1226,6 +1288,8 @@ def learn_page(D):
             return None
         return out
 
+    track_toc, track_blocks = track_html(D)
+
     lesson_html = []
     for li, les in enumerate(lessons, 1):
         steps = []
@@ -1233,7 +1297,7 @@ def learn_page(D):
             filled = fill(st, les.get("id"), si)
             if filled:
                 steps.append(f"<p>{fix_range_html(esc(filled))}</p>")
-        lesson_html.append(f"""<section class="lesson">
+        lesson_html.append(f"""<section class="lesson" id="lesson-{esc(les.get('id'))}">
       <p class="k">الدرس {bd(str(li))} من {bd(str(len(lessons)))}</p>
       <h2>{esc(les.get('title'))}</h2>
       {''.join(steps)}
@@ -1258,11 +1322,12 @@ def learn_page(D):
 </style></head><body><div class="wrap">
 <nav class="crumbs" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> › <span>تعلّم</span></nav>
 <h1>تعلّم من الأول، مصطلح ورا مصطلح</h1>
-<p class="lead">مفيش نصايح هنا. كل درس بيشرح حاجة واحدة، وكل مصطلح في الموقع مشروح في مكانه كمان.
-لو لقيت كلمة مش فاهمها وانت بتقرا صفحة سهم، ارجع هنا.</p>
+<p class="lead">مفيش نصايح هنا. لو عمرك ماشتريت سهم، ابدأ من المسار الصفري: من فتح حساب عند وسيط لحد البيع.
+وبعده دروس الأرقام: كل درس بيشرح حاجة واحدة، وكل مصطلح في الموقع مشروح في مكانه كمان.</p>
 {example}
-{''.join(lesson_html)}
-<section class="glossary">
+{track_toc}
+{track_blocks}
+<section class="glossary" id="glossary">
   <h2>المصطلحات</h2>
   <dl>{term_html}</dl>
 </section>
