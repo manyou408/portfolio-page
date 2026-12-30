@@ -133,6 +133,8 @@
   .sizeout{margin-top:10px;font-size:14px;line-height:1.9}
   .sizeline b{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;display:inline-block}
   .sizehint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.75}
+  .startrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .startrow .btn{width:auto;padding:8px 14px;font-size:13.5px}
   .sizehero{font-size:14px;line-height:1.9;margin-top:9px;background:#101820;border:1px solid #2a3a4a;border-radius:10px;padding:10px 11px}
   /* تلات مستويات جوه كارت الإشارة نفسه، زي صفحة السجل: القارئ بيختار، والاختيار بيفضل. */
   .cardlvl{display:flex;gap:4px;margin:2px 0 9px}
@@ -454,6 +456,10 @@
         <label for="cash">كاش في المحفظة (اختياري)</label><input id="cash" type="number" min="0" step="1" inputmode="numeric" placeholder="0">
       </div>
       <div class="hint">لو سيبت السعر الحالي فاضي، بنجيب آخر إغلاق من مصدر عام وبنكتب تاريخه. السعر اللي تكتبه إنت بيغلب أي سعر تاني.</div>
+      <div class="startrow">
+        <button type="button" class="btn ghost" id="exampleBtn">شوف مثال</button>
+        <span class="hint" style="margin:0">مش عارف تبدأ؟ المثال بيوريك شكل الصفحة بأسماء مخترعة — مش محفظة حد حقيقي، ومش توصية.</span>
+      </div>
     </div>
 
     <div class="card hidden" id="listCard">
@@ -1992,12 +1998,35 @@ if($("sortBar")) $("sortBar").addEventListener("click",function(e){ const b=e.ta
 if($("mktTable")) $("mktTable").addEventListener("click",function(e){ const th=e.target.closest("th[data-sort]"); if(!th) return; MKT_SORT=th.dataset.sort; renderTable(); });
 
 /* ---- boot ---- */
+/* المثال بيتحمّل بس لما الزائر يطلبه. مفيش بيانات مخترعة بتظهر لوحدها. */
+function loadExample(){
+  return fetch("data.json?ts="+Date.now(),{cache:"no-store"})
+    .then(function(r){ return r.ok? r.json() : null; })
+    .then(function(ex){
+      if(!ex||!ex.holdings) return false;
+      const hs=[];
+      Object.keys(ex.holdings).forEach(function(sym){
+        const h=ex.holdings[sym]; hs.push({sym:sym,qty:h.qty,buy:h.avg,sector:""});
+      });
+      state={cash:ex.cash||0,holdings:hs,example:true};
+      EXAMPLE=true;
+      if(ex.prices){ Object.keys(ex.prices).forEach(function(k){ if(!PRICES.prices[k]) PRICES.prices[k]=ex.prices[k]; }); }
+      applyPrices();
+      if($("cash")&&!CASH_TOUCHED) $("cash").value=state.cash||"";
+      render();
+      const out=$("out"); if(out&&out.scrollIntoView) out.scrollIntoView({block:"start"});
+      return true;
+    })
+    .catch(function(){ return false; });
+}
+
 function boot(){
   LEVEL=loadLevel();
   const saved=loadState();
   if(saved){ state=saved; EXAMPLE=!!state.example; }
-  const exP=saved? Promise.resolve(null)
-    : fetch("data.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
+  /* أول زيارة مبتفتحش على محفظة مخترعة: مفيش تحميل تلقائي للمثال.
+     الزائر بيبدأ بمحفظته، ولو عايز يشوف مثال فيه زرار. */
+  const exP=Promise.resolve(null);
   const prP=fetch("prices.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const noP=fetch("note.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
   const naP=fetch("names.json?ts="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});
@@ -2027,6 +2056,8 @@ function boot(){
     renderLearn();
     fillDayLabels();
     loadNews();
+    const eb=$("exampleBtn");
+    if(eb) eb.addEventListener("click",function(){ eb.disabled=true; loadExample().then(function(ok){ if(!ok) eb.disabled=false; }); });
   });
 }
 
