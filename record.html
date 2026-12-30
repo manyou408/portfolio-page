@@ -582,11 +582,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* الأيام اللي مفيش فيها جلسة خالص: ملف واحد باسم ثابت — ledger/gaps.json.
      مش بنلف على السجل ولا بنخمّن تواريخ. لو الملف مش موجود، مفيش حاجة بتتعرض. */
   function gapDayReason(e){
-    const r=(e.reason!==undefined?e.reason:(e.why!==undefined?e.why:(e.note!==undefined?e.note:(e.evidence!==undefined?e.evidence:e.detail))));
-    if(r==null) return "";
-    if(typeof r==="string") return r;
-    if(typeof r==="object") return String(r.text||r.summary||r.message||r.note||"");
-    return String(r);
+    const r=e.reason;
+    return typeof r==="string"?r:"";
   }
   let gapDays="";
   function gapTime(x){
@@ -602,16 +599,11 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     try{ return d.toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"Africa/Cairo"}); }
     catch(e){ return ""; }
   }
-  function gapWithdrawTime(e){
-    const keys=["withdrawn_at","withdrawn_ts","withdrawn_time","withdrawal_at","superseded_at","resolved_at","published_at"];
-    for(let i=0;i<keys.length;i++){ const v=e[keys[i]]; if(v) return v; }
-    return null;
-  }
   function gapBlocks(list){
     return (list||[]).map(function(e){
       if(!e||typeof e!=="object") return "";
       const st=String(e.state||"").toLowerCase();
-      const d=String(e.date||e.session||"").slice(0,10);
+      const d=String(e.date||"").slice(0,10);
       const why=gapDayReason(e);
       if(st==="no_session"){
         return '<div class="gapday">'
@@ -620,10 +612,10 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
           +(why?(' السبب من الملف: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
       }
       if(st==="withdrawn"){
-        const t1=gapTime(e.checked_at||e.reported_at||e.first_seen_at);
-        const wt=gapWithdrawTime(e);
+        const t1=gapTime(e.checked_at);
+        const wt=e.withdrawn_at;
         const t2=gapTime(wt);
-        const sameDay=(gapDay(e.checked_at||e.reported_at||e.first_seen_at)&&gapDay(wt)&&gapDay(e.checked_at||e.reported_at||e.first_seen_at)===gapDay(wt));
+        const sameDay=(gapDay(e.checked_at)&&gapDay(wt)&&gapDay(e.checked_at)===gapDay(wt));
         return '<div class="gapnote">'
           +'<div class="gnt">جلسة '+(d?iso(day(d)):"—")+': اتسجلت فجوة، وبعدها اتنشرت</div>'
           +'<div class="gnb">اتسجلت فجوة الساعة '+(t1||"—")+((t2)?('، واتنشرت الساعة '+t2+(sameDay?' نفس اليوم':'')):'')+' — بتوقيت القاهرة. الملاحظة دي مسحوبة، والصف بقى في السجل.'
