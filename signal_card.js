@@ -503,7 +503,40 @@
     return out.join("\n");
   }
 
-  return { block: block, text: text, compact: compact, leanText: leanText, enBeginnerLines: enBeginnerLines, enEmptyDayLines: enEmptyDayLines, enExpertLines: enExpertLines, enSession: enSession, beginnerLines: beginnerLines, beginnerText: beginnerText, emptyDayLines: emptyDayLines, emptyDayText: emptyDayText, expertLines: expertLines, expertText: expertText, lossBlock: lossBlock, lossText: lossText, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
+
+  /* ---------- حجم المركز ----------
+     المبتدئ بيفهم «متحطش أكتر من كذا» أسرع من أي نسبة. المدخل: الكارت + فلوس القارئ
+     ونسبة المخاطرة اللي قبلها. المخرج أرقام بس، والكلام في الصفحة.
+     الحساب: (فلوسك × نسبة المخاطرة) ÷ (سعر الدخول − الوقف) = أقصى عدد أسهم.
+     سعر الدخول = أعلى رقم في منطقة التجميع: أسوأ سعر تدخل بيه وإحنا لسه جوه الخطة.
+     الوقف = أعلى رقم في منطقة الوقف، نفس الرقم اللي الكارت بيحسب عليه الخسارة. */
+  function sizeBlock(card, opts) {
+    opts = opts || {};
+    const c = card || {};
+    const cap = num(opts.capital), riskPct = num(opts.riskPct);
+    if (cap === null || !(cap > 0)) return { ok: false, reason: "no_capital" };
+    if (riskPct === null || !(riskPct > 0)) return { ok: false, reason: "no_risk" };
+    const zhi = num(c.entry_high), ep = num(c.entry_price), px = num(c.price);
+    const shi = num(c.stop_high), slo = num(c.stop_low);
+    const entry = zhi !== null ? zhi : (ep !== null ? ep : px);
+    const stop = shi !== null ? shi : slo;
+    if (entry === null || stop === null || !(entry > 0) || !(stop > 0)) return { ok: false, reason: "no_levels" };
+    if (!(entry > stop)) return { ok: false, reason: "stop_not_below_entry" };
+    const perShare = entry - stop;
+    const riskEgp = cap * riskPct / 100;
+    const byRisk = Math.floor(riskEgp / perShare);
+    const byCash = Math.floor(cap / entry);
+    const cappedByCash = byRisk > byCash;
+    const shares = Math.min(byRisk, byCash);
+    const base = { ok: true, entry: entry, stop: stop, perShare: perShare, riskEgp: riskEgp,
+                   riskPct: riskPct, capital: cap, cappedByCash: cappedByCash, sharesByRisk: byRisk };
+    if (shares < 1) return Object.assign(base, { zero: true, shares: 0, cost: 0, loss: 0 });
+    const cost = shares * entry, loss = shares * perShare;
+    return Object.assign(base, { zero: false, shares: shares, cost: cost, loss: loss,
+      costPctOfCapital: cost / cap * 100, lossPctOfCapital: loss / cap * 100 });
+  }
+
+  return { block: block, text: text, sizeBlock: sizeBlock, compact: compact, leanText: leanText, enBeginnerLines: enBeginnerLines, enEmptyDayLines: enEmptyDayLines, enExpertLines: enExpertLines, enSession: enSession, beginnerLines: beginnerLines, beginnerText: beginnerText, emptyDayLines: emptyDayLines, emptyDayText: emptyDayText, expertLines: expertLines, expertText: expertText, lossBlock: lossBlock, lossText: lossText, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
 });
 
 /* CLI: أي لغة تقدر تنادي نفس الدالة.
