@@ -1,0 +1,63 @@
+name: build-pages
+
+# بيبني صفحات الأسهم والقطاعات من ملفات البيانات نفسها، ويرفعها.
+# الأرقام بتتكتب في الـHTML هنا، مش بتتجاب بالجافاسكريبت في المتصفح.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - prices.json
+      - history.json
+      - index_history.json
+      - names.json
+      - signals_public.json
+      - "ledger/**"
+      - build_pages.py
+      - ".github/workflows/build-pages.yml"
+  schedule:
+    # بعد تحديث البيانات اليومي (15:20 UTC) بفرق نص ساعة
+    - cron: "50 15 * * 0-4"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build pages
+        run: python3 build_pages.py --all
+
+      - name: Commit the generated pages
+        run: |
+          set -e
+          git config user.name "radar-pages-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stock sector stocks.html assets/site.css assets/chart.js
+          if git diff --cached --quiet; then
+            echo "no change in the generated pages"
+            exit 0
+          fi
+          git commit -m "pages: rebuild stock and sector pages from the latest data"
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "could not push the rebuilt pages" >&2
+          exit 1
