@@ -417,6 +417,29 @@ def rel_performance(series, index_series, sessions):
             "stock": stock_ret, "index": index_ret, "diff": stock_ret - index_ret}
 
 
+def nontrading_spans(flat, volumes):
+    """فترات مفيش فيها تداول: إغلاق متكرر ٣٠ جلسة أو أكتر، والحجم فيها أقل من عُشر
+    الحجم المعتاد للسهم. بترجع [(index_start, index_end)] على flat."""
+    if not flat or not volumes:
+        return []
+    posvol = sorted(v for v in volumes.values() if v)
+    typical = posvol[len(posvol)//2] if posvol else 0
+    if typical <= 0:
+        return []
+    out = []
+    i = 0
+    while i < len(flat):
+        j = i
+        while j + 1 < len(flat) and flat[j+1][1] == flat[i][1]:
+            j += 1
+        if j - i + 1 >= 30:
+            inv = sorted(volumes.get(flat[k][0], 0) or 0 for k in range(i, j+1))
+            if inv[len(inv)//2] < 0.10 * typical:
+                out.append((i, j))
+        i = j + 1
+    return out
+
+
 def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None):
     """شارت SVG ثابت: بيتكتب في الـHTML، مش بيترسم بالجافاسكريبت.
     لو المقاطع اتقطعت (فجوة في البيانات) كل مقطع بيتعرض لوحده، فمفيش خط بيعبر شهر ناقص."""
@@ -448,6 +471,18 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
     aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} جنيه"
     last_y = y_of(flat[-1][1])
     mid_y = pad_t + ih / 2
+    # فترات مفيش فيها تداول: إغلاق متكرر ٣٠ جلسة أو أكتر، والحجم فيها أقل من عُشر
+    # الحجم المعتاد للسهم. السعر بيتكرر لأن مفيش بيع ولا شرا، مش لأن السهم وقف على سعره.
+    # الخط بيفضل متواصل (الفجوة نفسها هي المعلومة)، والفترة بتتظلل ويتكتب عليها مرة واحدة.
+    flatspans = nontrading_spans(flat, volumes)
+    flat_svg = []
+    for i, j in flatspans:
+        x0, x1 = x_of(flat[i]), x_of(flat[j])
+        if x1 - x0 < 1.5:
+            x1 = x0 + 1.5
+        flat_svg.append(f'<rect x="{x0:.1f}" y="{pad_t:.1f}" width="{x1-x0:.1f}" height="{ih:.1f}" fill="#e8e0d0" opacity="0.55"/>')
+        if x1 - x0 >= 54:
+            flat_svg.append(f'<text class="ax" x="{(x0+x1)/2:.1f}" y="{pad_t + 12:.1f}" text-anchor="middle">مفيش تداول</text>')
     volume_svg = ""
     VH, VGAP = 40, 8          # شريط الحجم تحت السعر، مش فوقه
     total_h = h + (VH + VGAP if volumes else 0)
@@ -483,6 +518,7 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
     return (
         f'<svg class="chart" viewBox="0 0 {w} {total_h}" width="100%" height="{total_h}" role="img" '
         f'aria-label="{esc(aria)}" preserveAspectRatio="none">'
+        + "".join(flat_svg) +
         f'<line x1="{pad_l}" y1="{mid_y:.1f}" x2="{pad_l+iw}" y2="{mid_y:.1f}" stroke="#e2dbcd" stroke-width="1"/>'
         + "".join(polylines) +
         f'<line x1="{pad_l}" y1="{last_y:.1f}" x2="{pad_l+iw}" y2="{last_y:.1f}" '
@@ -789,6 +825,18 @@ def stock_page(D, sym):
     rel_3m = rel_performance(chart_series, idx_series, 63)
     chart_overlays = [{"points": ma50, "colour": "#8a6d1f"}, {"points": ma200, "colour": "#5b5b8a"}]
     chart_volumes = (getattr(D, "_volumes_cache", {}) or {}).get(sym) or {}
+    _flat = [p for seg in (chart_segments or []) for p in seg]
+    _spans = nontrading_spans(_flat, chart_volumes)
+    flat_note = ""
+    if _spans:
+        longest = max(_spans, key=lambda s: s[1] - s[0])
+        _count = (f"المنطقة المظللة دي فترة مفيش فيها تداول" if len(_spans) == 1 else
+                  f"المناطق المظللة ({n0(len(_spans))} فترات) فترات مفيش فيها تداول")
+        _longest = ("" if len(_spans) == 1 else "أطولها ")
+        flat_note = (f"{_count} — السعر واقف عند نفس الإغلاق والحجم أقل من عُشر المعتاد، "
+                     f"فالسعر المتكرر ده مش سعر اتداول. "
+                     f"{_longest}من {ar_date(_flat[longest[0]][0])} لـ {ar_date(_flat[longest[1]][0])} "
+                     f"({n0(longest[1]-longest[0]+1)} جلسة).")
     chart_svg = svg_chart(chart_series, label=name, segments=chart_segments,
                           overlays=chart_overlays, volumes=chart_volumes)
     # فحص الشارت نفسه مش بس إن الصفحة اتبنت: شارت فاضي بيترسم تمام.
@@ -860,6 +908,7 @@ def stock_page(D, sym):
     <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
     <div class="readout">{ar_date(chart_series[0][0])} ← {ar_date(chart_series[-1][0])} · {n0(chart_sessions)} جلسة · بين {n2(min(c for _, c in chart_series))} و{n2(max(c for _, c in chart_series))} جنيه · آخر إغلاق <b>{n2(chart_series[-1][1])}</b></div>
         <div class="hintbar">الشارت من {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه. {chart_note}</div>
+        {f'<p class="src">{flat_note}</p>' if flat_note else ''}
     <table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
       <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
       <tbody>
