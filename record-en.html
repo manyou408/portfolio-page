@@ -626,7 +626,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   /* Days with no session at all: one file with a fixed name - ledger/gaps.json.
      No walking the ledger and no guessing dates. If the file is absent, nothing renders. */
   function gapDayReason(e){
-    const r=(e.reason!==undefined?e.reason:(e.why!==undefined?e.why:(e.note!==undefined?e.note:(e.evidence!==undefined?e.evidence:e.detail))));
+    const r=(e.reason_en!==undefined&&e.reason_en!==null&&e.reason_en!==""?e.reason_en:(e.reason!==undefined?e.reason:(e.why!==undefined?e.why:(e.note!==undefined?e.note:(e.evidence!==undefined?e.evidence:e.detail)))));
     if(r==null) return "";
     if(typeof r==="string") return r;
     if(typeof r==="object") return String(r.text||r.summary||r.message||r.note||"");
