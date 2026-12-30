@@ -1,0 +1,10 @@
+{
+ "session": "2026-12-29",
+ "state": "pending",
+ "block_heights": [],
+ "file_sha256": "52ee051cd3d7bc721fe0c8452a4969880db1ac9766a33c7c83c7bc36df15e05d",
+ "proof_sha256": "a43a1ec0c291b425481f50a0417e47757e863b007191a5767b5b022f97c45033",
+ "stamper": "page-side (ots 0.7.2), stamped by the agent when the gap was recorded; the workflow upgrades it on its next run",
+ "stamped_at": "2026-12-30T06:52:30+00:00",
+ "note": "إثبات إن ملف الفجوة ده كان موجود بالبايتات دي في الوقت ده. لسه مستني بلوك بيتكوين يأكّده."
+}
