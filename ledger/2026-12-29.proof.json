@@ -1,0 +1,12 @@
+{
+ "anchored_at": null,
+ "block_heights": [],
+ "file_sha256": "4e988af5d644e3f346b454eb7f1ba4dc6a57bed1ba227deb3eb2a3f372d92068",
+ "note": "الملف ده اتنشر قبل ما يتختم. مفيش إثبات توقيت بيغطي البايتات دي على الموقع لحد دلوقتي: الإثبات القديم للجلسة دي بيخص بايتات اتشالت، فمش اتنشر. الوركفلو اليومي بيختم ملفات السجل وبيكتب ملف الإثبات اللي بيغطي البايتات المنشورة، وساعتها الملف ده بيتبدّل بالزوج المتحقق.",
+ "note_en": "Published before it was stamped. No timestamp proof covers these bytes on the site yet: the earlier proof for this session belongs to bytes that were withdrawn, so it was not published. The daily workflow stamps the ledger files and writes the proof that covers the published bytes; this file is replaced by that verified pair.",
+ "proof_sha256": null,
+ "session": "2026-12-29",
+ "stamped_at": null,
+ "stamper": "not stamped yet — no .ots exists for these bytes on the site",
+ "state": "pending"
+}
