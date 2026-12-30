@@ -82,7 +82,14 @@ def arrow(p): return "▲" if p > 0 else ("▼" if p < 0 else "＝")
 def pct(p): return f"{'+' if p > 0 else ('-' if p < 0 else '')}{abs(p):.2f}%"
 
 MOOD = "نازل" if DN > UP else ("طالع" if UP > DN else "متعادل")
-MOOD_CAP = "السوق كان " + MOOD
+# الجملة بتاخد اتجاهها من الاتساع نفسه (عدد الطالع والنازل)، وبتقول الرقمين معاها
+# عشان محدش يقرا الجملة ويشوف المؤشر شبه ثابت ويفتكرهم متناقضين.
+if DN > UP:
+    MOOD_CAP = f"السوق كان نازل: {bd(n0(DN))} سهم نزل مقابل {bd(n0(UP))} طلع"
+elif UP > DN:
+    MOOD_CAP = f"السوق كان طالع: {bd(n0(UP))} سهم طلع مقابل {bd(n0(DN))} نزل"
+else:
+    MOOD_CAP = f"السوق كان متعادل: {bd(n0(UP))} طلع و{bd(n0(DN))} نزل"
 C = card["card"]; SZ = card["size"]; PRICE = card["price"]
 LEVELS = card["levels"]; DIST = card["distances"]
 BEGIN = [x for x in card["beginner"] if x]
@@ -403,7 +410,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   </div>
   {IDX_CHART}
   <p class="chartcap">مؤشر EGX30 من {IDX_FROM} لـ {IDX_TO} · {bd(str(IDX_N))} جلسة عندنا · أعلى {bd(n2(IDX_HI))} · أدنى {bd(n2(IDX_LO))} · آخر إغلاق <b>{bd(n2(LVL))}</b></p>
-  <p class="lead">{MOOD_CAP} في جلسة {SESS}: الأرقام تحت بتقولك مين طلع ومين نزل في {bd(N)} سهم عندنا سعرهم.</p>
+  <p class="lead">{MOOD_CAP} في جلسة {SESS}. الأرقام تحت بتقولك مين طلع ومين نزل في {bd(N)} سهم عندنا سعرهم.</p>
   <div class="breadth">
     <span><span class="ar">▲</span> <b>{bd(UP)}</b> طالع</span>
     <span><span class="ar">▼</span> <b>{bd(DN)}</b> نازل</span>
