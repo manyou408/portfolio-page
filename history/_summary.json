@@ -1,11 +1,150 @@
 {
- "built_at": "2026-12-30T10:17:38+02:00",
+ "built_at": "2026-12-30T10:44:05+02:00",
  "range": "5y",
  "symbols": 173,
- "complete": 173,
+ "complete": 172,
  "without_volumes_count": 0,
  "without_volumes": [],
- "failed": [],
- "bars_min": 676,
- "bars_max": 1210
+ "failed": [
+  {
+   "symbol": "GTWL.CA",
+   "error": "GTWL.CA: fetch failed after 3 attempts (HTTPError: HTTP Error 404: Not Found)"
+  }
+ ],
+ "bars_min": 677,
+ "bars_max": 1211,
+ "non_trading_rule": "run of 30+ consecutive sessions at an identical close where volume during the run is under a tenth of the symbol's normal, normal = median of its non-zero volumes",
+ "symbols_with_non_trading_spans": 26,
+ "non_trading_spans": [
+  {
+   "symbol": "FERC.CA",
+   "spans": 3,
+   "longest": 673
+  },
+  {
+   "symbol": "SIPC.CA",
+   "spans": 1,
+   "longest": 642
+  },
+  {
+   "symbol": "AIFI.CA",
+   "spans": 1,
+   "longest": 637
+  },
+  {
+   "symbol": "ODIN.CA",
+   "spans": 2,
+   "longest": 349
+  },
+  {
+   "symbol": "GMCI.CA",
+   "spans": 3,
+   "longest": 324
+  },
+  {
+   "symbol": "AMES.CA",
+   "spans": 6,
+   "longest": 287
+  },
+  {
+   "symbol": "NHPS.CA",
+   "spans": 5,
+   "longest": 277
+  },
+  {
+   "symbol": "COSG.CA",
+   "spans": 2,
+   "longest": 153
+  },
+  {
+   "symbol": "IRON.CA",
+   "spans": 1,
+   "longest": 151
+  },
+  {
+   "symbol": "MMAT.CA",
+   "spans": 1,
+   "longest": 140
+  },
+  {
+   "symbol": "MOIN.CA",
+   "spans": 1,
+   "longest": 68
+  },
+  {
+   "symbol": "EGREF.CA",
+   "spans": 3,
+   "longest": 67
+  },
+  {
+   "symbol": "EASB.CA",
+   "spans": 2,
+   "longest": 65
+  },
+  {
+   "symbol": "SEIG.CA",
+   "spans": 1,
+   "longest": 63
+  },
+  {
+   "symbol": "CNFN.CA",
+   "spans": 3,
+   "longest": 55
+  },
+  {
+   "symbol": "OCPH.CA",
+   "spans": 1,
+   "longest": 52
+  },
+  {
+   "symbol": "MOSC.CA",
+   "spans": 3,
+   "longest": 49
+  },
+  {
+   "symbol": "SCEM.CA",
+   "spans": 1,
+   "longest": 49
+  },
+  {
+   "symbol": "KWIN.CA",
+   "spans": 1,
+   "longest": 47
+  },
+  {
+   "symbol": "AREH.CA",
+   "spans": 1,
+   "longest": 44
+  },
+  {
+   "symbol": "IDRE.CA",
+   "spans": 3,
+   "longest": 43
+  },
+  {
+   "symbol": "CAED.CA",
+   "spans": 2,
+   "longest": 42
+  },
+  {
+   "symbol": "AMER.CA",
+   "spans": 1,
+   "longest": 39
+  },
+  {
+   "symbol": "MBEG.CA",
+   "spans": 1,
+   "longest": 34
+  },
+  {
+   "symbol": "EOSB.CA",
+   "spans": 1,
+   "longest": 31
+  },
+  {
+   "symbol": "ROTO.CA",
+   "spans": 1,
+   "longest": 31
+  }
+ ]
 }
