@@ -209,7 +209,7 @@ class Data:
                             vol_map[str(d)[:10]] = float(v)
                 self._volumes_cache = getattr(self, "_volumes_cache", {})
                 self._volumes_cache[sym] = vol_map
-                return sorted(dict(pairs).items()), f"history/{tick}.json"
+                return sorted(dict(pairs).items()), os.path.relpath(cand, ROOT)
         dates = self.hist.get("dates") or []
         closes = (self.hist.get("symbols") or {}).get(sym) or []
         pairs = [(str(d)[:10], float(c)) for d, c in zip(dates, closes)
@@ -449,6 +449,8 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
     last_y = y_of(flat[-1][1])
     mid_y = pad_t + ih / 2
     volume_svg = ""
+    VH, VGAP = 40, 8          # شريط الحجم تحت السعر، مش فوقه
+    total_h = h + (VH + VGAP if volumes else 0)
     if volumes:
         # شريط الحجم. لو الجلسات أكتر من اللي يتقري على الشاشة، بنجمع كل مجموعة جلسات
         # في عمود واحد بجمع أحجامها — عمود أرفع من نص بكسل بيبقى نقطة مش معلومة.
@@ -462,11 +464,12 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
                 buckets.append((x_of(chunk[0]), x_of(chunk[-1]), total))
         vmax = max((b[2] for b in buckets), default=0)
         if vmax > 0:
-            bars = []
+            base = pad_t + ih + VGAP + VH     # قاع شريط الحجم
+            bars = [f'<line x1="{pad_l}" y1="{base:.1f}" x2="{pad_l+iw}" y2="{base:.1f}" stroke="#e2dbcd" stroke-width="1"/>']
             for x0, x1, total in buckets:
-                bh = (total / vmax) * (ih * 0.26)
+                bh = max(0.8, (total / vmax) * VH)
                 bw = max(1.0, x1 - x0)          # مش w — w دي عرض الشارت نفسه
-                bars.append(f'<rect x="{x0:.1f}" y="{pad_t + ih - bh:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="{col}" opacity="0.20"/>')
+                bars.append(f'<rect x="{x0:.1f}" y="{base - bh:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="{col}" opacity="0.38"/>')
             volume_svg = "".join(bars)
     overlay_svg = []
     pos_all = {d: i for i, (d, _) in enumerate(flat)}
@@ -478,7 +481,7 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
         overlay_svg.append(f'<polyline points="{s}" fill="none" stroke="{o["colour"]}" stroke-width="1.5" '
                            f'stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/>')
     return (
-        f'<svg class="chart" viewBox="0 0 {w} {h}" width="100%" height="{h}" role="img" '
+        f'<svg class="chart" viewBox="0 0 {w} {total_h}" width="100%" height="{total_h}" role="img" '
         f'aria-label="{esc(aria)}" preserveAspectRatio="none">'
         f'<line x1="{pad_l}" y1="{mid_y:.1f}" x2="{pad_l+iw}" y2="{mid_y:.1f}" stroke="#e2dbcd" stroke-width="1"/>'
         + "".join(polylines) +
@@ -790,7 +793,8 @@ def stock_page(D, sym):
                           overlays=chart_overlays, volumes=chart_volumes)
     # فحص الشارت نفسه مش بس إن الصفحة اتبنت: شارت فاضي بيترسم تمام.
     # عرض الـviewBox لازم يفضل ٣٦٠ (متغير بيتسرق اسمه = شارت مختفي)، ولازم يكون فيه خط واحد على الأقل.
-    assert 'viewBox="0 0 360 140"' in chart_svg, f"{sym}: viewBox غلط في الشارت"
+    assert chart_svg.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}: عرض الـviewBox غلط"
+    assert ('height="188"' if chart_volumes else 'height="140"') in chart_svg, f"{sym}: ارتفاع الشارت مش متوقع"
     assert chart_svg.count("<polyline") >= 1, f"{sym}: الشارت من غير خط"
     if chart_volumes:
         assert chart_svg.count("<rect") >= 1, f"{sym}: فيه أحجام ومفيش أعمدة"
