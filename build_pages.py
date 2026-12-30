@@ -189,6 +189,14 @@ class Data:
                 p = hit.get("price")
                 if isinstance(p, (int, float)) and p > 0:
                     out[str(hit.get("session") or sess)[:10]] = float(p)
+        # إغلاق prices.json هو أحدث رقم عندنا دايمًا: ملف بيتكتب مع كل تحديث أسعار.
+        # بنضيفه للسلسلة (ونغلبه لو نفس التاريخ) عشان الشارت والتحليل والسعر المعلن
+        # ما يختلفوش على نفس الشاشة. لو الملف وقف عن التحديث، السلسلة بتقف عنده،
+        # والسعر المعلن بيقف معاها — مفيش رقمين متضادين في أي حالة.
+        pr = (self.prices.get("prices") or {}).get(sym) or {}
+        pv, pd = pr.get("price"), str(pr.get("date") or self.prices.get("asof") or "")[:10]
+        if isinstance(pv, (int, float)) and pv > 0 and pd:
+            out[pd] = float(pv)
         return sorted(out.items())
 
     def index_series(self):
@@ -481,10 +489,18 @@ def stock_page(D, sym):
     url = f"{SITE}stock/{tick}.html"
 
     # ---- الأرقام الأساسية ----
-    price = pb["price"] if pb else (st["last"] if st else None)
-    price_date = pb["date"] if pb else (st["last_date"] if st else "")
-    change = pb.get("change") if pb else None
-    chg_pct = pb.get("pct") if pb else None
+    # السعر المعلن والتغيّر بيتحسبوا من نفس السلسلة اللي الشارت والتحليل بيقروا منها،
+    # فمستحيل الصفحة تقول جلسة أحدث من آخر نقطة في شارتها.
+    price = st["last"] if st else (pb["price"] if pb else None)
+    price_date = st["last_date"] if st else (str(pb.get("date") or "")[:10] if pb else "")
+    change = chg_pct = None
+    if len(series) >= 2:
+        prev_c = series[-2][1]
+        if prev_c:
+            change = price - prev_c
+            chg_pct = (price / prev_c - 1) * 100
+    elif pb:
+        change, chg_pct = pb.get("change"), pb.get("pct")
 
     r1m, r3m, r1y = ret_pct(series, 30), ret_pct(series, 91), ret_pct(series, 365)
     idx_s = D.index_series()
@@ -555,6 +571,9 @@ def stock_page(D, sym):
 
     # 1) السعر
     price_note = f"إغلاق جلسة {ar_date(price_date)}. ده إغلاق آخر جلسة عندنا، مش سعر لحظي."
+    if series and price_date and str(series[-1][0])[:10] < str(price_date)[:10]:
+        price_note += (f" الشارت والتحليل تحت آخر جلسة فيهم {ar_date(series[-1][0])}، "
+                       f"فمتقارنهمش بالسعر اللي فوق.")
     if pb is None:
         why = (D.prices.get("unavailable") or {}).get(sym) or {}
         asof = ar_date(D.prices.get("asof"))
@@ -963,6 +982,94 @@ def og_block(title, desc, image, url):
     )
 
 
+def set_inner(html, tag, el_id, inner):
+    """يستبدل محتوى عنصر بالكامل مع احترام الوسوم المتداخلة، فالتشغيل المتكرر مايكررش المحتوى."""
+    open_pat = re.compile(r'<' + tag + r'\b[^>]*\bid="' + re.escape(el_id) + r'"[^>]*>', re.I)
+    m = open_pat.search(html)
+    if not m:
+        return html
+    start = m.end()
+    depth = 1
+    i = start
+    pat = re.compile(r'<(/?)' + tag + r'\b', re.I)
+    while True:
+        n = pat.search(html, i)
+        if not n:
+            return html
+        depth += -1 if n.group(1) else 1
+        i = n.end()
+        if depth == 0:
+            return html[:start] + inner + html[n.start():]
+
+
+def front_hero_block(D):
+    """أرقام أول شاشة مكتوبة في الـHTML وقت البناء: جملة السوق، العدّادات، والسهم المميز.
+    الجافاسكريبت بعد كده بيحدّث نفس العناصر بنفس الملفات، فالزاحف واللي الجافاسكريبت عنده متفقين."""
+    prices = (D.prices.get("prices") or {})
+    asof = str(D.prices.get("asof") or "")[:10]
+    rows = [(sym, v) for sym, v in prices.items() if isinstance(v.get("price"), (int, float))]
+    if not rows:
+        return None, None, None, None, {}
+    up = sum(1 for _, v in rows if (v.get("pct") or 0) > 0)
+    dn = sum(1 for _, v in rows if (v.get("pct") or 0) < 0)
+    fl = len(rows) - up - dn
+    # مستوى المؤشر من ملف المؤشر نفسه
+    idx_txt = ""
+    try:
+        ix = D.index_series()
+        if ix:
+            lvl = ix[-1][1]
+            prev = ix[-2][1] if len(ix) > 1 else None
+            chg = ((lvl / prev - 1) * 100) if prev else None
+            idx_txt = (f" ومؤشر EGX30 عند {n2(lvl)}" +
+                       (f"، {'نازل' if chg < 0 else 'طالع'} {abs(chg):.2f}% عن الجلسة اللي قبلها" if chg is not None else "") + ".")
+    except Exception:
+        idx_txt = ""
+    mood = "نازل" if dn > up else ("طالع" if up > dn else "متعادل")
+    sentence = (f"آخر جلسة عندنا {ar_date(asof)}: السوق كان {mood}، "
+                f"{up} سهم طلع و{dn} نزل و{fl} ثابت من {len(rows)}.{idx_txt}")
+
+    def cell(v, label, cls=""):
+        c = f' class="{cls}"' if cls else ""
+        return f'<div class="b"><b{c}>{v}</b><span>{esc(label)}</span></div>'
+    breadth = cell(up, "طالع", "pos") + cell(dn, "نازل", "neg") + cell(fl, "ثابت") + cell(len(rows), "سهم في الجلسة")
+
+    # السهم المميز: أول كارت إشارة، وإلا أكبر حركة
+    cards = (D.signals_public.get("cards") or [])
+    feat = cards[0]["symbol"] if cards and cards[0].get("symbol") else None
+    if not feat:
+        feat = max(rows, key=lambda t: abs(t[1].get("pct") or 0))[0]
+    pb = prices.get(feat) or {}
+    fname = display_name((D.names.get(feat) or {}).get("ar"), (D.names.get(feat) or {}).get("en") or feat)
+    ftick = str((D.names.get(feat) or {}).get("ticker") or feat.replace(".CA", ""))
+    fcls = "pos" if (pb.get("pct") or 0) > 0 else ("neg" if (pb.get("pct") or 0) < 0 else "")
+    stats = (f'<div class="st"><b class="ltr">{n2(pb.get("price"))}</b><span>آخر سعر · جنيه</span></div>'
+             f'<div class="st"><b class="ltr {fcls}">{pct(pb.get("pct"))}</b><span>التغير ({pct(pb.get("change"), sign=True).replace("%","")})</span></div>')
+
+    # بلوك الإشارة: نفس أرقام الكارت، وروابط حقيقية
+    top = ""
+    if cards:
+        c = cards[0]
+        name = display_name(c.get("name_ar") or fname, fname)
+        tk = str((D.names.get(c["symbol"]) or {}).get("ticker") or c["symbol"].replace(".CA", ""))
+        bits = []
+        if c.get("entry_low") and c.get("entry_high"):
+            bits.append(f'<div><span>منطقة التجميع</span><b class="ltr">{n2(c["entry_low"])} – {n2(c["entry_high"])}</b></div>')
+        if c.get("target1"):
+            bits.append(f'<div><span>الهدف الأول</span><b class="ltr">{n2(c["target1"])}</b></div>')
+        if c.get("stop_high"):
+            bits.append(f'<div><span>الوقف</span><b class="ltr">{n2(c["stop_high"])}</b></div>')
+        top = (f'<div style="font-size:16px;font-weight:700;margin:8px 0 2px">{esc(name)} <span class="hint">{esc(tk)}</span></div>'
+               f'<div class="sigrow">{"".join(bits)}</div>'
+               f'<p style="margin:8px 0 0"><a href="stock/{esc(tk)}.html">صفحة السهم كاملة: الشارت والسجل وكل إشاراته</a></p>')
+    extra = {
+        "name": esc(fname),
+        "meta": esc(f"{ftick} · آخر جلسة {ar_date(asof)}"),
+        "tvread": esc(f"الشارت التفاعلي بيشتغل بالجافاسكريبت. الأرقام فوق من ملف الأسعار بتاريخ {ar_date(asof)}."),
+    }
+    return sentence, breadth, stats, top, extra
+
+
 def write_front(D):
     """بيكتب بلوك العناوين جوه index.html بين علامتين. باقي الصفحة زي ما هي."""
     path = os.path.join(ROOT, "index.html")
@@ -980,6 +1087,21 @@ def write_front(D):
         html_src = html_src.replace('<div class="card hidden" id="newsCard">', '<div class="card" id="newsCard">')
     i, j = html_src.index(start) + len(start), html_src.index(end)
     new = html_src[:i] + front_block(D) + html_src[j:]
+
+    # أرقام أول شاشة: جملة السوق والعدّادات والسهم المميز.
+    # مقفولة ورا FRONT_HERO لحد ما التصميم الجديد يتوافق عليه — الوركفلو مش بيشغّلها.
+    sentence, breadth, stats, top, extra = (front_hero_block(D) if os.environ.get("FRONT_HERO") == "1"
+                                            else (None, None, None, None, {}))
+    if sentence:
+        new = set_inner(new, 'p', 'heroSay', esc(sentence))
+        new = set_inner(new, 'div', 'heroBreadth', breadth)
+        if stats:
+            new = set_inner(new, 'div', 'heroStats', stats)
+        if top:
+            new = set_inner(new, 'div', 'heroTopBody', top)
+        for el_id, key in (("heroName", "name"), ("heroMeta", "meta"), ("heroTVRead", "tvread")):
+            if extra.get(key):
+                new = set_inner(new, 'div', el_id, extra[key])
 
     # بلوك المشاركة على الرئيسية: نفس القيم اللي في صفحة السهم، ومفيش جافاسكريبت.
     ostart, oend = "<!-- OG:START -->", "<!-- OG:END -->"
