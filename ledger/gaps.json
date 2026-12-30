@@ -1,0 +1,23 @@
+[
+ {
+  "date": "2026-12-29",
+  "state": "no_session",
+  "checked_at": "2026-12-30T05:49:00+00:00",
+  "reason": "المصدر السعري بيرجّع شمعة للجلسة بإغلاق وفوليوم فاضيين، ومصدر التقرير الرسمي بيرفض الرنر",
+  "evidence": {
+   "sampled_symbols": [
+    "COMI.CA",
+    "ETEL.CA",
+    "TMGH.CA",
+    "EAST.CA",
+    "EFID.CA",
+    "HRHO.CA"
+   ],
+   "sampled_result": "كلهم: 2026-12-28 إغلاق وفوليوم حقيقيين، و2026-12-29 إغلاق null وفوليوم null",
+   "report_row": "Daily Report (28-12-2026) - 1474 KB",
+   "report_page": "https://www.egx.com.eg/en/Services_Reports.aspx",
+   "rebuild_run": "https://github.com/manyou408/egx30/actions/runs/52697463595",
+   "rebuild_error": "تنزيل تقرير البورصة فشل بعد ٣ محاولات — RemoteDisconnected"
+  }
+ }
+]
