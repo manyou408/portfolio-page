@@ -300,7 +300,111 @@ def svg_chart(series, w=360, h=140, sessions=120, label=""):
     )
 
 
-def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1):
+
+# ---------- صور المشاركة (Open Graph) ----------
+SHARE_W, SHARE_H = 1200, 630
+BG = (15, 18, 22)
+INK = (232, 237, 243)
+MUTED = (147, 161, 177)
+GOOD = (62, 207, 142)
+BAD = (255, 107, 107)
+
+
+def _font(size, bold=False):
+    from PIL import ImageFont
+    name = "IBMPlexSansArabic-Bold.ttf" if bold else "IBMPlexSansArabic-Regular.ttf"
+    return ImageFont.truetype(os.path.join(ROOT, "fonts", name), size)
+
+
+def share_card(path, title, price_txt=None, pct_txt=None, sub=None, series=None, foot="رادار البورصة · t.me/egxradar"):
+    """كارت مشاركة ١٢٠٠×٦٣٠: اسم الشركة، الرمز، آخر إغلاق، التغيّر، وشارت صغير. كله من نفس الأرقام."""
+    try:
+        from PIL import Image, ImageDraw
+    except Exception as e:
+        print("PIL مش موجود — مفيش صور مشاركة:", e)
+        return False
+    img = Image.new("RGB", (SHARE_W, SHARE_H), BG)
+    d = ImageDraw.Draw(img)
+    # إطار خفيف
+    d.rounded_rectangle([24, 24, SHARE_W - 24, SHARE_H - 24], radius=28, outline=(36, 44, 54), width=2)
+    # شريط علوي
+    d.rectangle([24, 24, SHARE_W - 24, 34], fill=(76, 154, 255))
+    d.text((SHARE_W - 60, 70), "رادار البورصة", font=_font(34, True), fill=INK, anchor="ra")
+    d.text((SHARE_W - 60, 118), "البورصة المصرية بلغة تفهمها", font=_font(24), fill=MUTED, anchor="ra")
+
+    # العنوان (اسم الشركة أو عنوان الصفحة)
+    size = 62 if len(title) <= 26 else (52 if len(title) <= 34 else 44)
+    d.text((SHARE_W - 60, 200), title, font=_font(size, True), fill=INK, anchor="ra")
+
+    if price_txt:
+        d.text((SHARE_W - 60, 320), price_txt, font=_font(76, True), fill=INK, anchor="ra")
+    if pct_txt:
+        col = GOOD if pct_txt.strip().startswith("+") else (BAD if pct_txt.strip().startswith("-") else MUTED)
+        d.text((SHARE_W - 60, 430), pct_txt, font=_font(44), fill=col, anchor="ra")
+    if sub:
+        d.text((SHARE_W - 60, 505), sub, font=_font(26), fill=MUTED, anchor="ra")
+
+    # شارت صغير على الشمال
+    if series:
+        pts = series[-120:]
+        if len(pts) > 2:
+            vals = [c for _, c in pts]
+            lo, hi = min(vals), max(vals)
+            if hi <= lo:
+                hi = lo + 1
+            x0, y0, x1, y1 = 60, 300, 470, 470
+            xy = []
+            n = len(vals) - 1
+            for i, v in enumerate(vals):
+                xy.append((x0 + (x1 - x0) * i / n, y1 - (y1 - y0) * (v - lo) / (hi - lo)))
+            col = GOOD if vals[-1] >= vals[0] else BAD
+            d.line(xy, fill=col, width=4, joint="curve")
+            d.text((60, 490), f"آخر {len(vals)} جلسة", font=_font(22), fill=MUTED, anchor="la")
+
+    d.text((60, SHARE_H - 70), foot, font=_font(24), fill=MUTED, anchor="la")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path, optimize=True)
+    return True
+
+
+def make_share_images(D, built):
+    """صورة لكل صفحة سهم + واحدة للفهرس + واحدة للسجل + واحدة للرئيسية."""
+    out = os.path.join(ROOT, "share")
+    os.makedirs(out, exist_ok=True)
+    made = 0
+    for sym in sorted(D.names):
+        tk = str((D.names[sym] or {}).get("ticker") or "")
+        if tk not in built:
+            continue
+        nm = D.names[sym]
+        name = display_name(nm.get("ar"), nm.get("second_name") or nm.get("en") or tk)
+        pb = D.price_block(sym)
+        series = D.series(sym)
+        if pb:
+            price_txt = n2(pb["price"]) + " جنيه"
+            pct_txt = pct(pb.get("pct"))
+            sub = f"{tk} · إغلاق {ar_date(pb.get('date'))}"
+        elif series:
+            price_txt = n2(series[-1][1]) + " جنيه"
+            pct_txt = None
+            sub = f"{tk} · آخر إغلاق عندنا {ar_date(series[-1][0])}"
+        else:
+            price_txt, pct_txt, sub = None, None, tk
+        if share_card(os.path.join(out, f"{tk}.png"), name, price_txt, pct_txt, sub, series):
+            made += 1
+    share_card(os.path.join(out, "home.png"), "رادار البورصة",
+               None, None, "أسعار البورصة المصرية وسجل إشارات مفتوح")
+    share_card(os.path.join(out, "stocks.png"), "أسهم البورصة المصرية",
+               None, None, "الأسعار والتغيّر لكل سهم")
+    share_card(os.path.join(out, "record.png"), "السجل المفتوح",
+               None, None, "كل إشارة ونتيجتها، مفيش رقم بيتعدل")
+    print(f"صور مشاركة: {made} لصفحات الأسهم + ٣ صفحات رئيسية")
+    return made
+
+
+def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
+         og_title=None, og_desc=None, og_image=None):
+    og_image = og_image or (SITE + "share/home.png")
     return f"""<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -309,10 +413,19 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1)
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 <link rel="canonical" href="{esc(canonical)}">
-<meta property="og:title" content="{esc(title)}">
-<meta property="og:description" content="{esc(desc)}">
+<meta property="og:title" content="{esc(og_title or title)}">
+<meta property="og:description" content="{esc(og_desc or desc)}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_EG">
+<meta property="og:site_name" content="رادار البورصة">
+<meta property="og:url" content="{esc(canonical)}">
+<meta property="og:image" content="{esc(og_image)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{esc(og_title or title)}">
+<meta name="twitter:description" content="{esc(og_desc or desc)}">
+<meta name="twitter:image" content="{esc(og_image)}">
 <link rel="stylesheet" href="{css}">
 {extra_ld}
 </head>
@@ -424,7 +537,16 @@ def stock_page(D, sym):
         (name, url),
     ])
 
-    out = [head(title, desc, url, ld)]
+    if price is not None:
+        og_title = f"{name} ({tick}) — {n2(price)} جنيه"
+        og_desc = (f"{name} أغلق عند {n2(price)} جنيه في جلسة {ar_date(price_date)}"
+                   + (f"، والتغيّر {pct(chg_pct)} عن الجلسة اللي قبلها" if chg_pct is not None else "")
+                   + ". آخر إشارة منشورة على السهم ونتيجتها، ومعلومات التداول.")
+    else:
+        og_title = f"{name} ({tick})"
+        og_desc = desc
+    out = [head(title, desc, url, ld, og_title=og_title, og_desc=og_desc,
+                og_image=f"{SITE}share/{tick}.png")]
     out.append(f"""<nav class="crumbs" aria-label="مسار الصفحة">
   <a href="../index.html">الرئيسية</a> › <a href="../sector/{sector_slug}.html">{esc(sector_ar)}</a> › <span>{esc(name)}</span>
 </nav>
@@ -663,7 +785,9 @@ def hub_page(D, built):
     desc = (f"جدول {total} سهم من أسهم البورصة المصرية بآخر سعر وتغيّره، بأسمائها العربية، "
             f"من إغلاق جلسة {ar_date(D.prices.get('asof'))}. {len(built)} منهم ليهم صفحة سعر خاصة.")
     ld = breadcrumb_ld([("الرئيسية", SITE), ("كل الأسهم", SITE + "stocks.html")])
-    return (head(title, desc, SITE + "stocks.html", ld, css="assets/site.css", depth=0)
+    return (head(title, desc, SITE + "stocks.html", ld, css="assets/site.css", depth=0,
+                 og_title=f"أسهم البورصة المصرية — {total} سهم بأسعارها", og_desc=desc,
+                 og_image=SITE + "share/stocks.png")
             + f"""<nav class="crumbs" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> › <span>كل الأسهم</span></nav>
 <h1>أسهم البورصة المصرية</h1>
 <p class="lead">كل الأسهم اللي بنتابعها، بآخر سعر وتغيّره من إغلاق جلسة {esc(ar_date(D.prices.get('asof')))}.
@@ -702,7 +826,9 @@ def sector_page(D, sector, built):
     title = f"أسهم قطاع {sector_ar} في البورصة المصرية — الأسعار والتغيّر | رادار البورصة"
     desc = f"كل أسهم قطاع {sector_ar} في البورصة المصرية بآخر سعر وتغيّره، من إغلاق جلسة {ar_date(D.prices.get('asof'))}."
     ld = breadcrumb_ld([("الرئيسية", SITE), ("كل الأسهم", SITE + "stocks.html"), (sector_ar, f"{SITE}sector/{slug}.html")])
-    return (head(title, desc, f"{SITE}sector/{slug}.html", ld)
+    return (head(title, desc, f"{SITE}sector/{slug}.html", ld,
+                 og_title=f"أسهم قطاع {sector_ar} — الأسعار والتغيّر", og_desc=desc,
+                 og_image=SITE + "share/stocks.png")
             + f"""<nav class="crumbs" aria-label="مسار الصفحة"><a href="../index.html">الرئيسية</a> › <a href="../stocks.html">كل الأسهم</a> › <span>{esc(sector_ar)}</span></nav>
 <h1>أسهم قطاع {esc(sector_ar)}</h1>
 <p class="lead">{esc(plural(len(members), 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} في القطاع ده،
@@ -816,6 +942,27 @@ def front_block(D):
     return "".join(out)
 
 
+HOME_URL = SITE + "index.html"
+
+
+def og_block(title, desc, image, url):
+    return (
+        f'<meta property="og:type" content="website">\n'
+        f'<meta property="og:site_name" content="رادار البورصة">\n'
+        f'<meta property="og:locale" content="ar_EG">\n'
+        f'<meta property="og:title" content="{esc(title)}">\n'
+        f'<meta property="og:description" content="{esc(desc)}">\n'
+        f'<meta property="og:url" content="{esc(url)}">\n'
+        f'<meta property="og:image" content="{esc(image)}">\n'
+        f'<meta property="og:image:width" content="1200">\n'
+        f'<meta property="og:image:height" content="630">\n'
+        f'<meta name="twitter:card" content="summary_large_image">\n'
+        f'<meta name="twitter:title" content="{esc(title)}">\n'
+        f'<meta name="twitter:description" content="{esc(desc)}">\n'
+        f'<meta name="twitter:image" content="{esc(image)}">'
+    )
+
+
 def write_front(D):
     """بيكتب بلوك العناوين جوه index.html بين علامتين. باقي الصفحة زي ما هي."""
     path = os.path.join(ROOT, "index.html")
@@ -833,6 +980,16 @@ def write_front(D):
         html_src = html_src.replace('<div class="card hidden" id="newsCard">', '<div class="card" id="newsCard">')
     i, j = html_src.index(start) + len(start), html_src.index(end)
     new = html_src[:i] + front_block(D) + html_src[j:]
+
+    # بلوك المشاركة على الرئيسية: نفس القيم اللي في صفحة السهم، ومفيش جافاسكريبت.
+    ostart, oend = "<!-- OG:START -->", "<!-- OG:END -->"
+    if ostart in new and oend in new:
+        desc = ("أسعار أسهم البورصة المصرية وتغيّرها، وإشارات منشورة قبل الجلسة بسجل مفتوح، "
+                "ودروس بالعربي للمبتدئين. من غير تسجيل ومن غير مقابل.")
+        blk = og_block("رادار البورصة — أسعار البورصة المصرية وسجل إشارات مفتوح",
+                       desc, SITE + "share/home.png", HOME_URL)
+        a, b = new.index(ostart) + len(ostart), new.index(oend)
+        new = new[:a] + "\n" + blk + "\n" + new[b:]
     if new != html_src:
         with open(path, "w", encoding="utf-8") as f:
             f.write(new)
@@ -933,6 +1090,7 @@ def main():
     with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                 + "\n".join(out) + "\n</urlset>\n")
+    make_share_images(D, built)
     print(f"كتبت {len(built)} صفحة سهم، و{len(sectors)} قطاع، وstocks.html، وsitemap.xml فيه {len(seen)} رابط")
     if skipped:
         print("من غير صفحة (رمز مش محلول): " + ", ".join(skipped))
