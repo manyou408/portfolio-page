@@ -292,8 +292,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     fetch("prices.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     session?loadLedger(session):Promise.resolve(null),
-    session?loadCorrection(session):Promise.resolve(null),
-    loadGaps()
+    session?loadCorrection(session):Promise.resolve(null)
   ]);
 }).then(async ([sig,names,market,led,corr])=>{
   if(led&&!Array.isArray(led.signals)) led.signals=[];
@@ -594,7 +593,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       const d=String(e.date||e.session||"").slice(0,10);
       const why=gapDayReason(e);
       return '<div class="gapday">'
-        +'<div class="gdt">مفيش جلسة في <span class="ltr">'+(d?iso(day(d)):"—")+'</span></div>'
+        +'<div class="gdt">مفيش جلسة في '+(d?iso(day(d)):"—")+'</div>'
         +'<div class="gwhy">اليوم ده مش جلسة في السجل: مفيش له صف، ومش داخل في أي عدّ ولا متوسط ولا سلسلة في الصفحة دي.'
         +(why?(' السبب من الملف: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
     }).join("");
@@ -608,6 +607,12 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       gapDays=gapBlocks(list);
     }catch(e){ gapDays=""; }
   }
+  function applyGaps(){
+    const box=document.getElementById("rows"); if(!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll(".gapday"),function(n){ n.parentNode.removeChild(n); });
+    if(gapDays) box.insertAdjacentHTML("afterbegin", gapDays);
+  }
+  loadGaps().then(applyGaps);
   const gapRow=(led.gap&&typeof led.gap==="object")
     ? '<div class="row"><div class="rname">جلسة '+iso(day(led.session))+'</div><div class="rmeta">السوق اتداول فيها</div><div class="hap open">الجلسة دي موجودة في السجل، والمصدر ما نزّلش أسعارها. بنسجّلها فجوة — مش بنملا الرقم ومش بنشيل اليوم من السجل.</div></div>'
     : '';
@@ -714,7 +719,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'</div>';
   }
   function rowsHtml(level){
-    return gapDays+gapRow+rows.map(({s,ret})=>{
+    return gapRow+rows.map(({s,ret})=>{
     const sym=s.symbol||"", nm=nameOf(sym), px=priceOf(sym);
     const a=String(s.action||"").toUpperCase();
     if(level==="beginner") return beginnerHtml(s,a,nm);
@@ -755,6 +760,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +'السبب مكتوب في الملف نفسه: «'+CORR.reason.replace(/[<>&]/g,"")+'». '
       +'الأصل المختوم سايبه زي ما هو، والوقت المسجّل فوق بيتكلم عن الأصل.</div>') : '';
     $("rows").innerHTML=corrBar+(LEVEL==="beginner"? learnSection()+readCardSection()+termsSection() : '')+(rowsHtml(LEVEL) || '<div class="note">مفيش إشارات في السجل.</div>');
+    applyGaps();
     paintBtns();
   };
   document.querySelectorAll("#chooser .pick").forEach(function(b){
