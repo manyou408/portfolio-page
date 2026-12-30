@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="description" content="أسعار أسهم البورصة المصرية وتغيّرها، وإشارات منشورة قبل الجلسة بسجل مفتوح، ودروس بالعربي للمبتدئين. من غير تسجيل ومن غير مقابل.">
 <title>رادار البورصة — السوق المصري في شاشة واحدة</title>
 <style>
 @font-face{font-family:"IBM Plex Sans Arabic";src:url("fonts/IBMPlexSansArabic-Regular.subset.woff2") format("woff2"),url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
@@ -120,6 +121,28 @@
   .sigrow div:nth-child(even){text-align:left;direction:ltr;unicode-bidi:isolate}
   .sigsep{height:1px;background:#1e2833;margin:8px 0}
   .sigpct{font-size:13px;color:var(--muted)}
+  /* حجم المركز: صندوق واحد على كل كارت — فلوس القارئ فوق، والأرقام تحتها. */
+  .sizewrap{background:#101820;border:1px solid #2a3a4a;border-radius:12px;padding:12px;margin:10px 0}
+  .sizehead{font-size:14px;font-weight:700;margin-bottom:8px}
+  .sizectl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .sizectl label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;color:var(--muted);flex:1 1 150px}
+  .sizectl input.sizeCap{width:96px;padding:7px 9px;font-size:14px;font-variant-numeric:tabular-nums;direction:ltr;text-align:left}
+  .riskchips{display:flex;gap:4px}
+  .riskchip{width:auto;padding:7px 10px;font-size:13px;background:#0c1014;color:var(--muted);border:1px solid var(--line);border-radius:9px;cursor:pointer;font-variant-numeric:tabular-nums}
+  .riskchip.on{background:#12304d;border-color:var(--accent);color:#cfe4ff}
+  .sizeout{margin-top:10px;font-size:14px;line-height:1.9}
+  .sizeline b{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;display:inline-block}
+  .sizehint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.75}
+  .sizehero{font-size:14px;line-height:1.9;margin-top:9px;background:#101820;border:1px solid #2a3a4a;border-radius:10px;padding:10px 11px}
+  /* تلات مستويات جوه كارت الإشارة نفسه، زي صفحة السجل: القارئ بيختار، والاختيار بيفضل. */
+  .cardlvl{display:flex;gap:4px;margin:2px 0 9px}
+  .cardlvl .clbtn{flex:1 1 0;width:auto;padding:6px 4px;font-size:12.5px;background:#0c1014;border:1px solid var(--line);color:var(--muted);border-radius:8px;cursor:pointer;font-family:inherit}
+  .cardlvl .clbtn.on{background:#12304d;border-color:var(--accent);color:#cfe4ff}
+  .sigcard[data-lvl="beginner"] .lvlbody:not([data-lvlbody="beginner"]),
+  .sigcard[data-lvl="mid"] .lvlbody:not([data-lvlbody="mid"]),
+  .sigcard[data-lvl="expert"] .lvlbody:not([data-lvlbody="expert"]){display:none}
+  .begbody{font-size:15px;line-height:1.95}
+  .begbody p{margin:0 0 8px}
   .sigrec{font-size:12px;color:var(--muted);margin-top:6px}
   .mini{background:transparent;border:0;color:#7aa7ff;font-size:11px;padding:0;width:auto;cursor:pointer;text-decoration:underline}
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
@@ -134,7 +157,7 @@
   <h1>رادار البورصة</h1>
   <div class="sub">السوق المصري بلغة تفهمها، وكل توصية بسجل مبيتعدلش.</div>
   <div class="sub" style="margin:-4px 0 14px">قناة رادار البورصة على تيليجرام — كارت القرار كل جلسة، بالعربي. <a href="https://t.me/egxradar" target="_blank" rel="noopener" style="color:#4c9aff">افتح القناة</a></div>
-  <div class="sub" style="margin:-8px 0 12px"><a href="record.html" style="color:#4c9aff">السجل</a> <span style="color:#8fa3b8">كل إشارة ونتيجتها</span> · <a href="record.html#disclosure" style="color:#4c9aff">الإفصاح</a> · <a href="record-en.html" style="color:#4c9aff" lang="en">English</a></div>
+  <div class="sub" style="margin:-8px 0 12px"><a href="record.html" style="color:#4c9aff">السجل</a> <span style="color:#8fa3b8">كل إشارة ونتيجتها</span> · <a href="stocks.html" style="color:#4c9aff">كل الأسهم</a> · <a href="record.html#disclosure" style="color:#4c9aff">الإفصاح</a> · <a href="record-en.html" style="color:#4c9aff" lang="en">English</a></div>
 
   <div id="hero">
     <div class="card" id="heroSayCard">
@@ -1332,6 +1355,7 @@ function renderTopSignals(){
     return;
   }
   list.innerHTML=cards.map(sigCardHtml).join("");
+  refreshSizes(); applyCardLvl();
   src.textContent="إشارات جلسة "+(SIGNALS.asof.session_date||"")+" · ظاهرة لأي حد من غير ما يضيف حاجة، والسجل من أرشيف الإشارات.";
 }
 
@@ -1357,22 +1381,148 @@ function sigBlock(card){
     names:NAMES, row:row,
     signals:(SIGNALS&&SIGNALS.signals)? SIGNALS.signals : []});
 }
-function sigBlockHtml(b){
-  return '<div class="sigcard">'
+/* ---- حجم المركز: القارئ بيقول فلوسه، والكارت بيقول يدخل فين ويخرج فين ----
+   الحساب نفسه في SignalCard.sizeBlock، فالصفحة والقناة بيقروا من مكان واحد.
+   الرقم بيتحفظ على الجهاز بس، زي المحفظة والمستوى. */
+const SKEY="egx_capital", RKEY="egx_risk";
+function lsNum(k,dflt){ try{ const v=parseFloat(localStorage.getItem(k)); if(isFinite(v)&&v>0) return v; }catch(e){} return dflt; }
+let SIZECAP=lsNum(SKEY,10000), SIZERISK=lsNum(RKEY,1);
+const SIZE_CARDS={}; let SZ_N=0;
+function egp(v){ return Number(v).toLocaleString("en-US",{maximumFractionDigits:0}); }
+function egp2(v){ return Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function sharesWord(n){ if(n===1) return "سهم واحد"; if(n===2) return "سهمين"; if(n>=3&&n<=10) return n+" أسهم"; return n+" سهم"; }
+/* سطر واحد على أول شاشة: نفس الحساب، بالجنيه، من غير أي مصطلح.
+   الحاسبة الكاملة تحت في كارت الإشارة — السطر ده عشان اللي مش هيفتح الكارت. */
+let HERO_CARD=null;
+function heroSizeHtml(card){
+  const s=SignalCard.sizeBlock(card,{capital:SIZECAP,riskPct:SIZERISK});
+  if(!s.ok) return "";
+  if(s.zero) return 'بمبلغ '+egp(SIZECAP)+' جنيه مش هتشتري سهم واحد من غير ما تخسر أكتر من '+SIZERISK+'% من فلوسك.';
+  if(s.cappedByCash) return 'المخاطرة اللي انت اختارتها ('+SIZERISK+'%) كانت هتخليك تشتري بأكتر من فلوسك، فلو حطيت كل اللي معاك ('+egp(SIZECAP)+' جنيه) هتاخد '+sharesWord(s.shares)+'، وتخسر '+egp(s.loss)+' جنيه لو نزل للوقف.';
+  return 'لو معاك '+egp(SIZECAP)+' جنيه وعايز تخسر '+SIZERISK+'% بالكتير في الصفقة دي: متحطش في السهم ده أكتر من <b>'+egp(s.cost)+' جنيه</b> ('+sharesWord(s.shares)+'). ولو نزل للوقف تخسر '+egp(s.loss)+' جنيه.';
+}
+function sizeBoxHtml(card){
+  const id="sz"+(++SZ_N); SIZE_CARDS[id]=card;
+  return '<div class="sizewrap" data-size-id="'+id+'">'
+    +'<div class="sizehead">لو هتشيل كام من فلوسك؟</div>'
+    +'<div class="sizectl">'
+    +'<label>فلوسك <input class="sizeCap" type="number" inputmode="numeric" min="0" step="500" value="'+SIZECAP+'"> جنيه</label>'
+    +'<div class="riskchips">'+[0.5,1,2].map(function(r){ return '<button type="button" class="riskchip'+(r===SIZERISK?' on':'')+'" data-risk="'+r+'">'+r+'%</button>'; }).join("")+'</div>'
+    +'</div><div class="sizeout"></div></div>';
+}
+function sizeOutHtml(card){
+  const s=SignalCard.sizeBlock(card,{capital:SIZECAP,riskPct:SIZERISK});
+  const risk=SIZERISK+"%";
+  if(!s.ok){
+    const why={ no_capital:"اكتب المبلغ اللي معاك الأول.",
+      no_risk:"اختار نسبة مخاطرة.",
+      no_levels:"الكارت ده مفيهوش منطقة وقف واضحة، فمش بنحسب عليه حجم مركز.",
+      stop_not_below_entry:"الوقف في الكارت مش تحت سعر الدخول، فالحساب مش منطقي." }[s.reason]||"مش قادرين نحسب من أرقام الكارت.";
+    return '<div class="sizeline">'+why+'</div>';
+  }
+  if(s.zero){
+    return '<div class="sizeline">بالمبلغ ده مش هتشتري <b>سهم واحد</b> من غير ما تخسر أكتر من <b>'+risk+'</b> من فلوسك.</div>'
+      +'<div class="sizehint">سهم واحد بسعره ده وخسارته لو نزل للوقف أكبر من ميزانية المخاطرة اللي اخترتها. يا مبلغ أكبر، يا الصفقة دي كبيرة على فلوسك.</div>';
+  }
+  let out='';
+  if(s.cappedByCash){
+    out+='<div class="sizeline">المخاطرة ('+risk+') كانت هتخليك تشتري بأكتر من فلوسك، فالحد بقى <b>'+sharesWord(s.shares)+'</b> بكل اللي معاك (<b>'+egp(s.cost)+' جنيه</b>).</div>';
+  } else {
+    out+='<div class="sizeline">أقصى حاجة: <b>'+sharesWord(s.shares)+'</b>، بتحط فيهم <b>'+egp(s.cost)+' جنيه</b> ('+egp2(s.costPctOfCapital)+'% من فلوسك).</div>';
+  }
+  out+='<div class="sizeline">ولو نزل للوقف (<b>'+egp2(s.stop)+'</b>) تخسر <b>'+egp(s.loss)+' جنيه</b>، يعني '+egp2(s.lossPctOfCapital)+'% من فلوسك.</div>';
+  out+='<div class="sizehint">الحساب: ('+egp(SIZECAP)+' × '+risk+') ÷ ('+egp2(s.entry)+' − '+egp2(s.stop)+') = '+egp2(s.riskEgp/s.perShare)+' → '+s.shares+'. الدخول بأعلى سعر في منطقة التجميع، يعني أسوأ سعر تدخل بيه وإحنا لسه جوه الخطة. العمولة مش محسوبة، وده حساب مخاطرة مش توصية.</div>';
+  return out;
+}
+function refreshSizes(){
+  const live={};
+  document.querySelectorAll("[data-size-id]").forEach(function(w){
+    const id=w.getAttribute("data-size-id"); live[id]=1;
+    const card=SIZE_CARDS[id]; if(!card) return;
+    const out=w.querySelector(".sizeout"); if(out) out.innerHTML=sizeOutHtml(card);
+    const inp=w.querySelector(".sizeCap"); if(inp && String(SIZECAP)!==inp.value) inp.value=SIZECAP;
+    w.querySelectorAll("[data-risk]").forEach(function(b){ b.classList.toggle("on", parseFloat(b.getAttribute("data-risk"))===SIZERISK); });
+  });
+  const hs=document.getElementById("heroSize");
+  if(hs) hs.innerHTML=HERO_CARD? heroSizeHtml(HERO_CARD) : "";
+  Object.keys(SIZE_CARDS).forEach(function(k){ if(!live[k]) delete SIZE_CARDS[k]; });
+}
+document.addEventListener("input",function(e){
+  const t=e.target;
+  if(!t||!t.classList||!t.classList.contains("sizeCap")) return;
+  const v=parseFloat(t.value);
+  if(!isFinite(v)||v<0) return;
+  SIZECAP=v; try{ localStorage.setItem(SKEY,String(v)); }catch(err){}
+  refreshSizes();
+});
+document.addEventListener("click",function(e){
+  const b=e.target.closest? e.target.closest("[data-risk]"):null;
+  if(!b) return;
+  const r=parseFloat(b.getAttribute("data-risk"));
+  if(!isFinite(r)||r<=0) return;
+  SIZERISK=r; try{ localStorage.setItem(RKEY,String(r)); }catch(err){}
+  refreshSizes();
+});
+
+/* ---- تلات مستويات على كارت الإشارة ----
+   نفس النصوص اللي القناة بتنشرها (beginnerLines / block / expertLines)، بس معروضة
+   في كارت واحد ورا زرار. الافتراضي «مبتدئ» عشان اللي الجافاسكريبت ماشتغلش عنده
+   يلاقي أبسط نسخة، والاختيار بيتحفظ على الجهاز زي مستوى الصفحة. */
+const CARD_LVLS=["beginner","mid","expert"];
+const CARD_LVL_NAMES={beginner:"مبتدئ",mid:"متوسط",expert:"خبير"};
+let CARD_LVL=(function(){ try{ const v=localStorage.getItem("egx_card_level"); if(CARD_LVLS.indexOf(v)>=0) return v; }catch(e){} return "beginner"; })();
+function cardLvlBar(){
+  return '<div class="cardlvl" role="group" aria-label="مستوى تفاصيل الإشارة">'
+    + CARD_LVLS.map(function(k){
+        return '<button type="button" class="clbtn'+(k===CARD_LVL?' on':'')+'" data-cardlvl="'+k+'">'+CARD_LVL_NAMES[k]+'</button>';
+      }).join("") + '</div>';
+}
+function cardBeginnerHtml(b){
+  const lines=(SignalCard.beginnerLines? SignalCard.beginnerLines(b):[]) || [];
+  return '<div class="begbody">'+lines.map(function(l){ return l? '<p>'+ct(l)+'</p>' : ''; }).join("")+'</div>';
+}
+function cardExpertHtml(b){
+  const lines=(SignalCard.expertLines? SignalCard.expertLines(b):[]) || [];
+  return (lines.length? '<div style="font-size:14px;line-height:1.9">'+lines.map(function(l){ return '<p style="margin:0 0 8px">'+ct(l)+'</p>'; }).join("")+'</div>' : '');
+}
+function applyCardLvl(){
+  document.querySelectorAll(".sigcard").forEach(function(c){ c.setAttribute("data-lvl",CARD_LVL); });
+  document.querySelectorAll("[data-cardlvl]").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-cardlvl")===CARD_LVL); });
+}
+document.addEventListener("click",function(e){
+  const b=e.target.closest? e.target.closest("[data-cardlvl]"):null;
+  if(!b) return;
+  const v=b.getAttribute("data-cardlvl");
+  if(CARD_LVLS.indexOf(v)<0) return;
+  CARD_LVL=v; try{ localStorage.setItem("egx_card_level",v); }catch(err){}
+  applyCardLvl();
+});
+
+function sigBlockHtml(b,card){
+  const levelsRow='<div class="sigrow">'
+    +b.levels.map(function(l){ return '<div>'+ct(l.label)+'</div><div>'+l.value+'</div>'; }).join("")
+    +(b.risk? '<div>إدارة المخاطرة</div><div style="text-align:right;direction:rtl">'+b.risk+'</div>':'')
+    +'</div>';
+  const distances=(b.distances.length? '<div class="sigpct">'+b.distances.map(function(d){ return d.label+": "+d.value; }).join(" · ")+'</div><div class="src">'+b.distanceNote+'</div>':'');
+  const record=(b.record? '<div class="sigrec">'+b.record.line+(b.record.note? '<br>'+b.record.note : '')+'</div>':'');
+  return '<div class="sigcard" data-lvl="'+CARD_LVL+'">'
     +'<div class="sighead"><b>'+b.title+'</b><span class="hint">'+b.symbol+'</span></div>'
     +'<div class="hint" style="margin-bottom:6px">'+b.priceLine+'</div>'
     +(b.rank? '<div class="hint" style="margin-bottom:6px">'+b.rank+'</div>':'')
-    +'<div class="sigrow">'
-    +b.levels.map(function(l){ return '<div>'+ct(l.label)+'</div><div>'+l.value+'</div>'; }).join("")
-    +(b.risk? '<div>إدارة المخاطرة</div><div style="text-align:right;direction:rtl">'+b.risk+'</div>':'')
-    +'</div>'
-    +'<div class="sigsep"></div>'
-    +(b.distances.length? '<div class="sigpct">'+b.distances.map(function(d){ return d.label+": "+d.value; }).join(" · ")+'</div><div class="src">'+b.distanceNote+'</div>':'')
-    +(b.analysis? '<div class="sigsep"></div><div style="font-size:14px;line-height:1.9">'+b.analysis+'</div>' : '')
-    +(b.record? '<div class="sigrec">'+b.record.line+(b.record.note? '<br>'+b.record.note : '')+'</div>':'')
+    +cardLvlBar()
+    +'<div class="lvlbody" data-lvlbody="beginner">'+cardBeginnerHtml(b)+'</div>'
+    +'<div class="lvlbody" data-lvlbody="mid">'+levelsRow
+      +'<div class="sigsep"></div>'+distances
+      +(b.analysis? '<div class="sigsep"></div><div style="font-size:14px;line-height:1.9">'+b.analysis+'</div>' : '')
+      +record+'</div>'
+    +'<div class="lvlbody" data-lvlbody="expert">'+levelsRow
+      +'<div class="sigsep"></div>'+distances
+      +'<div class="sigsep"></div>'+cardExpertHtml(b)
+      +record+'</div>'
+    +(card? sizeBoxHtml(card) : '')
     +'</div>';
 }
-function sigCardHtml(card){ return sigBlockHtml(sigBlock(card)); }
+function sigCardHtml(card){ return sigBlockHtml(sigBlock(card),card); }
 function renderSignals(){
   const box=$("sigCard"); if(!box) return;
   if(!sigFresh()){ box.classList.add("hidden"); return; }
@@ -1383,6 +1533,7 @@ function renderSignals(){
   const show=list.length? list : cards;
   box.classList.remove("hidden");
   $("sigList").innerHTML=show.map(sigCardHtml).join("");
+  refreshSizes(); applyCardLvl();
   $("sigSrc").textContent="الإشارات بتاريخ "+(SIGNALS.asof? SIGNALS.asof.session_date:"")
     +(SIGNALS.asof&&SIGNALS.asof.written_at? " · اتكتبت "+String(SIGNALS.asof.written_at).replace("T"," ").slice(0,16):"")
     +" · المستويات والنسب والسجل من ملف الإشارات نفسه، والسجل من أرشيف الإشارات.";
@@ -1631,9 +1782,11 @@ function heroTopHtml(){
   if(card && sigFresh()){
     const sym=String(card.symbol||""), row=rowFor(sym);
     const b=sigBlock(card);
+    HERO_CARD=card;
     return '<div style="font-size:16px;font-weight:700;margin:8px 0 2px">'+b.title+' <span class="hint">'+b.symbol+'</span></div>'
       +'<div style="font-size:14px;line-height:1.85;margin:4px 0 8px">'+(b.plain||"")+'</div>'
       +'<div class="sigrow">'+b.levels.map(function(l){ return '<div>'+ct(l.label)+'</div><div class="ltr">'+l.value+'</div>'; }).join("")+'</div>'
+      +'<div class="sizehero" id="heroSize"></div>'
       +(b.record? '<div class="sigrec">'+b.record.line+(b.record.note? '<br>'+b.record.note : '')+'</div>':'');
   }
   const top=rows.slice().sort(function(a,b){ return Math.abs(b.pct)-Math.abs(a.pct); })[0];
@@ -1655,6 +1808,7 @@ function renderHero(){
 
   $("heroStats").innerHTML=heroStatsHtml(row);
   $("heroTopBody").innerHTML=heroTopHtml();
+  refreshSizes();
   document.querySelectorAll("#heroRanges button").forEach(function(b){ b.classList.toggle("on", b.dataset.r===heroRange); });
   ensureHist().then(function(){ drawHeroChart(); });
 }
