@@ -915,11 +915,26 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       var pct=n(d.return_pct); if(pct===null) pct=(eq/st-1)*100;
       var f2=function(v){ return Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}); };
       var asof=String((d.asof&&(d.asof.session_date||d.asof))||"");
+      /* الحد واللي اتساب بره الكتاب، والمكسب والخسارة: كلهم من الملف، مفيش رقم مكتوب هنا. */
+      var cap=(d.rules&&d.rules.max_open_positions!=null)? n(d.rules.max_open_positions) : null;
+      var skip=n(d.skipped_signals), wins=n(d.wins), losses=n(d.losses);
       box.innerHTML='<h2>المحفظة الورقية</h2>'
         +'<div class="levels">'
         +'<div>القيمة دلوقتي: <b class="ltr">'+f2(eq)+'</b> جنيه</div>'
         +'<div>من '+f2(st)+': <b class="ltr">'+(pct>=0?"+":"")+pct.toFixed(2)+'%</b></div>'
         +'<div>مراكز مفتوحة: <b class="ltr">'+(pos===null?"—":pos)+'</b></div>'
+        +'</div>'
+        +((cap!==null||skip!==null)
+          ? '<div class="src">'
+            +(cap!==null? 'المحفظة بتشيل <b class="ltr">'+num(cap)+'</b> مراكز مفتوحة على الأكثر في نفس الوقت':'')
+            +((cap!==null&&skip!==null)? '، و':'')
+            +(skip!==null? '<b class="ltr">'+num(skip)+'</b> إشارة عدّت من غير شراء':'')
+            +'.</div>'
+          : '')
+        +'<div class="src">المحفظة بتقفل المركز على الهدف أو الوقف بس، والسجل فوق بيقفل الإشارة لما أفقها يخلص — الرقمين بيعدّوا حاجتين مختلفتين. '
+        +(((wins||0)+(losses||0))===0
+          ? 'ولسه مفيش مركز قفل على الهدف أو الوقف، فالمحفظة عندها صفر كسبان وصفر خسارة.'
+          : 'واتقفل في المحفظة '+num((wins||0)+(losses||0))+' مركز: '+num(wins||0)+' كسبوا و'+num(losses||0)+' خسروا.')
         +'</div>'
         +'<div class="src">'+String(d.label||"محاكاة بفلوس وهمية — مش نصيحة ولا توصية شراء أو بيع.").replace(/[<>&]/g,"")
         +' الأرقام من ملف المحفظة المنشور'+(asof? '، وآخر جلسة '+asof : '')+'.</div>';
@@ -931,5 +946,6 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+
 
 
