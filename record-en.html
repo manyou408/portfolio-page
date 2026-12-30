@@ -256,6 +256,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const ro=chg.from.outcome&&chg.from.outcome.return_pct, rn=chg.to.outcome&&chg.to.outcome.return_pct;
     if(ro!==rn) bits.push("return "+(rn==null?"-":((rn>=0?"+":"")+num(rn)+"%"))+" (was "+(ro==null?"-":((ro>=0?"+":"")+num(ro)+"%"))+")");
     if(chg.from.stop_basis!==chg.to.stop_basis) bits.push("stop basis \""+(basisEn(chg.to.stop_basis)||"-")+"\" (was \""+(basisEn(chg.from.stop_basis)||"-")+"\")");
+    if(!bits.length){
+      const fo=(chg.from&&chg.from.outcome)||{}, tn=(chg.to&&chg.to.outcome)||{};
+      const sub=["state","date","price","return_pct","horizon","basis","reason","why","entry_used","exit_used"].filter(k=>JSON.stringify(fo[k])!==JSON.stringify(tn[k]));
+      if(sub.length&&sub.every(k=>k==="entry_used"||k==="exit_used")) bits.push("the sum was added (entry and exit used); the return is unchanged");
+      else if(sub.length) bits.push("outcome changed: "+sub.join(", "));
+      else { const top=Array.from(new Set([...Object.keys(chg.from||{}),...Object.keys(chg.to||{})])).filter(k=>JSON.stringify((chg.from||{})[k])!==JSON.stringify((chg.to||{})[k])); bits.push(top.length?(top.join(", ")+" changed"):"the row was rewritten"); }
+    }
     return bits.join(" - ");
   }
   const nameOf=sym=>{
