@@ -271,7 +271,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     sig,
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     session?loadLedger(session):Promise.resolve(null),
-    session?loadCorrection(session):Promise.resolve(null)
+    session?loadCorrection(session):Promise.resolve(null),
+    loadGaps()
   ]);
 }).then(async ([sig,names,led,corr])=>{
   if(led&&!Array.isArray(led.signals)) led.signals=[];
@@ -623,9 +624,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     return '<div class="row" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">'
       +'<div class="sym">'+nm+'</div>'+body+'</div>';
   }
-  /* Days with no session at all: the ledger keeps them in their own array, and the
-     page shows them on their own - they never enter a count, an average or a streak.
-     If the array is absent nothing renders and the page is exactly as it was. */
+  /* Days with no session at all: one file with a fixed name - ledger/gaps.json.
+     No walking the ledger and no guessing dates. If the file is absent, nothing renders. */
   function gapDayReason(e){
     const r=(e.reason!==undefined?e.reason:(e.why!==undefined?e.why:(e.note!==undefined?e.note:(e.evidence!==undefined?e.evidence:e.detail))));
     if(r==null) return "";
@@ -633,25 +633,28 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(typeof r==="object") return String(r.text||r.summary||r.message||r.note||"");
     return String(r);
   }
-  const gapDays=(function(){
-    const out=[];
-    Object.keys(led||{}).forEach(function(k){
-      if(k==="signals") return;
-      const v=led[k];
-      if(!Array.isArray(v)) return;
-      v.forEach(function(e){
-        if(e&&typeof e==="object"&&String(e.state||"").toLowerCase()==="no_session") out.push(e);
-      });
-    });
-    return out.map(function(e){
-      const d=String(e.session||e.date||e.session_date||e.day||"").slice(0,10);
+  let gapDays="";
+  function gapBlocks(list){
+    return (list||[]).filter(function(e){
+      return e&&typeof e==="object"&&String(e.state||"").toLowerCase()==="no_session";
+    }).map(function(e){
+      const d=String(e.date||e.session||"").slice(0,10);
       const why=gapDayReason(e);
       return '<div class="gapday">'
         +'<div class="gdt">No session on <span class="ltr">'+(d?esc(day(d)):"—")+'</span></div>'
         +'<div class="gwhy">That day is not a session in the record: it has no row, and it is not in any count, average or streak on this page.'
         +(why?(' The reason, from the file: '+esc(why)):'')+'</div></div>';
     }).join("");
-  })();
+  }
+  async function loadGaps(){
+    try{
+      const r=await fetch("ledger/gaps.json?t="+Date.now(),{cache:"no-store"});
+      if(!r.ok){ gapDays=""; return; }
+      const j=await r.json();
+      const list=Array.isArray(j)?j:((j&&Array.isArray(j.gaps))?j.gaps:[]);
+      gapDays=gapBlocks(list);
+    }catch(e){ gapDays=""; }
+  }
   let html=gapDays+((LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>');
   if(led.gap&&typeof led.gap==="object"){
     if(LEVEL!=="beginner") html+='<tr><td><div class="sym">'+esc(day(led.session))+'</div><div class="nm">session existed</div></td>'
