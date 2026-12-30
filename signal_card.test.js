@@ -54,5 +54,47 @@ check("منطقة مش معروفة بترجع للجملة الأصلية من 
   assert.ok(!/قفل جوه|قفل تحت/.test(e), "الاحتياط مينفعش يدّعي موضع: " + e);
 });
 
+
+/* ---- حجم المركز: (فلوسك × نسبة المخاطرة) ÷ (الدخول − الوقف) ---- */
+const CARD = { symbol: "TEST.CA", price: 143.51, entry_price: 143.51,
+  entry_low: 139.492, entry_high: 147.528, stop_low: 129.16, stop_high: 132.03 };
+
+check("حجم المركز: 1% من 10,000 على وقف 15.5 جنيه = 6 أسهم", function () {
+  const s = SC.sizeBlock(CARD, { capital: 10000, riskPct: 1 });
+  assert.strictEqual(s.ok, true);
+  assert.strictEqual(s.entry, 147.528, "الدخول لازم يكون أعلى رقم في المنطقة");
+  assert.strictEqual(s.stop, 132.03, "الوقف لازم يكون أعلى رقم في منطقة الوقف");
+  assert.strictEqual(s.shares, 6, "6.45 لازم تنزل لـ 6: " + s.shares);
+  assert.ok(s.loss <= s.riskEgp + 1e-9, "الخسارة لازم تفضل جوه المخاطرة");
+});
+
+check("حجم المركز: المخاطرة الأكبر بتزود العدد، ونفس الحساب", function () {
+  const a = SC.sizeBlock(CARD, { capital: 10000, riskPct: 0.5 });
+  const b = SC.sizeBlock(CARD, { capital: 10000, riskPct: 2 });
+  assert.ok(b.shares > a.shares, "2% لازم تطلع أسهم أكتر من 0.5%");
+  assert.ok(Math.abs(a.loss - a.riskEgp) < a.perShare, "الخسارة قريبة من ميزانية المخاطرة");
+});
+
+check("حجم المركز: وقف قريب جداً — الفلوس بتبقى هي الحد، مش المخاطرة", function () {
+  /* وقف 1% بس: المخاطرة كانت هتسمح بـ20 سهم، والفلوس مابتسمحش بأكتر من 10. */
+  const tight = { symbol: "T.CA", price: 100, entry_price: 100, entry_low: 99, entry_high: 100, stop_low: 99, stop_high: 99 };
+  const s = SC.sizeBlock(tight, { capital: 1000, riskPct: 2 });
+  assert.strictEqual(s.cappedByCash, true, "لازم يقول إن الفلوس هي الحد");
+  assert.strictEqual(s.shares, 10);
+  assert.ok(s.cost <= 1000 + 1e-9, "التكلفة مش ممكن تعدي الفلوس");
+});
+
+check("حجم المركز: مبلغ صغير جداً = صفر سهم، مش رقم مخترع", function () {
+  const s = SC.sizeBlock(CARD, { capital: 100, riskPct: 1 });
+  assert.strictEqual(s.zero, true);
+  assert.strictEqual(s.shares, 0);
+});
+
+check("حجم المركز: كارت من غير وقف مابيدّيش رقم", function () {
+  const s = SC.sizeBlock({ price: 10 }, { capital: 10000, riskPct: 1 });
+  assert.strictEqual(s.ok, false);
+  assert.strictEqual(s.reason, "no_levels");
+});
+
 if (fails) { console.error(fails + " فشل"); process.exit(1); }
 console.log("كل الفحوصات نجحت");
