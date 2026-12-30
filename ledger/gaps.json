@@ -18,6 +18,7 @@
    "report_page": "https://www.egx.com.eg/en/Services_Reports.aspx",
    "rebuild_run": "https://github.com/manyou408/egx30/actions/runs/52697463595",
    "rebuild_error": "تنزيل تقرير البورصة فشل بعد ٣ محاولات — RemoteDisconnected"
-  }
+  },
+  "reason_en": "The price source returned a session bar with an empty close and empty volume, and the official report source refuses the runner."
  }
 ]
