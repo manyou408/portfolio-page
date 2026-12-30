@@ -106,6 +106,10 @@ tr:last-child td{border-bottom:0}
   #chooser .pick{display:block;width:100%;text-align:left;background:transparent;border:1px solid var(--bd);border-radius:2px;padding:12px 14px;margin:0 0 10px;color:inherit;font:inherit;cursor:pointer}
   #chooser .pick b{display:block;font-size:16px;margin-bottom:4px}
   #chooser .pick span{display:block;font-size:14px;color:var(--muted);line-height:1.8}
+  .gapday{border:1px dashed var(--bd);padding:12px 14px;margin:0 0 26px}
+  .gapday .gdt{font-weight:700;font-size:17px}
+  .gapday .gwhy{color:var(--muted);font-size:14px;margin-top:6px;line-height:1.85}
+
   </style>
   <div class="card" id="chooser" hidden>
     <h2>Before any number: who are you?</h2>
@@ -619,7 +623,36 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     return '<div class="row" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">'
       +'<div class="sym">'+nm+'</div>'+body+'</div>';
   }
-  let html=(LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
+  let html=gapDays+((LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
+  /* Days with no session at all: the ledger keeps them in their own array, and the
+     page shows them on their own - they never enter a count, an average or a streak.
+     If the array is absent nothing renders and the page is exactly as it was. */
+  function gapDayReason(e){
+    const r=(e.reason!==undefined?e.reason:(e.why!==undefined?e.why:(e.note!==undefined?e.note:(e.evidence!==undefined?e.evidence:e.detail))));
+    if(r==null) return "";
+    if(typeof r==="string") return r;
+    if(typeof r==="object") return String(r.text||r.summary||r.message||r.note||"");
+    return String(r);
+  }
+  const gapDays=(function(){
+    const out=[];
+    Object.keys(led||{}).forEach(function(k){
+      if(k==="signals") return;
+      const v=led[k];
+      if(!Array.isArray(v)) return;
+      v.forEach(function(e){
+        if(e&&typeof e==="object"&&String(e.state||"").toLowerCase()==="no_session") out.push(e);
+      });
+    });
+    return out.map(function(e){
+      const d=String(e.session||e.date||e.session_date||e.day||"").slice(0,10);
+      const why=gapDayReason(e);
+      return '<div class="gapday">'
+        +'<div class="gdt">No session on <span class="ltr">'+(d?esc(day(d)):"—")+'</span></div>'
+        +'<div class="gwhy">That day is not a session in the record: it has no row, and it is not in any count, average or streak on this page.'
+        +(why?(' The reason, from the file: '+esc(why)):'')+'</div></div>';
+    }).join("");
+  })();
   if(led.gap&&typeof led.gap==="object"){
     if(LEVEL!=="beginner") html+='<tr><td><div class="sym">'+esc(day(led.session))+'</div><div class="nm">session existed</div></td>'
       +'<td class="mono" data-l="Session">'+esc(day(led.session))+'</td>'
