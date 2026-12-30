@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>جرّب صفقة بإيدك — محاكاة للمبتدئين | رادار البورصة</title>
+<meta name="description" content="محاكاة تعليمية بأزرار: اشتري سهم حقيقي من سجلنا المنشور، امشي جلسة جلسة، شوف العمولة والرسوم، وبيع. مفيش فلوس حقيقية ومفيش توصية.">
+<link rel="canonical" href="https://manyou408.github.io/portfolio-page/sim.html">
+<meta property="og:title" content="جرّب صفقة بإيدك — محاكاة للمبتدئين">
+<meta property="og:description" content="اشتري وبيع سهم حقيقي من غير فلوس حقيقية، وشوف العمولة والوقف بيعملوا إيه في الحساب.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:site_name" content="رادار البورصة">
+<meta property="og:url" content="https://manyou408.github.io/portfolio-page/sim.html">
+</head>
+<body>
+<style>
+@font-face{font-family:'Noto Naskh Arabic';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/naskh-400.woff2) format('woff2')}
+@font-face{font-family:'Noto Naskh Arabic';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/naskh-700.woff2) format('woff2')}
+:root{--bg:#faf8f4;--ink:#14110d;--mut:#6f6659;--line:#e2dbcd;--card:#fffdf9;--up:#17794a;--dn:#b3261e;--acc:#7a4b12}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Naskh Arabic',serif;font-size:19px;line-height:1.9}
+.wrap{max-width:680px;margin:0 auto;padding:18px 16px 64px}
+a{color:inherit}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top .brand{font-weight:700;text-decoration:none;font-size:18px}
+.top nav{display:flex;gap:14px;font-size:15px;color:var(--mut)}
+.top nav a{text-decoration:none}
+.crumbs{font-size:14px;color:var(--mut);margin:0 0 14px}
+h1{font-size:28px;line-height:1.4;margin:4px 0 8px}
+h2{font-size:22px;line-height:1.45;margin:0 0 8px}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px}
+.lead{font-size:19px;margin:0 0 8px}
+.mut{color:var(--mut);font-size:15px;line-height:1.85}
+.k{font-size:12.5px;color:var(--mut);margin:0}
+.n{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 14px;font-size:15.5px;color:var(--mut);line-height:1.8;margin:0 0 18px}
+.warn{border-right:3px solid var(--acc);padding:8px 12px;background:#fdf6ea;border-radius:8px;font-size:16px;margin:0 0 16px}
+section{margin:0 0 40px}
+.defs{border-top:1px solid var(--line)}
+.def{border-bottom:1px solid var(--line);padding:12px 0}
+.def b{font-size:18px}
+.def span.en{font-size:12.5px;color:var(--mut);margin-right:6px}
+.def p{margin:4px 0 0;font-size:16.5px;line-height:1.8}
+.tabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.tab{flex:1 1 30%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 4px;font:inherit;font-size:14px;line-height:1.45;color:var(--mut);cursor:pointer;text-align:center}
+.tab[aria-selected="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 15px;margin:0 0 14px}
+.badge{display:inline-block;font-size:12.5px;border-radius:999px;padding:2px 10px;margin:0 0 8px;border:1px solid var(--line);color:var(--mut)}
+.badge.real{background:#eaf5ee;color:var(--up);border-color:#cfe6d8}
+.badge.ill{background:#fdf1e3;color:var(--acc);border-color:#f0dcc2}
+.card h3{font-size:21px;margin:0 0 2px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 8px}
+.chip{border:1px solid var(--line);border-radius:9px;padding:6px 9px;background:#fff}
+.chip span{display:block;font-size:12px;color:var(--mut);line-height:1.6}
+.chip b{display:block;font-size:17px;direction:ltr;text-align:right;unicode-bidi:isolate}
+.chip i{display:block;font-style:normal;font-size:11.5px;color:var(--mut);line-height:1.55;margin-top:1px}
+.chart{margin:10px 0 4px;padding:0 15px}
+.chart svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:4px 10px;font-size:11.5px;color:var(--mut);flex-wrap:wrap;margin:2px 0 0;line-height:1.6}
+.legend i{display:inline-block;width:14px;height:0;border-top:2px dashed currentColor;vertical-align:middle;margin-left:4px}
+.acct{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 14px}
+.acct div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.acct span{display:block;font-size:12.5px;color:var(--mut)}
+.acct b{font-size:18px;display:block;direction:ltr;text-align:right;unicode-bidi:isolate}
+.ctrl{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 13px;margin:0 0 14px}
+.qty{display:flex;gap:6px;margin:0 0 10px;align-items:center;flex-wrap:wrap}
+.qty span{font-size:14px;color:var(--mut);margin-left:2px}
+.qty button{font:inherit;font-size:15px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.qty button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn{font:inherit;font-size:17px;padding:11px 12px;border-radius:12px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;line-height:1.5}
+.btn.ghost{background:#fff;color:var(--ink)}
+.btn.sell{background:var(--dn);border-color:var(--dn)}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.wide{grid-column:1/-1}
+.say{border-right:3px solid var(--ink);background:#fff;border-radius:0 12px 12px 0;padding:10px 13px;margin:0 0 14px;font-size:17px;line-height:1.85;min-height:64px}
+.say .ttl{font-weight:700;display:block;margin-bottom:2px}
+.say.bad{border-color:var(--dn)}
+.say.good{border-color:var(--up)}
+.receipt{border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px;margin:0 0 14px}
+.receipt table{width:100%;border-collapse:collapse;font-size:15.5px}
+.receipt td{padding:3px 0;vertical-align:top}
+.receipt td:last-child{text-align:left;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.receipt tr.sum td{border-top:1px solid var(--line);font-weight:700;padding-top:6px}
+.log{list-style:none;padding:0;margin:0;font-size:15px;color:var(--mut)}
+.log li{border-bottom:1px dashed var(--line);padding:5px 0}
+.result{border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px;margin:0 0 14px}
+.result .big{font-size:30px;font-weight:700;direction:ltr;unicode-bidi:isolate;display:block;line-height:1.3}
+.result .big.up{color:var(--up)}
+.result .big.dn{color:var(--dn)}
+.src{font-size:13.5px;color:var(--mut);line-height:1.8;margin:8px 0 0}
+.src a{color:var(--mut)}
+.feetab{width:100%;border-collapse:collapse;font-size:13.5px;margin:0 0 8px;table-layout:fixed}
+.feetab th,.feetab td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:right;vertical-align:top}
+.feetab th{font-size:12px;color:var(--mut);font-weight:400}
+.feetab th:nth-child(1),.feetab td:nth-child(1){width:47%}
+.feetab th:nth-child(2),.feetab td:nth-child(2){width:21%}
+.feetab th:nth-child(3),.feetab td:nth-child(3){width:14%}
+.feetab td.num{direction:ltr;unicode-bidi:isolate;white-space:nowrap;text-align:left}
+.links{border-top:1px solid var(--line);padding-top:16px;font-size:17px}
+footer{margin-top:36px;border-top:1px solid var(--line);padding-top:16px;font-size:13.5px;color:var(--mut);line-height:1.9}
+@media(max-width:420px){
+  body{font-size:18px}
+  h1{font-size:24px}
+  .acct b{font-size:16px}
+  .btn{font-size:16px;padding:10px}
+  .result .big{font-size:26px}
+}
+</style>
+<header class="top">
+  <a class="brand" href="index.html">رادار البورصة</a>
+  <nav>
+    <a href="stocks.html">الأسهم</a>
+    <a href="record.html">السجل</a>
+    <a href="learn.html">اتعلم</a>
+  </nav>
+</header>
+<main class="wrap">
+  <p class="crumbs"><a href="index.html">الرئيسية</a> › جرّب صفقة</p>
+  <h1>جرّب صفقة بإيدك</h1>
+  <p class="lead">محاكاة تعليمية. مفيش فلوس حقيقية بتتحرك، ومفيش توصية بشراء أو بيع.</p>
+  <p>الصفحة دي مش درس قراية، دي درس دوس. هتشتري سهم حقيقي بسعر حقيقي من سجلنا المنشور، وتمشي جلسة جلسة، وتشوف حسابك بيتغيّر إمتى وإزاي.</p>
+  <p>وكل زرار هيقولك في سطرين تلاتة إيه اللي حصل وراه. ولو السعر نزل تحت الوقف (السعر اللي بنعترف عنده إن الفكرة غلط)، هنخرج — لأن ده اللي بنعمله فعلًا.</p>
+
+  <section>
+    <h2>قبل ما تدوس: الكلمات اللي هتشوفها</h2>
+    <p class="mut">كل كلمة هنا ليها درس لوحدها في <a href="learn.html">صفحة تعلّم</a>. دي الجملة اللي محتاجها عشان تبدأ.</p>
+    <div class="defs">
+      <div class="def"><b>منطقة التجميع</b><span class="en">Buy zone</span>
+        <p>المدى اللي بنشتري منه. لو السعر طلع فوقه، بنستنى — مش بنجري وراه.</p></div>
+      <div class="def"><b>سعر الدخول</b><span class="en">Entry</span>
+        <p>آخر سعر اتقفل عليه السهم في جلسة الإشارة. في المحاكاة بنشتري بالسعر ده بالظبط. وفي الحقيقة إنت بتحط أمر بسعر جوّه المنطقة، ولو السعر مارجعش لها الأمر مابيتنفّذش.</p></div>
+      <div class="def"><b>الوقف</b><span class="en">Stop</span>
+        <p>السعر اللي بنعترف عنده إن الفكرة غلط ونخرج. بنحطه <span class="n">8%</span> تحت سعر الدخول. لو القفلة نزلت تحته، بنخرج ومبنستناش.</p></div>
+      <div class="def"><b>الهدف</b><span class="en">Target</span>
+        <p>المستوى اللي بنحسب عنده إن الفكرة اتحققت. مستوى على الشارت، مش وعد — ممكن السعر يرجع قبله.</p></div>
+      <div class="def"><b>أفق الجلسات</b><span class="en">Horizon</span>
+        <p>عدد الجلسات اللي بنحكم على الصفقة فيه. عندنا <span class="n">5</span> جلسات، وبعدها بنقفل.</p></div>
+      <div class="def"><b>العمولة والرسوم</b><span class="en">Commission &amp; fees</span>
+        <p>فلوس بتاخدها الوسيط والبورصة على تنفيذ الأمر. بتتدفع مرة وأنت بتشتري ومرة وأنت بتبيع، ومش بترجع لو الصفقة خسرت.</p></div>
+    </div>
+  </section>
+
+  <section id="sim">
+    <h2>المحاكاة</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-scn="win">صفقة كسبت</button>
+      <button class="tab" role="tab" aria-selected="false" data-scn="real">صفقة خسرت</button>
+      <button class="tab" role="tab" aria-selected="false" data-scn="stop">ضربت الوقف</button>
+    </div>
+
+    <div class="card" id="card">
+      <span class="badge real" id="badge">إشارة حقيقية من السجل</span>
+      <h3 id="cName">—</h3>
+      <p class="k" id="cSym">—</p>
+      <div class="chips" id="chips"></div>
+      <p class="mut" id="cExtra" style="margin:0 0 8px;text-align:right;font-size:14.5px;line-height:1.85"></p>
+      <p class="src" id="cSrc" style="margin:0;text-align:right"></p>
+    </div>
+
+    <div class="acct">
+      <div><span>كاش في إيدك</span><b id="aCash">—</b></div>
+      <div><span>قيمة الأسهم</span><b id="aStock">—</b></div>
+      <div><span>إجمالي حسابك</span><b id="aTotal">—</b></div>
+    </div>
+
+    <div class="ctrl">
+      <div class="qty" id="qtyBox">
+        <span>عدد الأسهم:</span>
+        <button data-q="10" aria-pressed="false">10</button>
+        <button data-q="25" aria-pressed="false">25</button>
+        <button data-q="50" aria-pressed="false">50</button>
+        <button data-q="100" aria-pressed="true">100</button>
+      </div>
+      <div class="btns">
+        <button class="btn wide" id="btnBuy">اشتري</button>
+        <button class="btn ghost" id="btnNext">الجلسة اللي بعدها</button>
+        <button class="btn sell" id="btnSell">بيع</button>
+        <button class="btn ghost wide" id="btnReset">من الأول</button>
+      </div>
+    </div>
+
+    <div class="say" id="say" aria-live="polite">
+      <span class="ttl">ابدأ من هنا</span>
+      اختار عدد الأسهم، وبعدين دوس «اشتري». السعر اللي هتدخل بيه هو قفلة جلسة الإشارة، والفلوس هتتخصم من <span class="n">20,000</span> جنيه محاكاة.
+    </div>
+    <div class="chart">
+      <svg id="chart" viewBox="0 0 340 150" role="img" aria-label="مسار سعر السهم مع خطوط الدخول والوقف والهدف"></svg>
+      <div class="legend">
+        <span style="color:#7a4b12"><i></i>سعر الدخول</span>
+        <span style="color:#b3261e"><i></i>الوقف</span>
+        <span style="color:#17794a"><i></i>الهدف</span>
+        <span style="color:#14110d"><i style="border-top-style:solid"></i>قفلة كل جلسة</span>
+      </div>
+    </div>
+    <div class="receipt" id="receipt" hidden></div>
+    <div class="result" id="result" hidden></div>
+    <ol class="log" id="log"></ol>
+  </section>
+
+  <section>
+    <h2>اللي حصل في السجل الحقيقي</h2>
+    <p>من <span class="n">17</span> ديسمبر لـ<span class="n">30</span> ديسمبر <span class="n">2026</span>، السجل فيه <span class="n">25</span> صفقة شراء قفلت: <span class="n">17</span> كسبانة و<span class="n">8</span> خسرانة.</p>
+    <p>ولا واحدة منهم ضربت الوقف. كلهم قفلوا عند أفق الخمس جلسات. عشان كده مثال الوقف اللي في تاب «ضربت الوقف» مش إشارة من سجلنا — هو مسار سعر حقيقي لسهم حقيقي، بس القواعد اللي حكمنا بيها عليه هي قواعدنا.</p>
+  </section>
+
+  <section>
+    <h2>الرسوم: من فين جبنا كل رقم</h2>
+    <p>الرسوم دي مش تخمين. دي جدول <a href="https://support.thndr.app/ar/articles/638558" target="_blank" rel="noopener">صفحة رسوم ثاندر</a> — ثاندر للوساطة في الأوراق المالية، مرخّصة من الهيئة العامة للرقابة المالية برقم <span class="n">804</span>. آخر اطلاع: <span class="n">30</span> ديسمبر <span class="n">2026</span>.</p>
+    <table class="feetab">
+      <thead><tr><th>البند</th><th>النسبة</th><th>أدنى</th><th>أقصى</th></tr></thead>
+      <tbody>
+        <tr><td>عمولة الوسيط<br><span class="k">لكل أمر</span></td><td class="num"><span class="n">2 + 0.1%</span></td><td class="num"><span class="n">2</span></td><td class="num">—</td></tr>
+        <tr><td>البورصة المصرية<br><span class="k">لكل أمر</span></td><td class="num"><span class="n">0.01%</span></td><td class="num"><span class="n">0</span></td><td class="num"><span class="n">5,000</span></td></tr>
+        <tr><td>مصر للمقاصة والإيداع<br><span class="k">لكل أمر</span></td><td class="num"><span class="n">0.01%</span></td><td class="num"><span class="n">0</span></td><td class="num"><span class="n">5,000</span></td></tr>
+        <tr><td>الرقابة المالية<br><span class="k">لكل صفقة</span></td><td class="num"><span class="n">0.005%</span></td><td class="num"><span class="n">1</span></td><td class="num"><span class="n">250</span></td></tr>
+        <tr><td>تأمين المخاطر<br><span class="k">لكل أمر</span></td><td class="num"><span class="n">0.005%</span></td><td class="num"><span class="n">0</span></td><td class="num"><span class="n">5,000</span></td></tr>
+        <tr><td>دمغة<br><span class="k">بيع بعد يوم أو أكتر</span></td><td class="num"><span class="n">0.05%</span></td><td class="num"><span class="n">0</span></td><td class="num">—</td></tr>
+        <tr><td>دمغة<br><span class="k">بيع في نفس الجلسة (T0)</span></td><td class="num"><span class="n">0.025%</span></td><td class="num"><span class="n">0</span></td><td class="num">—</td></tr>
+      </tbody>
+    </table>
+    <p class="mut" style="margin:0 0 10px">كل الأرقام بالجنيه المصري. «لكل أمر» يعني مرة واحدة على الأمر كله، و«لكل صفقة» يعني على كل تنفيذ جزئي لو الأمر اتقسم.</p>
+    <p class="mut">في المحاكاة بنفترض إن أمرك اتنفّذ على صفقة واحدة. رسم الهيئة بيتحسب لكل صفقة، فلو أمرك اتقسم على أكتر من صفقة الرقم بيزيد شوية. والدمغة بتنزل لـ<span class="n">0.025%</span> لو بعت في نفس الجلسة اللي اشتريت فيها — ثاندر بيرد الفرق بعد الجلسة، وده مطبّق من <span class="n">29</span> يونيو <span class="n">2026</span>.</p>
+    <p class="mut">الجدول ده لثاندر. لو حسابك عند وسيط تاني، عمولة الوسيط ممكن تختلف — اسأله عن جدوله. الرسوم الحكومية محسوبة بنفس القواعد عند الكل.</p>
+    <p class="mut">اللي مش قادرين نأكده: صفحة ثاندر مابتقولش حاجة عن ضريبة قيمة مضافة على العمولة في مصر. لو الوسيط بيحسبها، الرسوم تزيد شوية. والحد الأدنى لقيمة الأمر مش مذكور فيها، فالمحاكاة مابتفرضش حد أدنى.</p>
+  </section>
+
+  <section class="links">
+    <h2>بعد ما تجرب</h2>
+    <p>المحاكاة دي بتوريك الحساب. اللي مش بتوريه: إزاي تفتح حساب عند وسيط، وإزاي الأمر بيتنفّذ فعلًا، والتسوية، وإزاي تبيع. ده كله في مسار <a href="learn.html">اتعلم بورصة من الأول</a>.</p>
+    <p class="mut">والمحاكاة دي مش نصيحة. مفيش سهم بنقوله اشتريه، ومفيش رقم هنا وعد.</p>
+  </section>
+
+  <footer>
+    رادار البورصة مجاني ومن غير إعلانات. مفيش توصية بشراء أو بيع، والقرار قرارك.<br>
+    أرقام الإشارات والمسار من ملفات الموقع المنشورة (<span class="n">ledger/</span> و<span class="n">history/</span>). أرقام الرسوم من صفحة رسوم ثاندر الرسمية.
+  </footer>
+</main>
+<script>
+(function(){
+"use strict";
+var CASH0 = 20000;
+
+/* الرسوم: من صفحة رسوم ثاندر الرسمية (ثاندر للوساطة، ترخيص الهيئة 804).
+   https://support.thndr.app/ar/articles/638558  — آخر اطلاع 2026-12-30. */
+var FEE = {
+  brokerFixed: 2,        // ج.م لكل أمر
+  brokerPct:   0.001,    // 0.1% من قيمة الأمر
+  egxPct:      0.0001,   // 0.01% لكل أمر
+  egxMax:      5000,
+  mcdrPct:     0.0001,   // 0.01% لكل أمر
+  mcdrMax:     5000,
+  fraPct:      0.00005,  // 0.005% لكل صفقة
+  fraMin:      1,
+  fraMax:      250,
+  riskPct:     0.00005,  // 0.005% لكل أمر
+  riskMax:     5000,
+  stampPct:    0.0005,   // 0.05% (بيع بعد يوم أو أكتر)
+  stampT0Pct:  0.00025   // 0.025% (بيع في نفس الجلسة)
+};
+
+var SC = {
+  win: {
+    key:'win',
+    symbol:'EFID.CA',
+    name:'ايديتا الغذائية',
+    session:'2026-12-21',
+    entry:21.29, low:20.70, high:21.88,
+    stop:19.59, target:23.84,
+    horizon:5,
+    pre:[['2026-12-17',21.60],['2026-12-20',21.60]],
+    path:[['2026-12-22',21.56],['2026-12-23',21.69],['2026-12-24',22.14],
+          ['2026-12-27',22.11],['2026-12-28',22.75]],
+    after:null,
+    badge:'إشارة حقيقية من السجل', badgeCls:'real',
+    src:'الإشارة من <a href="ledger/2026-12-30.json">ledger/2026-12-30.json</a> · المسار من <a href="history/EFID.CA.json">history/EFID.CA.json</a> — قفلات حقيقية.'
+  },
+  real: {
+    key:'real',
+    symbol:'ETEL.CA',
+    name:'المصرية للاتصالات',
+    session:'2026-12-20',
+    entry:145.51, low:141.44, high:149.58,
+    stop:133.87, target:162.97,
+    horizon:5,
+    pre:[['2026-12-16',137.50],['2026-12-17',143.00]],
+    path:[['2026-12-21',145.85],['2026-12-22',146.22],['2026-12-23',145.50],
+          ['2026-12-24',144.85],['2026-12-27',143.02]],
+    after:null,
+    badge:'إشارة حقيقية من السجل', badgeCls:'real',
+    src:'الإشارة من <a href="ledger/2026-12-30.json">ledger/2026-12-30.json</a> · المسار من <a href="history/ETEL.CA.json">history/ETEL.CA.json</a> — قفلات حقيقية.'
+  },
+  stop: {
+    key:'stop',
+    symbol:'ETEL.CA',
+    name:'المصرية للاتصالات — أكتوبر 2026',
+    session:'2026-10-22',
+    entry:133.90, low:130.15, high:137.65,
+    stop:123.19, target:149.97,
+    horizon:5,
+    pre:[['2026-10-19',140.90],['2026-10-20',142.00],['2026-10-21',140.95]],
+    path:[['2026-10-25',124.06],['2026-10-26',117.00],['2026-10-27',126.40],
+          ['2026-10-28',122.12],['2026-10-29',120.10]],
+    after:[['2026-10-27',126.40],['2026-10-28',122.12],['2026-10-29',120.10],['2026-11-01',117.82]],
+    badge:'مثال — مش إشارة من سجلنا', badgeCls:'ill',
+    src:'المسار من <a href="history/ETEL.CA.json">history/ETEL.CA.json</a> — قفلات حقيقية لنفس السهم. الكارت نفسه مش من السجل: بنينا عليه قواعدنا (دخول عند القفلة، وقف <span class="n">8%</span> تحت، هدف <span class="n">12%</span> فوق) عشان تشوف الوقف بيشتغل.'
+  }
+};
+
+var MON = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function arDate(iso){
+  var p = iso.split('-');
+  return Number(p[2]) + ' ' + MON[Number(p[1])-1];
+}
+function fmt(v){ return v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function p2(v){ return v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function signed(v){ return (v>=0?'+':'−') + fmt(Math.abs(v)); }
+function pct(v){ return (v>=0?'+':'−') + Math.abs(v).toFixed(2) + '%'; }
+function r2(v){ return Math.round(v*100)/100; }
+
+/* كل بند بيتقرّب لقرشين، وبعدين بنجمع — نفس اللي بيحصل في الفاتورة. */
+function fees(value, sameSession){
+  var broker = r2(FEE.brokerFixed + FEE.brokerPct*value);
+  var egx    = r2(Math.min(FEE.egxPct*value, FEE.egxMax));
+  var mcdr   = r2(Math.min(FEE.mcdrPct*value, FEE.mcdrMax));
+  var fra    = r2(Math.min(Math.max(FEE.fraPct*value, FEE.fraMin), FEE.fraMax));
+  var risk   = r2(Math.min(FEE.riskPct*value, FEE.riskMax));
+  var stamp  = r2((sameSession ? FEE.stampT0Pct : FEE.stampPct) * value);
+  var gov = r2(egx + mcdr + fra + risk + stamp);
+  return {broker:broker, egx:egx, mcdr:mcdr, fra:fra, risk:risk, stamp:stamp,
+          gov:gov, total:r2(broker+gov)};
+}
+
+var S = {scn:'win', qty:100, cash:CASH0, shares:0, day:0, phase:'idle', buy:null, log:[]};
+
+function C(){ return SC[S.scn]; }
+function price(){ return S.day===0 ? C().entry : C().path[S.day-1][1]; }
+function $ (id){ return document.getElementById(id); }
+
+function chipsHtml(){
+  var c = C();
+  var chips = [
+    ['سعر الدخول', p2(c.entry), 'قفلة جلسة الإشارة'],
+    ['الوقف', p2(c.stop), 'آخر حد بنستحمله'],
+    ['الهدف', p2(c.target), 'مستوى مش وعد'],
+    ['أفق الجلسات', c.horizon + ' جلسات', 'قد إيه بنستنى']
+  ];
+  return chips.map(function(r){
+    return '<div class="chip"><span>' + r[0] + '</span><b>' + r[1] + '</b><i>' + r[2] + '</i></div>';
+  }).join('');
+}
+function extraHtml(){
+  var c = C();
+  return 'منطقة التجميع <span class="n">' + p2(c.low) + ' – ' + p2(c.high) + '</span> ج.م' +
+         '<br>أقصى خسارة لو ضرب الوقف <span class="n">' + p2(c.entry - c.stop) + '</span> ج.م للسهم';
+}
+function chartSvg(){
+  var c=C(), W=340, H=152, L=60, R=10, T=14, B=14;
+  var pts = c.pre.concat([[c.session, c.entry]]);
+  for(var i=0;i<S.day;i++) pts.push(c.path[i]);
+  var vals = pts.map(function(p){return p[1];}).concat([c.stop]);
+  var lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals);
+  var showT = c.target <= hi + (hi-lo)*1.1;
+  if(showT) vals.push(c.target);
+  lo=Math.min.apply(null,vals); hi=Math.max.apply(null,vals);
+  var pad=(hi-lo)*0.09;
+  lo-=pad; hi+=pad;
+  var n=pts.length;
+  function X(i){ return L + (W-L-R) * (n<=1 ? 0.5 : i/(n-1)); }
+  function Y(v){ return T + (hi-v)/(hi-lo) * (H-T-B); }
+  var s='';
+  function hline(v, color, label){
+    var y=Y(v);
+    s += '<line x1="'+L+'" y1="'+y.toFixed(1)+'" x2="'+(W-R)+'" y2="'+y.toFixed(1)+'" stroke="'+color+'" stroke-width="1.2" stroke-dasharray="4 3" opacity=".75"/>';
+    s += '<text x="'+(L-6)+'" y="'+(y+3.4).toFixed(1)+'" font-size="9.5" fill="'+color+'" text-anchor="end" direction="ltr">'+label+'</text>';
+  }
+  hline(c.entry, '#7a4b12', p2(c.entry));
+  hline(c.stop,  '#b3261e', p2(c.stop));
+  if(showT) hline(c.target, '#17794a', p2(c.target));
+  else s += '<text x="'+(L-6)+'" y="'+(T+4)+'" font-size="9.5" fill="#17794a" text-anchor="end" direction="ltr">'+p2(c.target)+' ↑</text>';
+  var d='';
+  pts.forEach(function(p,i){ d += (i?' L':'M') + X(i).toFixed(1) + ' ' + Y(p[1]).toFixed(1); });
+  s += '<path d="'+d+'" fill="none" stroke="#14110d" stroke-width="2" stroke-linejoin="round"/>';
+  pts.forEach(function(p,i){
+    s += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p[1]).toFixed(1)+'" r="'+(i===pts.length-1?3.2:2.1)+'" fill="'+(i===pts.length-1?'#14110d':'#fffdf9')+'" stroke="#14110d" stroke-width="1.4"/>';
+  });
+  return s;
+}
+
+function say(kind, ttl, html){
+  var el=$('say');
+  el.className='say' + (kind? ' '+kind : '');
+  el.innerHTML='<span class="ttl">'+ttl+'</span>'+html;
+}
+
+function receipt(title, lines, sumLabel, sumValue){
+  var el=$('receipt');
+  var h='<p class="k" style="margin:0 0 6px">'+title+'</p><table>';
+  lines.forEach(function(l){ h+='<tr><td>'+l[0]+'</td><td>'+l[1]+'</td></tr>'; });
+  if(sumLabel) h+='<tr class="sum"><td>'+sumLabel+'</td><td>'+sumValue+'</td></tr>';
+  h+='</table>';
+  el.innerHTML=h; el.hidden=false;
+}
+
+function resultBox(res, resPct, move, drag){
+  var el=$('result'); el.hidden=false;
+  var small = S.buy.value < 5000;
+  el.innerHTML='<p class="k" style="margin:0 0 2px">نتيجة الصفقة</p>'+
+    '<span class="big '+(res>=0?'up':'dn')+'">'+signed(res)+' ج.م</span>'+
+    '<p style="margin:6px 0 0">السهم اتحرك <span class="n">'+pct(move)+'</span> من سعر دخولك، وإنت '+(res>=0?'كسبت':'خسرت')+' <span class="n">'+pct(resPct)+'</span> من اللي دفعته. الرسوم لوحدها كلّفتك <span class="n">'+Math.abs(drag).toFixed(2)+'%</span> — اتدفعت مرتين، مرة في الشراء ومرة في البيع.</p>'+
+    (small ? '<p class="mut" style="margin:8px 0 0">وعلى أمر صغير زي ده، الرسوم الثابتة (<span class="n">2</span> جنيه عمولة + <span class="n">1</span> جنيه حد أدنى للرقابة) بتاكل نسبة أكبر من أمر كبير — الرسوم دي مش بتكبر مع المبلغ.</p>' : '');
+}
+
+function logAdd(txt){
+  S.log.push(txt);
+  var el=$('log');
+  el.innerHTML=S.log.map(function(t){ return '<li>'+t+'</li>'; }).join('');
+}
+
+function render(){
+  var c=C();
+  $('badge').textContent=c.badge;
+  $('badge').className='badge '+c.badgeCls;
+  $('cName').textContent=c.name;
+  $('cSym').innerHTML='<span class="n">'+c.symbol+'</span> · جلسة '+arDate(c.session)+' '+c.session.slice(0,4);
+  $('chips').innerHTML=chipsHtml();
+  $('cExtra').innerHTML=extraHtml();
+  $('chart').innerHTML=chartSvg();
+  $('cSrc').innerHTML=c.src;
+
+  var stockVal=r2(S.shares*price());
+  $('aCash').textContent=fmt(S.cash);
+  $('aStock').textContent=fmt(stockVal);
+  $('aTotal').textContent=fmt(r2(S.cash+stockVal));
+
+  $('btnBuy').textContent='اشتري '+S.qty+' سهم';
+  $('btnBuy').disabled = S.phase!=='idle';
+  $('btnNext').disabled = S.phase!=='holding' || S.day>=c.path.length;
+  $('btnSell').disabled = S.phase!=='holding';
+  Array.prototype.forEach.call(document.querySelectorAll('#qtyBox button'), function(b){
+    b.setAttribute('aria-pressed', String(Number(b.dataset.q)===S.qty));
+    b.disabled = S.phase!=='idle';
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(b){
+    b.setAttribute('aria-selected', String(b.dataset.scn===S.scn));
+  });
+}
+
+function buy(){
+  var c=C();
+  if(S.phase!=='idle') return;
+  var value=r2(S.qty*c.entry), f=fees(value,false), total=r2(value+f.total);
+  if(total>S.cash){
+    say('bad','مش كفاية','الـ'+S.qty+' سهم دول محتاجين <span class="n">'+fmt(total)+'</span> ج.م، ومعاك <span class="n">'+fmt(S.cash)+'</span> ج.م. قلّل العدد.');
+    return;
+  }
+  S.cash=r2(S.cash-total); S.shares=S.qty; S.phase='holding'; S.day=0;
+  S.buy={qty:S.qty, price:c.entry, value:value, fees:f, total:total, date:c.session};
+  say('','اشتريت — إيه اللي حصل في حسابك',
+    'دخلت <span class="n">'+S.qty+'</span> سهم بسعر <span class="n">'+p2(c.entry)+'</span> جنيه، يعني أمر بقيمة <span class="n">'+fmt(value)+'</span> ج.م. '+
+    'الوسيط خد <span class="n">'+fmt(f.broker)+'</span> ج.م، والبورصة والمقاصة والرقابة والتأمين والدمغة خدوا <span class="n">'+fmt(f.gov)+'</span> ج.م. '+
+    'اللي خرج من حسابك <span class="n">'+fmt(total)+'</span> ج.م، وفاضل معاك <span class="n">'+fmt(S.cash)+'</span> ج.م كاش.');
+  receipt('فاتورة الشراء', [
+    ['قيمة الأمر <span class="n">'+S.qty+' × '+p2(c.entry)+'</span>', fmt(value)],
+    ['عمولة الوسيط <span class="n">2 + 0.1%</span>', fmt(f.broker)],
+    ['البورصة المصرية <span class="n">0.01%</span>', fmt(f.egx)],
+    ['مصر للمقاصة <span class="n">0.01%</span>', fmt(f.mcdr)],
+    ['الرقابة المالية <span class="n">0.005%</span> بحد أدنى <span class="n">1</span> ج.م', fmt(f.fra)],
+    ['تأمين المخاطر <span class="n">0.005%</span>', fmt(f.risk)],
+    ['دمغة <span class="n">0.05%</span>', fmt(f.stamp)]
+  ], 'إجمالي اللي خرج من حسابك', fmt(total));
+  logAdd(arDate(c.session)+' — اشتريت <span class="n">'+S.qty+'</span> سهم بـ<span class="n">'+p2(c.entry)+'</span>، خرج <span class="n">'+fmt(total)+'</span> ج.م');
+  render();
+}
+
+function nextDay(){
+  var c=C();
+  if(S.phase!=='holding' || S.day>=c.path.length) return;
+  S.day++;
+  var d=c.path[S.day-1], px=d[1];
+  if(px < c.stop){ doExit('stop', d[0], px); return; }
+  if(S.day>=c.path.length){ doExit('horizon', d[0], px); return; }
+  var diff=r2(px*S.shares-S.buy.total);
+  say('','الجلسة '+S.day+' — '+arDate(d[0])+' ',
+    'السهم قفل على <span class="n">'+p2(px)+'</span> ج.م. قيمة أسهمك بقت <span class="n">'+fmt(px*S.shares)+'</span> ج.م، والفرق عن اللي دفعته <span class="n">'+signed(diff)+'</span> ج.م. '+
+    'لسه جوّه الخطة: الوقف <span class="n">'+p2(c.stop)+'</span> تحت، والهدف <span class="n">'+p2(c.target)+'</span> فوق. وده مش كسب ولا خسارة لحد ما تبيع.');
+  logAdd(arDate(d[0])+' — قفلة <span class="n">'+p2(px)+'</span>');
+  render();
+}
+function doExit(reason, dateIso, px){
+  var c=C();
+  var same = (S.day===0);
+  var value=r2(S.shares*px), f=fees(value,same), net=r2(value-f.total);
+  var res=r2(net-S.buy.total);
+  var move=(px/S.buy.price-1)*100;
+  var resPct=(res/S.buy.total)*100;
+  var drag=((S.buy.fees.total+f.total)/S.buy.value)*100;
+  S.cash=r2(S.cash+net);
+  S.phase='done'; S.shares=0;
+
+  if(reason==='stop'){
+    say('bad','الوقف ضرب — الصفقة دي كانت غلط',
+      'السهم قفل على <span class="n">'+p2(px)+'</span> ج.م، والوقف كان <span class="n">'+p2(c.stop)+'</span> ج.م، فإحنا خرجنا. '+
+      'القفلة تحت الوقف معناها إن الفكرة اللي دخلنا بيها بقت غلط، ومفيش معنى نستنى ونتمنى. '+
+      'والخروج ده مش فشل — ده الخطة بتشتغل: الخسارة اتقفلت عند رقم عرفناه من الأول، بدل ما تفضل مفتوحة.');
+    var after = c.after.map(function(a){ return p2(a[1]); }).join(' و');
+    $('say').innerHTML += '<p class="mut" style="margin:10px 0 0">بعد ما خرجت، السهم قفل '+after+' في الجلسات اللي بعدها — يعني اللي استنى مكانش هيستفيد حاجة.</p>';
+  } else if(reason==='horizon'){
+    say('','الخطة خلصت — بنقفل',
+      'الجلسة '+S.day+' ('+arDate(dateIso)+'): السهم قفل على <span class="n">'+p2(px)+'</span> ج.م. '+
+      'الخطة كانت '+c.horizon+' جلسات وخلصت، فبنقفل هنا. '+
+      'مفيش حاجة اتغيرت في الفكرة — بس الوقت اللي حطيناه للفكرة خلص، والقاعدة بتتحترم زي الوقف بالظبط.');
+  } else {
+    say('','بعت بإيدك — إيه اللي حصل',
+      'بعت <span class="n">'+S.buy.qty+'</span> سهم بسعر <span class="n">'+p2(px)+'</span> ج.م = <span class="n">'+fmt(value)+'</span> ج.م. '+
+      'رسوم البيع <span class="n">'+fmt(f.total)+'</span> ج.م، فدخل حسابك <span class="n">'+fmt(net)+'</span> ج.م. '+
+      'النتيجة النهائية تحت — والفلوس رجعت كاش جاهزة لصفقة تانية.');
+  }
+  if(same && reason!=='stop'){
+    $('say').innerHTML += '<p class="mut" style="margin:10px 0 0">بعت في نفس الجلسة اللي اشتريت فيها، فالدمغة نزلت لـ<span class="n">0.025%</span> بدل <span class="n">0.05%</span> — الوسيط بيرد الفرق بعد الجلسة.</p>';
+  }
+
+  receipt('فاتورة البيع', [
+    ['قيمة البيع <span class="n">'+S.buy.qty+' × '+p2(px)+'</span>', fmt(value)],
+    ['عمولة الوسيط <span class="n">2 + 0.1%</span>', fmt(f.broker)],
+    ['البورصة المصرية <span class="n">0.01%</span>', fmt(f.egx)],
+    ['مصر للمقاصة <span class="n">0.01%</span>', fmt(f.mcdr)],
+    ['الرقابة المالية <span class="n">0.005%</span> بحد أدنى <span class="n">1</span> ج.م', fmt(f.fra)],
+    ['تأمين المخاطر <span class="n">0.005%</span>', fmt(f.risk)],
+    ['دمغة <span class="n">'+(same?'0.025':'0.05')+'%</span>', fmt(f.stamp)]
+  ], 'صافي اللي دخل حسابك', fmt(net));
+
+  resultBox(res, resPct, move, drag);
+  logAdd(arDate(dateIso)+' — بعت <span class="n">'+S.buy.qty+'</span> سهم بـ<span class="n">'+p2(px)+'</span>، دخل <span class="n">'+fmt(net)+'</span> ج.م، والنتيجة <span class="n">'+signed(res)+'</span> ج.م');
+  render();
+}
+
+function sellNow(){
+  if(S.phase!=='holding') return;
+  var c=C();
+  var iso = S.day===0 ? c.session : c.path[S.day-1][0];
+  doExit('manual', iso, price());
+}
+
+function reset(){
+  var scn=S.scn;
+  S={scn:scn, qty:S.qty, cash:CASH0, shares:0, day:0, phase:'idle', buy:null, log:[]};
+  $('receipt').hidden=true; $('receipt').innerHTML='';
+  $('result').hidden=true; $('result').innerHTML='';
+  $('log').innerHTML='';
+  say('','ابدأ من هنا',
+    'اختار عدد الأسهم، وبعدين دوس «اشتري». السعر اللي هتدخل بيه هو قفلة جلسة الإشارة، والفلوس هتتخصم من <span class="n">20,000</span> جنيه محاكاة.');
+  render();
+}
+
+function pickScn(k){
+  if(S.scn===k) return;
+  S.scn=k; reset();
+}
+
+document.getElementById('btnBuy').addEventListener('click', buy);
+document.getElementById('btnNext').addEventListener('click', nextDay);
+document.getElementById('btnSell').addEventListener('click', sellNow);
+document.getElementById('btnReset').addEventListener('click', reset);
+Array.prototype.forEach.call(document.querySelectorAll('#qtyBox button'), function(b){
+  b.addEventListener('click', function(){
+    if(S.phase!=='idle') return;
+    S.qty=Number(b.dataset.q);
+    render();
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(b){
+  b.addEventListener('click', function(){ pickScn(b.dataset.scn); });
+});
+
+render();
+})();
+</script>
+</body>
+</html>
