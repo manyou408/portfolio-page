@@ -3,8 +3,8 @@
  "kind": "simulation",
  "label": "محاكاة بفلوس وهمية — مش نصيحة ولا توصية شراء أو بيع.",
  "asof": {
-  "session_date": "2026-12-28",
-  "written_at": "2026-12-29T16:49:14+02:00"
+  "session_date": "2026-12-30",
+  "written_at": "2026-12-30T17:53:29+02:00"
  },
  "costs": {
   "currency": "EGP",
@@ -37,18 +37,18 @@
   "marking": "كل جلسة بتقيّم المراكز المفتوحة على إغلاق الجلسة دي"
  },
  "capital_start": 100000.0,
- "equity_now": 100491.63,
- "return_pct": 0.49,
- "sessions": 7,
+ "equity_now": 101373.53,
+ "return_pct": 1.37,
+ "sessions": 9,
  "open_positions": [
   {
    "symbol": "COMI.CA",
    "qty": 79,
    "entry_date": "2026-12-21",
    "entry_price": 126.49,
-   "price": 126.5,
-   "value": 9993.5,
-   "pnl_pct": 0.01,
+   "price": 127.21,
+   "value": 10049.59,
+   "pnl_pct": 0.57,
    "stop": 116.37,
    "target1": 141.67
   },
@@ -57,9 +57,9 @@
    "qty": 298,
    "entry_date": "2026-12-21",
    "entry_price": 33.5,
-   "price": 32.41,
-   "value": 9658.18,
-   "pnl_pct": -3.25,
+   "price": 32.36,
+   "value": 9643.28,
+   "pnl_pct": -3.4,
    "stop": 30.82,
    "target1": 37.52
   },
@@ -68,9 +68,9 @@
    "qty": 462,
    "entry_date": "2026-12-20",
    "entry_price": 21.6,
-   "price": 22.75,
-   "value": 10510.5,
-   "pnl_pct": 5.32,
+   "price": 22.85,
+   "value": 10556.7,
+   "pnl_pct": 5.79,
    "stop": 19.87,
    "target1": 24.2
   },
@@ -79,9 +79,9 @@
    "qty": 416,
    "entry_date": "2026-12-20",
    "entry_price": 24.02,
-   "price": 24.94,
-   "value": 10375.04,
-   "pnl_pct": 3.83,
+   "price": 25.11,
+   "value": 10445.76,
+   "pnl_pct": 4.54,
    "stop": 22.1,
    "target1": 26.9
   },
@@ -90,9 +90,9 @@
    "qty": 68,
    "entry_date": "2026-12-20",
    "entry_price": 145.51,
-   "price": 143.51,
-   "value": 9758.68,
-   "pnl_pct": -1.37,
+   "price": 147.99,
+   "value": 10063.32,
+   "pnl_pct": 1.7,
    "stop": 133.87,
    "target1": 162.97
   },
@@ -101,9 +101,9 @@
    "qty": 553,
    "entry_date": "2026-12-20",
    "entry_price": 18.07,
-   "price": 17.8,
-   "value": 9843.4,
-   "pnl_pct": -1.49,
+   "price": 18.09,
+   "value": 10003.77,
+   "pnl_pct": 0.11,
    "stop": 16.74,
    "target1": 20.07
   },
@@ -112,9 +112,9 @@
    "qty": 1683,
    "entry_date": "2026-12-24",
    "entry_price": 5.94,
-   "price": 6.14,
-   "value": 10333.62,
-   "pnl_pct": 3.37,
+   "price": 6.24,
+   "value": 10501.92,
+   "pnl_pct": 5.05,
    "stop": 5.46,
    "target1": 6.66
   },
@@ -123,9 +123,9 @@
    "qty": 116,
    "entry_date": "2026-12-20",
    "entry_price": 85.5,
-   "price": 85.62,
-   "value": 9931.92,
-   "pnl_pct": 0.14,
+   "price": 86.4,
+   "value": 10022.4,
+   "pnl_pct": 1.05,
    "stop": 78.66,
    "target1": 95.76
   }
@@ -134,7 +134,7 @@
  "wins": 0,
  "losses": 0,
  "fees_paid": 163.57,
- "skipped_signals": 37,
+ "skipped_signals": 41,
  "equity_series": [
   {
    "date": "2026-12-20",
@@ -163,11 +163,19 @@
   {
    "date": "2026-12-28",
    "equity": 100491.63
+  },
+  {
+   "date": "2026-12-29",
+   "equity": 100502.55
+  },
+  {
+   "date": "2026-12-30",
+   "equity": 101373.53
   }
  ],
  "benchmark": {
-  "pct": 1.6,
+  "pct": 0.0,
   "source": "basket",
-  "alpha_pct": -1.11
+  "alpha_pct": 1.37
  }
 }
