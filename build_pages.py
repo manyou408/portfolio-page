@@ -1,3 +1,4 @@
+import subprocess
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """build_pages.py — بيبني صفحات الأسهم والقطاعات ثابتة (HTML فيه الأرقام نفسها).
@@ -1187,10 +1188,76 @@ def write_front(D):
     return False
 
 
+
+# ---------- تاريخ آخر تغيير حقيقي للصفحة ----------
+# lastmod في الـsitemap لازم يقول امتى الصفحة اتغيّرت فعلاً، مش رقم ثابت.
+# القاعدة: لو الملف اتغيّر في الشغل الحالي (هيتكومت بعد البناء) → تاريخ النهاردة.
+# لو ما اتغيّرش → تاريخ آخر كوميت لمسه. مفيش حالة مخزّنة، والحقيقة من git نفسه.
+def _today_cairo():
+    from datetime import datetime
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Africa/Cairo")).date().isoformat()
+    except Exception:
+        from datetime import date
+        return date.today().isoformat()
+
+
+def _git_out(args):
+    try:
+        r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    except Exception:
+        return None
+    return r
+
+
+def last_change_date(rel):
+    """تاريخ آخر تغيير للصفحة كـ YYYY-MM-DD."""
+    path = os.path.join(ROOT, rel)
+    if not os.path.exists(path):
+        return None
+    today = _today_cairo()
+    r = _git_out(["diff", "--quiet", "HEAD", "--", rel])
+    if r is not None and r.returncode == 1:
+        return today                      # اتغيّرت في الشغل ده — هتتكومت بتاريخ النهاردة
+    r = _git_out(["log", "-1", "--format=%cs", "--", rel])
+    if r is not None and r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip().split("\n")[0]
+    return today                          # مفيش git (نسخة قديمة) → النهاردة، ومش بنكذب على صفحة اتغيّرت
+
+
+
+def write_sitemap():
+    """sitemap.xml — الـlastmod لكل صفحة هو تاريخ آخر تغيير حقيقي ليها، مش رقم ثابت."""
+    stock_files = sorted(f for f in os.listdir(os.path.join(ROOT, "stock")) if f.endswith(".html"))
+    sector_files = sorted(f for f in os.listdir(os.path.join(ROOT, "sector")) if f.endswith(".html"))
+    urls = [(SITE, "1.0", "index.html"),
+            (SITE + "stocks.html", "0.9", "stocks.html"),
+            (SITE + "record.html", "0.9", "record.html")]
+    urls += [(f"{SITE}stock/{f}", "0.8", f"stock/{f}") for f in stock_files]
+    urls += [(f"{SITE}sector/{f}", "0.6", f"sector/{f}") for f in sector_files]
+    seen, out, dates = set(), [], {}
+    for u, pr, rel in urls:
+        if u in seen:
+            continue
+        seen.add(u)
+        d = last_change_date(rel)
+        if d:
+            dates[rel] = d
+        out.append(f"  <url><loc>{u}</loc>" + (f"<lastmod>{d}</lastmod>" if d else "") +
+                   f"<changefreq>daily</changefreq><priority>{pr}</priority></url>")
+    with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                + "\n".join(out) + "\n</urlset>\n")
+    print(f"كتبت sitemap.xml فيه {len(seen)} رابط · مثال: index.html {dates.get('index.html')} · "
+          f"stocks.html {dates.get('stocks.html')} · stock/{stock_files[0] if stock_files else '-'} {dates.get('stock/' + (stock_files[0] if stock_files else ''))}")
+    return dates
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
-    ap.add_argument("--front", action="store_true", help="يكتب بلوك العناوين في index.html")
+    ap.add_argument("--front", action="store_true", help="يبني الصفحة الرئيسية كاملة من المولّد")
+    ap.add_argument("--sitemap", action="store_true", help="يكتب sitemap.xml بتواريخ آخر تغيير حقيقية")
     ap.add_argument("--hubs", action="store_true", help="فهارس بس: الأسهم والقطاعات، بالروابط للصفحات الموجودة")
     ap.add_argument("--all", action="store_true")
     args = ap.parse_args()
@@ -1214,6 +1281,10 @@ def main():
     if args.front:
         import front_page
         front_page.build()
+        return
+
+    if args.sitemap:
+        write_sitemap()
         return
 
     if args.hubs:
@@ -1263,24 +1334,8 @@ def main():
             f.write(sector_page(D, sec, built))
     with open(os.path.join(ROOT, "stocks.html"), "w", encoding="utf-8") as f:
         f.write(hub_page(D, built))
-    # sitemap.xml من نفس اللي اتكتب دلوقتي — مش من قائمة قديمة.
-    today = D.prices.get("asof") or ""
-    urls = [(SITE, "1.0"), (SITE + "stocks.html", "0.9"), (SITE + "record.html", "0.9")]
-    urls += [(f"{SITE}stock/{t}.html", "0.8") for t in sorted(built)]
-    slugs = sorted({SECTOR_SLUG.get(x, "other") for x in sectors})
-    urls += [(f"{SITE}sector/{sl}.html", "0.6") for sl in slugs]
-    seen, out = set(), []
-    for u, pr in urls:
-        if u in seen:
-            continue
-        seen.add(u)
-        out.append(f"  <url><loc>{u}</loc>" + (f"<lastmod>{today}</lastmod>" if today else "") +
-                   f"<changefreq>daily</changefreq><priority>{pr}</priority></url>")
-    with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
-        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                + "\n".join(out) + "\n</urlset>\n")
     make_share_images(D, built)
-    print(f"كتبت {len(built)} صفحة سهم، و{len(sectors)} قطاع، وstocks.html، وsitemap.xml فيه {len(seen)} رابط")
+    print(f"كتبت {len(built)} صفحة سهم، و{len(sectors)} قطاع، وstocks.html")
     if skipped:
         print("من غير صفحة (رمز مش محلول): " + ", ".join(skipped))
 
