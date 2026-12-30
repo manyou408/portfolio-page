@@ -226,6 +226,16 @@ class Data:
         return rows
 
 
+def _gap_days(d1, d2):
+    """فرق الأيام بين تاريخين نصّيين YYYY-MM-DD."""
+    try:
+        import datetime as _dt
+        a = _dt.date.fromisoformat(str(d1)[:10]); b = _dt.date.fromisoformat(str(d2)[:10])
+        return (b - a).days
+    except Exception:
+        return 0
+
+
 def value_at_or_before(series, iso):
     """آخر إغلاق في يوم أو قبل اليوم المطلوب."""
     hit = None
@@ -324,7 +334,12 @@ def _font(size, bold=False):
     return ImageFont.truetype(os.path.join(ROOT, "fonts", name), size)
 
 
-def share_card(path, title, price_txt=None, pct_txt=None, sub=None, series=None, foot="رادار البورصة · t.me/egxradar"):
+TG_URL = "https://t.me/radarelborsa"
+TG_HANDLE = "t.me/radarelborsa"
+
+
+def share_card(path, title, price_txt=None, pct_txt=None, sub=None, series=None,
+               foot="رادار البورصة · " + TG_HANDLE):
     """كارت مشاركة ١٢٠٠×٦٣٠: اسم الشركة، الرمز، آخر إغلاق، التغيّر، وشارت صغير. كله من نفس الأرقام."""
     try:
         from PIL import Image, ImageDraw
@@ -375,6 +390,29 @@ def share_card(path, title, price_txt=None, pct_txt=None, sub=None, series=None,
     return True
 
 
+def share_card_en(path, title, sub=None, foot="EGX Radar · " + TG_HANDLE):
+    """نفس قالب كارت المشاركة، بالإنجليزي ومن الشمال، لصفحة السجل الإنجليزية."""
+    try:
+        from PIL import Image, ImageDraw
+    except Exception as e:
+        print("PIL مش موجود — مفيش صورة إنجليزية:", e)
+        return False
+    img = Image.new("RGB", (SHARE_W, SHARE_H), BG)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([24, 24, SHARE_W - 24, SHARE_H - 24], radius=28, outline=(36, 44, 54), width=2)
+    d.rectangle([24, 24, SHARE_W - 24, 34], fill=(76, 154, 255))
+    d.text((60, 70), "EGX Radar", font=_font(34, True), fill=INK, anchor="la")
+    d.text((60, 118), "The Egyptian market, in plain words", font=_font(24), fill=MUTED, anchor="la")
+    size = 62 if len(title) <= 26 else (52 if len(title) <= 34 else 44)
+    d.text((60, 230), title, font=_font(size, True), fill=INK, anchor="la")
+    if sub:
+        d.text((60, 340), sub, font=_font(28), fill=MUTED, anchor="la")
+    d.text((60, SHARE_H - 70), foot, font=_font(24), fill=MUTED, anchor="la")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path, optimize=True)
+    return True
+
+
 def make_share_images(D, built):
     """صورة لكل صفحة سهم + واحدة للفهرس + واحدة للسجل + واحدة للرئيسية."""
     out = os.path.join(ROOT, "share")
@@ -406,7 +444,9 @@ def make_share_images(D, built):
                None, None, "الأسعار والتغيّر لكل سهم")
     share_card(os.path.join(out, "record.png"), "السجل المفتوح",
                None, None, "كل إشارة ونتيجتها، مفيش رقم بيتعدل")
-    print(f"صور مشاركة: {made} لصفحات الأسهم + ٣ صفحات رئيسية")
+    share_card_en(os.path.join(out, "record-en.png"), "The open record",
+                  "Every published signal and how it ended. No number is edited.")
+    print(f"صور مشاركة: {made} لصفحات الأسهم + ٤ صفحات رئيسية")
     return made
 
 
@@ -457,7 +497,7 @@ def foot():
   مفيش رقم هنا متحسوب بالتقدير.</p>
   <p>الصفحة دي بتوصف وبتسجل، ومش توصية بشراء ولا بيع. القرار قرارك، والسوق ممكن ينزل زي ما ممكن يطلع.</p>
   <p><a href="../index.html">الرئيسية</a> · <a href="../stocks.html">كل الأسهم</a> · <a href="../record.html">السجل</a> ·
-  <a href="https://t.me/egxradar" rel="noopener">القناة على تيليجرام</a></p>
+  <a href="{TG_URL}" rel="noopener">القناة على تيليجرام</a></p>
 </footer>
 <script src="../assets/chart.js" defer></script>
 </body>
@@ -493,14 +533,16 @@ def stock_page(D, sym):
     # فمستحيل الصفحة تقول جلسة أحدث من آخر نقطة في شارتها.
     price = st["last"] if st else (pb["price"] if pb else None)
     price_date = st["last_date"] if st else (str(pb.get("date") or "")[:10] if pb else "")
+    # التغيّر لازم يكون تغيّر جلسة واحدة: بناخده من ملف الأسعار لما يكون لنفس الجلسة،
+    # مش من فرق نقطتين في السلسلة (بينهم ممكن تكون جلسات مش عندنا).
     change = chg_pct = None
-    if len(series) >= 2:
+    if pb and str(pb.get("date") or "")[:10] == str(price_date)[:10]:
+        change, chg_pct = pb.get("change"), pb.get("pct")
+    elif len(series) >= 2 and _gap_days(series[-2][0], series[-1][0]) <= 4:
         prev_c = series[-2][1]
         if prev_c:
             change = price - prev_c
             chg_pct = (price / prev_c - 1) * 100
-    elif pb:
-        change, chg_pct = pb.get("change"), pb.get("pct")
 
     r1m, r3m, r1y = ret_pct(series, 30), ret_pct(series, 91), ret_pct(series, 365)
     idx_s = D.index_series()
@@ -633,13 +675,21 @@ def stock_page(D, sym):
             sentences.append(s)
 
         rows5 = []
+        gaps = False
         base_i = len(series) - 5
         for k in range(max(0, base_i), len(series)):
             d, c = series[k]
             prev = series[k - 1][1] if k > 0 else None
-            ch = ((c / prev - 1) * 100) if prev else None
-            rows5.append(f'<tr><td>{esc(ar_date(d))}</td><td class="num">{n2(c)}</td><td class="num">{pct(ch)}</td></tr>')
+            gap = _gap_days(series[k - 1][0], d) if k > 0 else 0
+            if k > 0 and gap > 4:
+                gaps = True
+            ch = ((c / prev - 1) * 100) if (prev and gap <= 4) else None
+            rows5.append(f'<tr><td>{esc(ar_date(d))}</td><td class="num">{n2(c)}</td>'
+                         f'<td class="num">{pct(ch) if ch is not None else "—"}</td></tr>')
         rows5_html = "".join(rows5)
+        if gaps:
+            rows5_html += ('<tr><td colspan="3" class="src">الشرطة معناها إن بين الجلستين جلسات '
+                           'مش موجودة في ملف الإغلاقات عندنا، فمش بنحسب تغيّر بينهم.</td></tr>')
         out.append(f"""<section class="card">
   <h2>تحليل سهم {esc(name)}</h2>
   <p>{' '.join(esc(x) for x in sentences)}</p>
