@@ -124,6 +124,14 @@ td.num{text-align:left;font-variant-numeric:tabular-nums}
 .links{display:flex;gap:26px;flex-wrap:wrap;font-size:15px}
 .links a{text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:2px}
 .links a:hover{border-color:var(--ink)}
+.find{margin-top:22px}
+.findrow{display:flex;gap:8px;align-items:stretch}
+.find input{flex:1;min-width:0;font:inherit;font-size:17px;padding:12px 14px;border:1px solid var(--line);
+  border-radius:2px;background:var(--card);color:var(--ink)}
+.find input:focus{outline:2px solid var(--up);outline-offset:1px}
+.find button{font:inherit;font-size:15px;padding:0 18px;border:1px solid var(--line);border-radius:2px;
+  background:var(--ink);color:var(--bg);cursor:pointer}
+.findhint{font-size:14px;margin:10px 0 0;line-height:1.9}
 footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   font-size:12.5px;color:var(--mut);line-height:1.9}
 
@@ -144,8 +152,17 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 <body><div class="wrap">
 
 <header>
-  <p class="brand">رادار البورصة<span>البورصة المصرية بلغة تفهمها · مجاني ومن غير إعلانات</span></p>
+  <h1 class="brand">رادار البورصة<span>البورصة المصرية بلغة تفهمها · مجاني ومن غير إعلانات</span></h1>
   <nav><a href="index.html" class=on>الرئيسية</a><a href="stocks.html">الأسهم</a><a href="record.html">السجل</a></nav>
+  <form class="find" action="stocks.html" method="get" role="search">
+    <label class="k" for="q">دوّر على سهم</label>
+    <div class="findrow">
+      <input id="q" name="q" type="search" autocomplete="off"
+             placeholder="اسم الشركة أو الرمز — مثال: البنك التجاري أو COMI">
+      <button type="submit">دوّر</button>
+    </div>
+  </form>
+  <p class="mut findhint">أو ابدأ من الأسماء اللي نشرنا عليها إشارات: <a href="stock/ETEL.html">المصرية للاتصالات</a> · <a href="stock/EFID.html">ايديتا للصناعات الغذائية</a> · <a href="stock/EFIH.html">اي فاينانس للاستثمارات المالية والرقمية</a> · <a href="stock/TMGH.html">مجموعة طلعت مصطفى القابضة</a> · <a href="stock/FWRY.html">فوري لتكنولوجيا البنوك والمدفوعات الالكترونية</a> · <a href="stocks.html">كل الأسهم</a></p>
 </header>
 
 <!-- ١ · أول شاشة: السوق بيعمل إيه النهاردة -->
@@ -229,7 +246,8 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
     <thead><tr><th>السهم</th><th style="text-align:left">آخر سعر</th><th style="text-align:left">التغير</th></tr></thead>
     <tbody><tr><td class="nm">مصر للفنادق <span class="tk">MHOT</span></td><td class="num"><bdi>16.03</bdi></td><td class="num up"><span class="ar">▲</span> <bdi>+6.23%</bdi></td></tr><tr><td class="nm">الوادى العالمية للاستثمار و التنمية <span class="tk">ELWA</span></td><td class="num"><bdi>1.00</bdi></td><td class="num up"><span class="ar">▲</span> <bdi>+4.60%</bdi></td></tr><tr><td class="nm">الغربية الاسلامية للتنمية العمرانية <span class="tk">GIHD</span></td><td class="num"><bdi>52.85</bdi></td><td class="num up"><span class="ar">▲</span> <bdi>+4.49%</bdi></td></tr><tr><td class="nm">روبكس العالميه لتصنيع البلاستيك والاكريلك <span class="tk">RUBX</span></td><td class="num"><bdi>7.26</bdi></td><td class="num up"><span class="ar">▲</span> <bdi>+4.46%</bdi></td></tr><tr><td class="nm">مصر للزيوت و الصابون <span class="tk">MOSC</span></td><td class="num"><bdi>255.87</bdi></td><td class="num dn"><span class="ar">▼</span> <bdi>-4.39%</bdi></td></tr><tr><td class="nm">راية القابضة للأستثمارات المالية <span class="tk">RAYA</span></td><td class="num"><bdi>6.14</bdi></td><td class="num up"><span class="ar">▲</span> <bdi>+4.07%</bdi></td></tr><tr><td class="nm">الشرقية الوطنية للامن الغذائي <span class="tk">SNFC</span></td><td class="num"><bdi>13.09</bdi></td><td class="num dn"><span class="ar">▼</span> <bdi>-3.54%</bdi></td></tr><tr><td class="nm">النصر للملابس والمنسوجات - كابو <span class="tk">KABO</span></td><td class="num"><bdi>8.79</bdi></td><td class="num dn"><span class="ar">▼</span> <bdi>-3.51%</bdi></td></tr><tr><td class="nm">العالمية للاستثمار والتنمية <span class="tk">ICID</span></td><td class="num"><bdi>21.30</bdi></td><td class="num dn"><span class="ar">▼</span> <bdi>-3.49%</bdi></td></tr><tr><td class="nm">مجموعة جى . أم . سى للاستثمارات الصناعية و التجارية المالية <span class="tk">GMCI</span></td><td class="num"><bdi>1.46</bdi></td><td class="num dn"><span class="ar">▼</span> <bdi>-3.31%</bdi></td></tr><tr><td class="nm">مطاحن مصر العليا <span class="tk">UEFM</span></td><td class="num"><bdi>394.38</bdi></td><td class="num dn"><span class="ar">▼</span> <bdi>-3.16%</bdi></td></tr><tr><td class="nm">ليسيكو مصر <span class="tk">LCSW</span></td><td class="num"><bdi>30.15</bdi></td><td class="num dn"><span class="ar">▼</span> <bdi>-3.05%</bdi></td></tr></tbody>
   </table>
-  <p style="margin-top:18px"><a href="stocks.html" class="mut">كل الأسهم (<bdi>215</bdi> سهم) — سعر كل واحد وصفحته ←</a></p>
+  <p style="margin-top:18px"><a href="stocks.html">كل الأسهم ←</a></p>
+  <p class="mut">قايمتنا فيها <bdi>215</bdi> شركة، <bdi>210</bdi> منهم ليهم صفحة، و<bdi>173</bdi> عندهم سعر من جلسة 28 ديسمبر 2026.</p>
 </section>
 
 <!-- ٥ · أخبار -->
