@@ -103,7 +103,7 @@ a:hover{border-bottom-color:var(--ink)}
     <button type="button" class="lvbtn" id="lv_expert">خبير</button>
   </div>
 
-  <div class="card" id="gapbar" style="display:none;border-color:#7a5a1f;font-size:13.5px;line-height:1.9"></div>
+  <div class="card" id="gapbar" style="display:none;font-size:15px;line-height:1.9"></div>
 
   <div class="card counts" id="counts">…</div>
 
@@ -127,7 +127,7 @@ a:hover{border-bottom-color:var(--ink)}
 
   <div class="card" id="fxidx" hidden></div>
 
-  <div class="card" id="correction" hidden style="border-color:#7a5c1e;background:#221c10"></div>
+  <div class="card" id="correction" hidden style="border:0;padding:0"></div>
   <div class="card" id="rows"><div class="note">بنقرا ملف السجل…</div></div>
 
   <div class="card" id="disclosure">
@@ -737,7 +737,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +hap+typeLine(a)
       +((a==="SELL")? '<div class="basis">البيع معناه إننا شايفين السعر نازل: بنبيع الأول ونشتري تاني أرخص، والوقف فوق سعر الدخول — لو السعر طلع للوقف، الفكرة بتبقى غلط وبنخرج.</div>'
         : ((a!=="BUY")? '<div class="basis">مفيش حاجة عدّت النهاردة — ومفيش حاجة تتعمل. ده مش تقصير، ده أحسن قرار في اليوم ده.</div>' : ''))
-      +((window.__CORR&&window.__CORR.changed[String(s.id)])? '<div class="basis" style="border-color:#7a5a1f">مصحّح — '+corrDiff(window.__CORR.changed[String(s.id)])+'</div>' : '');
+      +((window.__CORR&&window.__CORR.changed[String(s.id)])? '<div class="basis" >مصحّح — '+corrDiff(window.__CORR.changed[String(s.id)])+'</div>' : '');
     /* المتوسط: المستويات والسبب من غير تعليم كل كلمة. الخبير: نفس الكارت ومعاه أساس الوقف والسجل. */
     if(level==="expert"){
       const rawBasis=s.stop_basis? '<div class="basis">أساس الوقف من الملف: '+String(s.stop_basis).replace(/[<>&]/g,"")+'</div>' : '';
@@ -747,7 +747,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   }).join("");
   }
   window.__paintRows=function(){
-    const corrBar=CORR? ('<div class="card" style="border-color:#7a5a1f;margin:0 0 12px;font-size:13.5px;line-height:1.9">'
+    const corrBar=CORR? ('<div class="card" style="margin:0 0 12px;font-size:15px;line-height:1.9">'
       +'<b>الجلسة دي فيها تصحيح.</b> الصفحة بتقرا ملف التصحيح <span class="ltr">'+CORR.file+'</span> بدل الأصل. '
       +'السبب مكتوب في الملف نفسه: «'+CORR.reason.replace(/[<>&]/g,"")+'». '
       +'الأصل المختوم سايبه زي ما هو، والوقت المسجّل فوق بيتكلم عن الأصل.</div>') : '';
