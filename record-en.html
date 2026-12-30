@@ -271,8 +271,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     sig,
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     session?loadLedger(session):Promise.resolve(null),
-    session?loadCorrection(session):Promise.resolve(null),
-    loadGaps()
+    session?loadCorrection(session):Promise.resolve(null)
   ]);
 }).then(async ([sig,names,led,corr])=>{
   if(led&&!Array.isArray(led.signals)) led.signals=[];
@@ -655,7 +654,13 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       gapDays=gapBlocks(list);
     }catch(e){ gapDays=""; }
   }
-  let html=gapDays+((LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>');
+  function applyGaps(){
+    const box=document.getElementById("rows"); if(!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll(".gapday"),function(n){ n.parentNode.removeChild(n); });
+    if(gapDays) box.insertAdjacentHTML("afterbegin", gapDays);
+  }
+  loadGaps().then(applyGaps);
+  let html=(LEVEL==="beginner")? '<div class="rows">' : '<table><thead><tr><th>Symbol</th><th>Session</th><th>Action</th><th>Entry zone</th><th>Stop</th><th>Target</th><th>Outcome</th></tr></thead><tbody>';
   if(led.gap&&typeof led.gap==="object"){
     if(LEVEL!=="beginner") html+='<tr><td><div class="sym">'+esc(day(led.session))+'</div><div class="nm">session existed</div></td>'
       +'<td class="mono" data-l="Session">'+esc(day(led.session))+'</td>'
@@ -725,6 +730,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     +'The reason is the one written in the file itself: "'+esc(CORR.reason)+'". '
     +'The sealed original is untouched, and the seal times above describe the original.</div>') : '';
   $("rows").innerHTML=corrBar+((LEVEL==="beginner")? enCourse()+enReadCard()+enTerms() : '')+html;
+  applyGaps();
   paintBtns();
   /* Switching level re-renders the same data at the new depth; the choice is already in localStorage. */
   window.__paintRows=function(){ location.reload(); };
