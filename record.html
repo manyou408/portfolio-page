@@ -83,6 +83,7 @@ h2{font-size:16px;margin:0 0 8px}
     <div>إمساك — اللي معاه يمسك، واللي بره ميدخلش، ومفيش حاجة تتعمل.</div>
     <div>الوقف — الوقف بيتحط 8% تحت سعر الدخول: لو السهم نزل ٨٪ عن السعر اللي دخلنا بيه، بنخرج ومبنستناش. والحسبة من سعر الدخول نفسه، مش من أول منطقة التجميع.</div>
     <div><b>تحديث ٢٠٢٦-١٢-٢٧ — أساس الوقف:</b> بقى ٨٪ ثابتة تحت سعر الدخول في كل الصفوف. في جلسة ٢٤ ديسمبر، ١٢ صف من ١٧٠ اتحسبوا على قاعدة ٢ × ATR اللي كانت شغالة قبل التحديث، والباقي ١٥٨ على الـ٨٪. الصفوف دي مسيبة زي ما اتنشرت، والتغيير ماشي من الجلسة اللي بعدها.</div>
+    <div><b>تحديث ٢٠٢٦-١٢-٣٠ — سقف الشراء وأفق المحاسبة:</b> من الجلسة اللي تتبني بعد التاريخ ده، أقصى إشارات شراء جديدة في الجلسة اتنين، وكل إشارة جديدة بتتحاسب على ٢٠ جلسة. الصفوف اللي اتنشرت قبل كده مسيبة على أفقها اللي اتنشرت بيه — ٥ جلسات — ومحدش بيعيد محاسبتها على قاعدة ماكانتش موجودة وقت نشرها. الصفوف اللي عدّت السقف بتتسجل «انتظار» بسبب مكتوب، وكل بوست بيقول كام مرشح كان تحت الحد. عشان كده هتلاقي في الجدول صفوف مكتوب عليها «أفق ٥ جلسات» وصفوف «أفق ٢٠ جلسة»: الاتنين صح، والفرق هو تاريخ النشر.</div>
   </div>
 
   <div class="card proof" id="proof" hidden></div>
@@ -654,7 +655,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     } else if(ret==null){
       hap='<div class="hap open">لسه مفتوحة'+(px?(' · آخر سعر <span class="ltr">'+num(px.price)+'</span> جنيه في جلسة '+iso(px.date)):'')+' — المستويات زي ما نزلت.'+((s.outcome&&s.outcome.why)?(' · مش قادرين نحاسبها لسه: '+String(s.outcome.why).replace(/[<>&]/g,"")):'')+'</div>';
     } else {
-      hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+((s.outcome&&s.outcome.basis_ar)?(' · '+String(s.outcome.basis_ar).replace(/[<>&]/g,"")):'')+((s.outcome&&s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?(' · الحساب: '+sumNum(s.outcome.exit_used)+' ÷ '+sumNum(s.outcome.entry_used)):'')+'</div>';
+      hap='<div class="hap">النتيجة: <b class="ltr '+(ret>=0?"pos":"neg")+'">'+(ret>=0?"+":"")+num(ret)+'%</b>'+(s.outcome&&s.outcome.date?(' · اقفلت '+iso(day(s.outcome.date))):'')+((s.outcome&&s.outcome.horizon)?(' · أفق '+(String(s.outcome.horizon).replace("d","")==="20"?"٢٠ جلسة":"٥ جلسات")):'')+((s.outcome&&s.outcome.basis_ar)?(' · '+String(s.outcome.basis_ar).replace(/[<>&]/g,"")):'')+((s.outcome&&s.outcome.entry_used!=null&&s.outcome.exit_used!=null)?(' · الحساب: '+sumNum(s.outcome.exit_used)+' ÷ '+sumNum(s.outcome.entry_used)):'')+'</div>';
     }
     const wl=withdrawLine(s);
     const recTag=(a!=="BUY")?'' : (wl? '<div class="basis">'+wl+'</div>'
