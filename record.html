@@ -37,12 +37,13 @@ a:hover{border-bottom-color:var(--ink)}
 .card{background:none;border:0;border-radius:0;padding:0;margin:0 0 40px}
 .card+.card{border-top:1px solid var(--bd);padding-top:26px}
 .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
-/* الأعداد الكبيرة: رقم واحد كبير، والتسمية صغيرة فوقه */
-.counts{display:grid;grid-template-columns:repeat(2,1fr);gap:0 32px;margin:6px 0 4px}
-.counts .stat:first-child{grid-column:1/-1;border-bottom:1px solid var(--bd);padding-bottom:14px;margin-bottom:14px}
-.stat{background:none;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
-.stat b{font-size:52px;font-weight:700;line-height:1.1;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
-.stat span{font-size:13px;color:var(--muted)}
+/* الأعداد: شبكة مضغوطة — عمودين على الموبايل وتلاتة على الشاشة الكبيرة.
+   الرقم في حجم سطر والتسمية تحته، ومفيش رقم بياخد عرض الصفحة كلها. */
+.counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin:12px 0 6px;align-items:start}
+@media (min-width:520px){.counts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.stat{background:none;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.stat b{font-size:27px;font-weight:700;line-height:1.25;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;line-height:1.5;color:var(--muted)}
 .note{color:var(--muted);font-size:13px;margin-top:10px;line-height:1.85}
 .proof{font-size:15px;color:var(--soft)}
 .proof p{margin:0 0 10px}
@@ -65,7 +66,7 @@ a:hover{border-bottom-color:var(--ink)}
 @media (max-width:420px){
   body{font-size:18px}
   h1{font-size:24px}
-  .stat b{font-size:42px}
+  .stat b{font-size:26px}
   .levels{grid-template-columns:1fr}
 }
 </style>
@@ -433,7 +434,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     const un=(market&&market.unavailable)||{};
     const bad=Object.keys(un).filter(function(k){ return un[k]&&un[k].reason==='no_usable_row'; });
     if(!bad.length) return '';
-    const sess=(market&&market.asof)||'';
+    const sess=String((led&&led.session)||(pubState&&pubState.session_date)||(market&&market.asof)||'').slice(0,10);
     return 'وفي جلسة '+iso(sess)+'، '+bad.map(function(k){ return String(k).replace('.CA',''); }).join(' و')
       +' مستبعدين من الجلسة: تقرير البورصة مافيهوش صف مقبول ليهم (مش موجود، أو مفيش إغلاق سابق متحقق نقيس عليه). فجوة معلنة، مش رقم مخمّن.';
   })();
@@ -811,24 +812,22 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   $("rows").innerHTML='<div class="note">جرّب تحديث الصفحة.</div>';
 });
 
-/* آخر جلسة عندنا مقابل آخر جلسة عند المصدر الرسمي: لو المؤشر عنده يوم أحدث من ملف الأسعار،
-   الجلسة دي ناقصة عندنا وبنقولها فوق الكروت. السطر بيمشي لوحده أول ما الأسعار تلحق. */
+/* آخر جلسة عندنا هي الجلسة اللي في السجل المنشور (signals_public.json)، مش ملف الأسعار:
+   الجلسة اللي بتتبني من تقرير البورصة مش بتتكتب في prices.json، فالسطر ده كان بيقول إن جلسة
+   موجودة ناقصة. اللي بنقوله دلوقتي هو الفرق الحقيقي: جلسة عدّت عند المصدر ولسه ما اتبنتش عندنا. */
 (function(){
   var bar=document.getElementById("gapbar"); if(!bar) return;
-  fetch("prices.json?t="+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
-  .then(function(pr){
-    return fetch("index_history.json?t="+Date.now()).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})
-      .then(function(ix){
-        var asof=(pr&&pr.asof)? String(pr.asof).slice(0,10) : null;
-        var dates=(ix&&ix.dates&&ix.dates.length)? ix.dates : [];
-        var last=dates.filter(function(d){ return /^\d{4}-\d{2}-\d{2}$/.test(String(d)); }).sort().pop() || null;
-        if(asof && last && last>asof){
-          bar.innerHTML='آخر جلسة عندنا <b>'+arDate(asof)+'</b> — جلسة <b>'+arDate(last)+'</b> ناقصة عند المصدر، وبنشتغل عليها.';
-          bar.style.display="";
-        } else {
-          bar.style.display="none";
-        }
-      });
+  var get=function(u){ return fetch(u+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}); };
+  Promise.all([get("signals_public.json"),get("index_history.json")]).then(function(res){
+    var sig=res[0], ix=res[1];
+    var ours=(sig&&sig.asof&&sig.asof.session_date)? String(sig.asof.session_date).slice(0,10) : null;
+    var dates=(ix&&ix.dates&&ix.dates.length)? ix.dates : [];
+    var last=dates.filter(function(d){ return /^\d{4}-\d{2}-\d{2}$/.test(String(d)); }).sort().pop() || null;
+    if(!ours){ bar.style.display="none"; return; }
+    var txt='آخر جلسة عندنا <b>'+arDate(ours)+'</b>';
+    if(last && last>ours){ txt+=' — جلسة <b>'+arDate(last)+'</b> لسه ما اتبنتش، وبنشتغل عليها.'; }
+    bar.innerHTML=txt+'.';
+    bar.style.display="";
   }).catch(function(){ bar.style.display="none"; });
 })();
 
@@ -863,3 +862,4 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+
