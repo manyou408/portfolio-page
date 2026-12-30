@@ -837,15 +837,28 @@ def stock_page(D, sym):
                      f"فالسعر المتكرر ده مش سعر اتداول. "
                      f"{_longest}من {ar_date(_flat[longest[0]][0])} لـ {ar_date(_flat[longest[1]][0])} "
                      f"({n0(longest[1]-longest[0]+1)} جلسة).")
-    chart_svg = svg_chart(chart_series, label=name, segments=chart_segments,
-                          overlays=chart_overlays, volumes=chart_volumes)
-    # فحص الشارت نفسه مش بس إن الصفحة اتبنت: شارت فاضي بيترسم تمام.
-    # عرض الـviewBox لازم يفضل ٣٦٠ (متغير بيتسرق اسمه = شارت مختفي)، ولازم يكون فيه خط واحد على الأقل.
-    assert chart_svg.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}: عرض الـviewBox غلط"
-    assert ('height="188"' if chart_volumes else 'height="140"') in chart_svg, f"{sym}: ارتفاع الشارت مش متوقع"
-    assert chart_svg.count("<polyline") >= 1, f"{sym}: الشارت من غير خط"
-    if chart_volumes:
-        assert chart_svg.count("<rect") >= 1, f"{sym}: فيه أحجام ومفيش أعمدة"
+    RANGES = [("1m", 20, "شهر"), ("3m", 63, "٣ شهور"), ("1y", 250, "سنة"), ("all", None, "الكل")]
+    rng_inputs, rng_labels, rng_bodies = [], [], []
+    for _k, _n, _lbl in RANGES:
+        _pts = chart_series[-_n:] if _n else chart_series
+        _segs = split_segments(_pts, calendar)[0]
+        _svg = svg_chart(chart_series, label=name, segments=_segs,
+                         overlays=chart_overlays, volumes=chart_volumes)
+        # فحص كل شارت على حدة، مش أول واحد بس.
+        assert _svg.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}/{_k}: عرض الـviewBox غلط"
+        assert ('height="188"' if chart_volumes else 'height="140"') in _svg, f"{sym}/{_k}: ارتفاع الشارت مش متوقع"
+        assert _svg.count("<polyline") >= 1, f"{sym}/{_k}: الشارت من غير خط"
+        if chart_volumes:
+            assert _svg.count("<rect") >= 1, f"{sym}/{_k}: فيه أحجام ومفيش أعمدة"
+        _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
+                    f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} جنيه · "
+                    f"آخر إغلاق <b>{n2(_pts[-1][1])}</b>")
+        rng_inputs.append(f'<input class="rngi" type="radio" name="rng" id="rng-{_k}"'
+                          + (' checked' if _k == "1y" else '') + '>')
+        rng_labels.append(f'<label for="rng-{_k}">{_lbl}</label>')
+        rng_bodies.append(f'<div class="cv cv-{_k}" data-cv="{_k}">{_svg}'
+                          f'<div class="readout">{_readout}</div></div>')
+    chart_svg = "".join(rng_bodies)
     chart_note = ""
     if chart_missing:
         share = chart_missing / max(1, chart_sessions + chart_missing)
@@ -904,9 +917,10 @@ def stock_page(D, sym):
   </div>
   <p class="src">{price_note}</p>
   <div class="chartbox">
+    {''.join(rng_inputs)}
+    <div class="ranges" role="group" aria-label="مدى الشارت">{''.join(rng_labels)}</div>
     {chart_svg}
     <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
-    <div class="readout">{ar_date(chart_series[0][0])} ← {ar_date(chart_series[-1][0])} · {n0(chart_sessions)} جلسة · بين {n2(min(c for _, c in chart_series))} و{n2(max(c for _, c in chart_series))} جنيه · آخر إغلاق <b>{n2(chart_series[-1][1])}</b></div>
         <div class="hintbar">الشارت من {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه. {chart_note}</div>
         {f'<p class="src">{flat_note}</p>' if flat_note else ''}
     <table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
@@ -1522,7 +1536,12 @@ h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .chartbox svg{touch-action:pan-y;cursor:grab;display:block;width:100%}
 .chartbox.live svg{cursor:grab}
 .chartbox svg:active{cursor:grabbing}
+.rngi{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 .ranges{display:flex;gap:6px;margin-bottom:8px}
+.ranges label{flex:1 1 0;text-align:center;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;cursor:pointer}
+.chartbox .cv{display:none}
+#rng-1m:checked ~ .cv-1m,#rng-3m:checked ~ .cv-3m,#rng-1y:checked ~ .cv-1y,#rng-all:checked ~ .cv-all{display:block}
+#rng-1m:checked ~ .ranges label[for="rng-1m"],#rng-3m:checked ~ .ranges label[for="rng-3m"],#rng-1y:checked ~ .ranges label[for="rng-1y"],#rng-all:checked ~ .ranges label[for="rng-all"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .ranges button{flex:1 1 0;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;font-family:inherit;cursor:pointer}
 .ranges button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .malegend{font-size:12px;color:var(--muted);margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap}
@@ -1904,6 +1923,10 @@ def main():
             skipped.append(tk or sym)
             continue
         page, tick = stock_page(D, sym)
+        # الفحص على اللي القارئ بيشوفه: أربع أزرار مدى وأربع شارتات في كل صفحة.
+        assert page.count('data-cv="') == 4, f"{tick}: عدد الشارتات مش ٤"
+        assert page.count('for="rng-') == 4, f"{tick}: عدد أزرار المدى مش ٤"
+        assert 'id="rng-1y" checked' in page, f"{tick}: مفيش مدى افتراضي"
         with open(os.path.join(ROOT, "stock", f"{tick}.html"), "w", encoding="utf-8") as f:
             f.write(page)
         built.add(tick)
