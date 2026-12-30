@@ -292,7 +292,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     fetch("names.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     fetch("prices.json?t="+Date.now()).then(r=>r.json()).catch(()=>null),
     session?loadLedger(session):Promise.resolve(null),
-    session?loadCorrection(session):Promise.resolve(null)
+    session?loadCorrection(session):Promise.resolve(null),
+    loadGaps()
   ]);
 }).then(async ([sig,names,market,led,corr])=>{
   if(led&&!Array.isArray(led.signals)) led.signals=[];
@@ -576,9 +577,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
 
-  /* الأيام اللي مفيش فيها جلسة خالص: السجل بيكتبها في مصفوفة لوحدها،
-     وبتتعرض لوحدها كمان — مش بتدخل أي عدّ ولا متوسط ولا سلسلة فوق.
-     لو المصفوفة مش موجودة، مفيش حاجة بتتعرض والصفحة زي ما هي. */
+  /* الأيام اللي مفيش فيها جلسة خالص: ملف واحد باسم ثابت — ledger/gaps.json.
+     مش بنلف على السجل ولا بنخمّن تواريخ. لو الملف مش موجود، مفيش حاجة بتتعرض. */
   function gapDayReason(e){
     const r=(e.reason!==undefined?e.reason:(e.why!==undefined?e.why:(e.note!==undefined?e.note:(e.evidence!==undefined?e.evidence:e.detail))));
     if(r==null) return "";
@@ -586,25 +586,28 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     if(typeof r==="object") return String(r.text||r.summary||r.message||r.note||"");
     return String(r);
   }
-  const gapDays=(function(){
-    const out=[];
-    Object.keys(led||{}).forEach(function(k){
-      if(k==="signals") return;
-      const v=led[k];
-      if(!Array.isArray(v)) return;
-      v.forEach(function(e){
-        if(e&&typeof e==="object"&&String(e.state||"").toLowerCase()==="no_session") out.push(e);
-      });
-    });
-    return out.map(function(e){
-      const d=String(e.session||e.date||e.session_date||e.day||"").slice(0,10);
+  let gapDays="";
+  function gapBlocks(list){
+    return (list||[]).filter(function(e){
+      return e&&typeof e==="object"&&String(e.state||"").toLowerCase()==="no_session";
+    }).map(function(e){
+      const d=String(e.date||e.session||"").slice(0,10);
       const why=gapDayReason(e);
       return '<div class="gapday">'
         +'<div class="gdt">مفيش جلسة في <span class="ltr">'+(d?iso(day(d)):"—")+'</span></div>'
         +'<div class="gwhy">اليوم ده مش جلسة في السجل: مفيش له صف، ومش داخل في أي عدّ ولا متوسط ولا سلسلة في الصفحة دي.'
         +(why?(' السبب من الملف: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
     }).join("");
-  })();
+  }
+  async function loadGaps(){
+    try{
+      const r=await fetch("ledger/gaps.json?t="+Date.now(),{cache:"no-store"});
+      if(!r.ok){ gapDays=""; return; }
+      const j=await r.json();
+      const list=Array.isArray(j)?j:((j&&Array.isArray(j.gaps))?j.gaps:[]);
+      gapDays=gapBlocks(list);
+    }catch(e){ gapDays=""; }
+  }
   const gapRow=(led.gap&&typeof led.gap==="object")
     ? '<div class="row"><div class="rname">جلسة '+iso(day(led.session))+'</div><div class="rmeta">السوق اتداول فيها</div><div class="hap open">الجلسة دي موجودة في السجل، والمصدر ما نزّلش أسعارها. بنسجّلها فجوة — مش بنملا الرقم ومش بنشيل اليوم من السجل.</div></div>'
     : '';
