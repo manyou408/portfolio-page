@@ -92,6 +92,10 @@ def n0(v):
     return f"{v:,.0f}"
 
 
+def arrow(p):
+    return "▲" if p > 0 else ("▼" if p < 0 else "＝")
+
+
 def pct(v, sign=True):
     if v is None:
         return "—"
@@ -173,6 +177,37 @@ class Data:
         return sessions, allsig
 
     # ---------- السلسلة الزمنية ----------
+    def long_history(self, sym):
+        """إغلاقات السهم من أطول مصدر عندنا: ملف السهم لو نزل، وإلا history.json.
+        بيرجع ([(date, close)], source) — والمصدر بيتكتب على الصفحة عشان القارئ يعرف."""
+        tick = str((self.names.get(sym) or {}).get("ticker") or sym.replace(".CA", ""))
+        for cand in (os.path.join(ROOT, "history", f"{tick}.json"),
+                     os.path.join(ROOT, "history", f"{sym}.json")):
+            if not os.path.exists(cand):
+                continue
+            try:
+                raw = load(os.path.relpath(cand, ROOT))
+            except Exception:
+                continue
+            dates = raw.get("dates") or raw.get("date") or []
+            closes = raw.get("closes") or raw.get("close") or raw.get("prices") or []
+            pairs = []
+            if isinstance(dates, list) and isinstance(closes, list):
+                for d, c in zip(dates, closes):
+                    if isinstance(c, (int, float)) and c > 0:
+                        pairs.append((str(d)[:10], float(c)))
+            elif isinstance(raw, list):
+                for row in raw:
+                    if isinstance(row, (list, tuple)) and len(row) >= 2 and isinstance(row[1], (int, float)) and row[1] > 0:
+                        pairs.append((str(row[0])[:10], float(row[1])))
+            if len(pairs) >= 30:
+                return sorted(dict(pairs).items()), f"history/{tick}.json"
+        dates = self.hist.get("dates") or []
+        closes = (self.hist.get("symbols") or {}).get(sym) or []
+        pairs = [(str(d)[:10], float(c)) for d, c in zip(dates, closes)
+                 if isinstance(c, (int, float)) and c > 0]
+        return sorted(dict(pairs).items()), "history.json"
+
     def series(self, sym):
         """[(date, close)] من history.json + أسعار الجلسات من السجل، مرتبة، بلا تكرار."""
         out = {}
@@ -290,35 +325,139 @@ def index_ret_pct(idx_series, end_iso, days):
     return (last_c / base[1] - 1) * 100
 
 
-def svg_chart(series, w=360, h=140, sessions=120, label=""):
-    """شارت SVG ثابت: بيتكتب في الـHTML، مش بيترسم بالجافاسكريبت."""
-    pts = series[-sessions:]
-    if len(pts) < 2:
+
+def _cal_index(D):
+    """تقويم الجلسات اللي عندنا: تواريخ إغلاقات المؤشر، مرتبة."""
+    dates = [str(d)[:10] for d in ((D.idx or {}).get("dates") or [])]
+    return sorted(set(dates))
+
+
+def split_segments(series, calendar, max_gap_days=7):
+    """بيقسّم السلسلة لخطوط متصلة. الخط بيتقطع لو:
+       - بين نقطتين جلسة موجودة في تقويمنا والسهم مالوش فيها إغلاق (فجوة حقيقية)، أو
+       - الفرق بين تاريخين أكبر من max_gap_days (السلسلة نفسها فيها وقفة).
+       القاعدة: خط مستقيم بيعبر شهر ناقص بيقول إن السهم ما اتحركش، وده كذب."""
+    if not series:
+        return [], 0
+    cal = set(calendar or [])
+    cal_sorted = sorted(cal)
+    pos = {d: i for i, d in enumerate(cal_sorted)}
+    segs, cur, missing = [], [series[0]], 0
+    for (d0, c0), (d1, c1) in zip(series, series[1:]):
+        brk = _gap_days(d0, d1) > max_gap_days
+        if not brk and d0 in pos and d1 in pos:
+            between = pos[d1] - pos[d0] - 1
+            if between > 0:
+                brk = True
+                missing += between
+        if brk:
+            segs.append(cur)
+            cur = [(d1, c1)]
+        else:
+            cur.append((d1, c1))
+    segs.append(cur)
+    return [s for s in segs if s], missing
+
+
+
+def cmp_cells(rel):
+    """خلايا المقارنة: السهم، المؤشر، والفرق — كل واحد بلونه وإشارته. لو مش ممكن نحسبها، شرطة."""
+    if not rel:
+        return '<td class="num">—</td><td class="num">—</td><td class="num">—</td>'
+    def cell(v):
+        cls = "up" if v > 0 else ("down" if v < 0 else "")
+        return f'<td class="num {cls}">{arrow(v)} {pct(v)}</td>'
+    return cell(rel["stock"]) + cell(rel["index"]) + cell(rel["diff"])
+
+
+def moving_average(series, window):
+    """متوسط متحرك بسيط: (date, avg) — بيبدأ لما يكتمل عدد الجلسات."""
+    out = []
+    vals = [c for _, c in series]
+    run = 0.0
+    for i, (d, c) in enumerate(series):
+        run += c
+        if i >= window:
+            run -= vals[i - window]
+        if i >= window - 1:
+            out.append((d, run / window))
+    return out
+
+
+def align_pair(series, other):
+    """أقرب قيمة لكل تاريخ في السلسلة الأولى من السلسلة التانية (بالجلسات المشتركة)."""
+    m = {d: c for d, c in other}
+    common = [(d, c, m[d]) for d, c in series if d in m]
+    return common
+
+
+def rel_performance(series, index_series, sessions):
+    """أداء السهم مقابل المؤشر على نفس النافذة، ومن نفس الجلسات المشتركة."""
+    if len(series) < 2 or not index_series:
+        return None
+    tail = series[-sessions:] if sessions else series
+    common = align_pair(tail, index_series)
+    if len(common) < 2:
+        return None
+    d0, s0, i0 = common[0]
+    d1, s1, i1 = common[-1]
+    if not (s0 and i0):
+        return None
+    stock_ret = (s1 / s0 - 1) * 100
+    index_ret = (i1 / i0 - 1) * 100
+    return {"from": d0, "to": d1, "sessions": len(common),
+            "stock": stock_ret, "index": index_ret, "diff": stock_ret - index_ret}
+
+
+def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None):
+    """شارت SVG ثابت: بيتكتب في الـHTML، مش بيترسم بالجافاسكريبت.
+    لو المقاطع اتقطعت (فجوة في البيانات) كل مقطع بيتعرض لوحده، فمفيش خط بيعبر شهر ناقص."""
+    if segments is None:
+        pts = series[-sessions:] if sessions else list(series)
+        segments = [pts] if pts else []
+    segments = [s for s in segments if s]
+    flat = [p for seg in segments for p in seg]
+    if len(flat) < 2:
         return ""
-    vals = [c for _, c in pts]
+    vals = [c for _, c in flat]
     lo, hi = min(vals), max(vals)
     if hi <= lo:
         hi = lo + 1
     pad_l, pad_r, pad_t, pad_b = 6, 6, 10, 20
     iw, ih = w - pad_l - pad_r, h - pad_t - pad_b
-    n = len(pts) - 1
-    xy = []
-    for i, (_, c) in enumerate(pts):
-        x = pad_l + iw * i / n
-        y = pad_t + ih * (1 - (c - lo) / (hi - lo))
-        xy.append((x, y))
-    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in xy)
-    area = f"{pad_l},{pad_t+ih} " + line + f" {pad_l+iw},{pad_t+ih}"
+    n = len(flat) - 1
+    pos = {p: i for i, p in enumerate(flat)}
+    x_of = lambda p: pad_l + iw * pos[p] / n
+    y_of = lambda c: pad_t + ih * (1 - (c - lo) / (hi - lo))
     up = vals[-1] >= vals[0]
-    col = "#3ecf8e" if up else "#ff6b6b"
-    first_d, last_d = pts[0][0], pts[-1][0]
+    col = "#0a7d32" if up else "#c0261f"
+    polylines = []
+    for seg in segments:
+        pts_s = " ".join(f"{x_of(p):.1f},{y_of(p[1]):.1f}" for p in seg)
+        polylines.append(f'<polyline points="{pts_s}" fill="none" stroke="{col}" stroke-width="2" '
+                         f'stroke-linejoin="round" stroke-linecap="round"/>')
+    first_d, last_d = flat[0][0], flat[-1][0]
     aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} جنيه"
+    last_y = y_of(flat[-1][1])
+    mid_y = pad_t + ih / 2
+    overlay_svg = []
+    pos_all = {d: i for i, (d, _) in enumerate(flat)}
+    for o in (overlays or []):
+        pts = [(pos_all[d], c) for d, c in o["points"] if d in pos_all]
+        if len(pts) < 2:
+            continue
+        s = " ".join(f"{pad_l + iw * i / n:.1f},{y_of(c):.1f}" for i, c in pts)
+        overlay_svg.append(f'<polyline points="{s}" fill="none" stroke="{o["colour"]}" stroke-width="1.5" '
+                           f'stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/>')
     return (
         f'<svg class="chart" viewBox="0 0 {w} {h}" width="100%" height="{h}" role="img" '
         f'aria-label="{esc(aria)}" preserveAspectRatio="none">'
-        f'<polygon points="{area}" fill="{col}" opacity="0.10"/>'
-        f'<polyline points="{line}" fill="none" stroke="{col}" stroke-width="2" '
-        f'stroke-linejoin="round" stroke-linecap="round"/>'
+        f'<line x1="{pad_l}" y1="{mid_y:.1f}" x2="{pad_l+iw}" y2="{mid_y:.1f}" stroke="#e2dbcd" stroke-width="1"/>'
+        + "".join(polylines) +
+        f'<line x1="{pad_l}" y1="{last_y:.1f}" x2="{pad_l+iw}" y2="{last_y:.1f}" '
+        f'stroke="{col}" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>'
+        f'<circle cx="{x_of(flat[-1]):.1f}" cy="{last_y:.1f}" r="3.4" fill="{col}"/>'
+        + "".join(overlay_svg) +
         f"</svg>"
     )
 
@@ -337,6 +476,12 @@ def _font(size, bold=False):
     from PIL import ImageFont
     name = "IBMPlexSansArabic-Bold.ttf" if bold else "IBMPlexSansArabic-Regular.ttf"
     return ImageFont.truetype(os.path.join(ROOT, "fonts", name), size)
+
+
+# تاريخ إصدار القالب — بيتزود بالإيد لما الشكل أو القالب يتغيّر، وعمره ما بيتغيّر
+# مع بناء بيانات عادي. الـlastmod لكل صفحة = الأحدث من (تاريخ محتواها) و(التاريخ ده)،
+# فالريديزاين بيبعت إشارة واحدة لكل الموقع، وبناء البيانات اليومي مابيكدبش على جوجل.
+TEMPLATE_DATE = "2026-12-30"
 
 
 EN_BRAND = "Radar El Borsa"   # الاسم الإنجليزي للبراند. مش "EGX Radar" — ده اسم حد تاني.
@@ -587,13 +732,38 @@ def stock_page(D, sym):
     last_sig = sigs[-1] if sigs else None
     closed = [s for s in sigs if (s.get("outcome") or {}).get("state") == "closed"]
 
-    title = f"سعر سهم {name} ({tick}) اليوم | رادار البورصة"
+    # مفيش «اليوم» في العنوان: الرقم آخر إغلاق عندنا، وممكن يكون جلسة قديمة.
+    title = f"سعر سهم {name} ({tick}) — آخر إغلاق وتحليله | رادار البورصة"
     if price is not None:
-        desc = (f"سعر سهم {name} ({tick}) اليوم {n2(price)} جنيه، والتغيّر {pct(chg_pct)} عن آخر إغلاق. "
+        desc = (f"سعر سهم {name} ({tick}) — آخر إغلاق عندنا {n2(price)} جنيه، والتغيّر {pct(chg_pct)} عن آخر إغلاق. "
                 f"آخر إشارة منشورة على السهم بتاريخها ونتيجتها، ومعلومات عن القطاع والتداول.")
     else:
         desc = f"سعر سهم {name} ({tick}) في البورصة المصرية، وآخر إشارة منشورة على السهم ونتيجتها."
 
+    # السلسلة الطويلة: ملف السهم لو نزل (خمس سنين)، وإلا history.json.
+    long_series, hist_source = D.long_history(sym)
+    merged = dict(long_series)
+    for d, c in series:                     # السجل والأسعار دول أحدث حاجة عندنا دايمًا
+        merged[d] = c
+    chart_series = sorted(merged.items())
+    calendar = _cal_index(D)
+    chart_segments, chart_missing = split_segments(chart_series, calendar)
+    chart_sessions = len(chart_series)
+    ma50 = moving_average(chart_series, 50)
+    ma200 = moving_average(chart_series, 200)
+    idx_series = [(str(d)[:10], float(c)) for d, c in zip((D.idx or {}).get("dates") or [],
+                                                          (D.idx or {}).get("closes") or [])
+                  if isinstance(c, (int, float))]
+    rel_1y = rel_performance(chart_series, idx_series, 250)
+    rel_3m = rel_performance(chart_series, idx_series, 63)
+    chart_overlays = [{"points": ma50, "colour": "#8a6d1f"}, {"points": ma200, "colour": "#5b5b8a"}]
+    chart_note = ""
+    if chart_missing:
+        share = chart_missing / max(1, chart_sessions + chart_missing)
+        chart_note = (f"ناقص {n0(chart_missing)} جلسة في الملف، والخط بيتقطع عندها بدل ما يعدي عليها."
+                      if share < 0.05 else
+                      f"الملف ناقص فيه {n0(chart_missing)} جلسة من أصل {n0(chart_sessions + chart_missing)} — "
+                      f"الخط مقطوع في أماكن كتير، فمتقراهوش كسلسلة متصلة.")
     series_json = json.dumps({"dates": [d for d, _ in series], "closes": [c for _, c in series]},
                              ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
@@ -640,19 +810,23 @@ def stock_page(D, sym):
         out.append(f"""<section class="card">
   <h2>آخر إغلاق عندنا — جلسة {esc(ar_date(price_date))}</h2>
   <div class="pricerow">
-    <div class="big"><span class="num">{n2(price)}</span> <span class="cur">جنيه</span></div>
+    <div class="big {cls}"><span class="num">{n2(price)}</span> <span class="cur">جنيه</span></div>
     {chg_html}
   </div>
   <p class="src">{price_note}</p>
-  <div class="chartbox" data-chart="series-{esc(tick)}">
-    <div class="ranges" role="group" aria-label="مدى الشارت">
-      <button type="button" data-range="1m">شهر</button>
-      <button type="button" data-range="3m">٣ شهور</button>
-      <button type="button" data-range="1y">سنة</button>
-      <button type="button" data-range="all">الكل</button>
-    </div>
-    {svg_chart(series, label=name)}
-    <div class="readout">{ar_date(series[-120:][0][0])} ← {ar_date(series[-1][0])} · {len(series[-120:])} جلسة · بين {n2(min(c for _, c in series[-120:]))} و{n2(max(c for _, c in series[-120:]))} جنيه</div>
+  <div class="chartbox">
+    {svg_chart(chart_series, label=name, segments=chart_segments, overlays=chart_overlays)}
+    <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span></div>
+    <div class="readout">{ar_date(chart_series[0][0])} ← {ar_date(chart_series[-1][0])} · {n0(chart_sessions)} جلسة · بين {n2(min(c for _, c in chart_series))} و{n2(max(c for _, c in chart_series))} جنيه · آخر إغلاق <b>{n2(chart_series[-1][1])}</b></div>
+        <div class="hintbar">الشارت من {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه. {chart_note}</div>
+    <table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
+      <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
+      <tbody>
+        <tr><td>٣ شهور</td>{cmp_cells(rel_3m)}</tr>
+        <tr><td>سنة</td>{cmp_cells(rel_1y)}</tr>
+      </tbody>
+    </table>
+    <p class="hintbar">المتوسطات: متوسط إغلاق آخر ٥٠ وآخر ٢٠٠ جلسة على نفس السلسلة. المقارنة: نفس الجلسات المشتركة بين السهم والمؤشر، مش تاريخين مختلفين.</p>
     <p class="hintbar">اسحب الشارت بإصبعك أو بالماوس، وقرّب بإصبعين أو بعجلة الماوس.</p>
   </div>
   <p class="src">الشارت من إغلاقات الجلسات اللي في الملفات (آخر جلسة {ar_date(series[-1][0])}). الأخبار والأرقام بتتأخر جلسة أو أكتر، وده مكتوب في السجل.</p>
@@ -1026,17 +1200,50 @@ def hub_page(D, built):
         rows.append(f"<tr data-ar='{esc(name)}' data-en='{esc(nm.get('en') or '')}' data-tk='{esc(tick)}'><td>{nm_html}</td><td class='num'>{esc(tick)}</td>"
                     f"<td class='num'>{price}</td><td class='num {cls}'>{chg}</td>"
                     f"<td class='small'>{esc(date_s)}</td></tr>")
+    # اتساع السوق وأداء القطاعات — من نفس ملف الأسعار اللي الجدول بيقرا منه
+    priced = [(s, D.price_block(s)) for s in order]
+    priced = [(s, pb) for s, pb in priced if pb]
+    up_n = sum(1 for _, pb in priced if (pb.get("pct") or 0) > 0)
+    dn_n = sum(1 for _, pb in priced if (pb.get("pct") or 0) < 0)
+    flat_n = len(priced) - up_n - dn_n
+    breadth = (f'<div class="breadth"><span class="up"><span class="ar">▲</span> {n0(up_n)} طالع</span>'
+               f'<span class="down"><span class="ar">▼</span> {n0(dn_n)} نازل</span>'
+               f'<span>= {n0(flat_n)} ثابت</span><span>من {n0(len(priced))} سهم عندهم سعر</span></div>')
+    sec_rows = []
+    for sec in sorted({(D.names[s] or {}).get("sector") for s in order if (D.names[s] or {}).get("sector")}):
+        members = [pb for s, pb in priced if (D.names[s] or {}).get("sector") == sec]
+        if not members:
+            continue
+        avg = sum((pb.get("pct") or 0) for pb in members) / len(members)
+        su = sum(1 for pb in members if (pb.get("pct") or 0) > 0)
+        sd = sum(1 for pb in members if (pb.get("pct") or 0) < 0)
+        cls = "up" if avg > 0 else ("down" if avg < 0 else "")
+        slug = SECTOR_SLUG.get(sec, "other")
+        sec_rows.append(f'<tr><td><a href="sector/{slug}.html">{esc(sector_label(sec))}</a></td>'
+                        f'<td class="num">{n0(len(members))}</td>'
+                        f'<td class="num up">{n0(su)}</td><td class="num down">{n0(sd)}</td>'
+                        f'<td class="num {cls}">{arrow(avg)} {pct(avg)}</td></tr>')
+    sec_rows.sort(key=lambda r: 0)
+    sector_note = ('<p class="src">متوسط القطاع = متوسط تغيّر أعضائه اللي عندهم سعر في نفس الجلسة، '
+                   'مش مرجّح بحجم ولا قيمة. السهم اللي مالوش سعر النهاردة مش داخل في المتوسط.</p>')
+    sector_table = ('<table class="t"><caption>القطاعات — متوسط حركة أعضائها في نفس الجلسة</caption>'
+                    '<thead><tr><th>القطاع</th><th>أسهم</th><th>طالعة</th><th>نازلة</th><th>متوسط الحركة</th></tr></thead>'
+                    f'<tbody>{"".join(sec_rows)}</tbody></table>')
+
     # الرقم لازم يطابق اللي في الجدول: القايمة كلها، والصفحات اللي ليها صفحة سعر.
     total = len(order)
     priced = [s for s in order if D.price_block(s)]
     no_page = [display_name(D.names[s].get("ar"), D.names[s].get("en")) for s in order
                if str((D.names[s] or {}).get("ticker") or "") not in built]
-    title = f"أسهم البورصة المصرية — {total} سهم بأسعارها | رادار البورصة"
-    desc = (f"جدول {total} سهم من أسهم البورصة المصرية بآخر سعر وتغيّره، بأسمائها العربية، "
-            f"من إغلاق جلسة {ar_date(D.prices.get('asof'))}. {len(built)} منهم ليهم صفحة سعر خاصة.")
+    # العنوان ما بيعدّش وعود: مفيش رقم فيه. الرقم اللي في العنوان لازم يكون صح في كل جلسة،
+    # والتفصيل (قد إيه شركة، قد إيه ليهم صفحة، قد إيه عندهم سعر) مكانه جسم الصفحة.
+    title = "أسهم البورصة المصرية — الأسعار والتغيّر | رادار البورصة"
+    desc = (f"جدول أسهم البورصة المصرية بآخر سعر وتغيّره، بأسمائها العربية، من إغلاق جلسة "
+            f"{ar_date(D.prices.get('asof'))}: {total} شركة، {len(built)} منهم ليهم صفحة سعر، "
+            f"و{len(priced)} عندهم سعر من الجلسة.")
     ld = breadcrumb_ld([("الرئيسية", SITE), ("كل الأسهم", SITE + "stocks.html")])
     return (head(title, desc, SITE + "stocks.html", ld, css="assets/site.css", depth=0,
-                 og_title=f"أسهم البورصة المصرية — {total} سهم بأسعارها", og_desc=desc,
+                 og_title="أسهم البورصة المصرية — الأسعار والتغيّر", og_desc=desc,
                  og_image=SITE + "share/stocks.png")
             + f"""<nav class="crumbs" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> › <span>كل الأسهم</span></nav>
 <form class="find" action="stocks.html" method="get" role="search">
@@ -1047,6 +1254,9 @@ def hub_page(D, built):
 <h1>أسهم البورصة المصرية</h1>
 <p class="lead">قايمتنا فيها {esc(str(total))} شركة، {esc(str(len(built)))} منهم ليهم صفحة، و{esc(str(len(priced)))} عندهم سعر من جلسة {esc(ar_date(D.prices.get('asof')))}.
 الجدول ده HTML عادي، بيفتح على أي موبايل ضعيف ومن غير جافاسكريبت.</p>
+{breadth}
+{sector_note}
+{sector_table}
 <table class="t wide">
   <caption>{esc(plural(total, 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} — الاسم، الرمز، آخر سعر، التغيّر. {len(built)} منهم ليهم صفحة سعر، والباقي في الجدول بأرقامه من غير صفحة.</caption>
   <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th><th>الجلسة</th></tr></thead>
@@ -1059,6 +1269,41 @@ def hub_page(D, built):
 </ul>
 """
             + foot().replace('href="../', 'href="'))
+
+
+def sector_index(D, members, min_members=3):
+    """مؤشر قطاع متساوي الأوزان، بس من الأعضاء اللي سلسلتهم بتوصل لآخر جلسة عندنا.
+    السهم اللي تاريخه وقف بدري بيخرج من المؤشر وبيتسمّى على الصفحة، بدل ما يوقّف
+    شارت القطاع كله عند آخر تاريخ بتاعه — الشارت اللي بيقف أحد عشر يوم قبل الجلسة
+    بيخلي القارئ يقرا آخر نقطة على إنها مستوى القطاع النهاردة.
+    بيرجع (series, used, dropped, last_date)."""
+    series, dropped = {}, []
+    for sym in members:
+        s, _ = D.long_history(sym)
+        m = dict(s)
+        for d, c in D.series(sym):      # السجل والأسعار: أحدث إغلاق عندنا للسهم
+            m[d] = c
+        if len(m) >= 30:
+            series[sym] = m
+    if not series:
+        return [], 0, [], None
+    # آخر جلسة = آخر جلسة في ملف الأسعار، مش أقصى تاريخ بين الأعضاء.
+    last_date = str(D.prices.get("asof") or "")[:10] or max(max(v) for v in series.values())
+    fresh = {sym: v for sym, v in series.items() if last_date in v}
+    dropped = [sym for sym in series if sym not in fresh]
+    if len(fresh) < min_members:
+        return [], len(fresh), dropped, last_date
+    common = set.intersection(*[set(v) for v in fresh.values()])
+    dates = sorted(common)
+    if len(dates) < 30:
+        return [], len(fresh), dropped, last_date
+    base = {sym: fresh[sym][dates[0]] for sym in fresh}
+    out = []
+    for d in dates:
+        vals = [fresh[sym][d] / base[sym] * 100 for sym in fresh if base[sym]]
+        if vals:
+            out.append((d, sum(vals) / len(vals)))
+    return out, len(fresh), dropped, last_date
 
 
 def sector_page(D, sector, built):
@@ -1078,6 +1323,57 @@ def sector_page(D, sector, built):
         rows.append(f"<tr><td>{nm_html}</td><td class='num'>{esc(tick)}</td>"
                     f"<td class='num'>{price}</td><td class='num {cls}'>{chg}</td></tr>")
     sector_ar = sector_label(sector)
+    # أرقام القطاع نفسه: عدد الأعضاء، متوسط الحركة، أحسن وأوحش سهم، وشارت متساوي الأوزان
+    pbs = [(s, D.price_block(s)) for s in members]
+    pbs = [(s, pb) for s, pb in pbs if pb]
+    up_n = sum(1 for _, pb in pbs if (pb.get("pct") or 0) > 0)
+    dn_n = sum(1 for _, pb in pbs if (pb.get("pct") or 0) < 0)
+    avg = (sum((pb.get("pct") or 0) for _, pb in pbs) / len(pbs)) if pbs else None
+    best = max(pbs, key=lambda x: (x[1].get("pct") or 0), default=None)
+    worst = min(pbs, key=lambda x: (x[1].get("pct") or 0), default=None)
+    sec_series, sec_used, sec_dropped, sec_last = sector_index(D, members)
+    idx_series = [(str(d)[:10], float(c)) for d, c in zip((D.idx or {}).get("dates") or [],
+                                                          (D.idx or {}).get("closes") or [])
+                  if isinstance(c, (int, float))]
+    sec_rel = rel_performance(sec_series, idx_series, 250) if sec_series else None
+    cls_avg = "up" if (avg or 0) > 0 else ("down" if (avg or 0) < 0 else "")
+
+    def name_of(sym):
+        nm = D.names.get(sym) or {}
+        return display_name(nm.get("ar"), nm.get("second_name") or nm.get("en") or sym)
+
+    sec_block = f"""<section class="card">
+  <h2>القطاع في رقم</h2>
+  <div class="pricerow">
+    <div class="big {cls_avg}"><span class="num">{pct(avg) if avg is not None else "—"}</span></div>
+    <div class="chg"><span class="small">متوسط حركة {n0(len(pbs))} سهم في القطاع، جلسة {ar_date(D.prices.get('asof'))}</span></div>
+  </div>
+  <p class="src"><span class="up">▲ {n0(up_n)} طالع</span> · <span class="down">▼ {n0(dn_n)} نازل</span>"""
+    if best and worst:
+        sec_block += (f" · أحسن سهم {esc(name_of(best[0]))} {pct(best[1].get('pct'))}"
+                      f" · أوحش سهم {esc(name_of(worst[0]))} {pct(worst[1].get('pct'))}")
+    sec_block += "</p>"
+    if sec_series:
+        segs, miss = split_segments(sec_series, _cal_index(D))
+        sec_block += (f'<div class="chartbox">{svg_chart(sec_series, label="قطاع " + sector_ar, segments=segs)}</div>'
+                      f'<div class="readout">مؤشر القطاع متساوي الأوزان · {n0(sec_used)} سهم سلسلتهم بتوصل لآخر جلسة عندنا '
+                      f'({ar_date(sec_last)}) · {ar_date(sec_series[0][0])} ← {ar_date(sec_series[-1][0])} · '
+                      f'{n2(sec_series[-1][1])} نقطة (أول جلسة = ١٠٠)</div>')
+        if sec_dropped:
+            sec_block += ('<p class="src">بره المؤشر لأن سلسلته وقفت قبل آخر جلسة: '
+                          + " · ".join(esc(name_of(s)) for s in sec_dropped[:8])
+                          + ("…" if len(sec_dropped) > 8 else "") + '</p>')
+        if sec_rel:
+            sec_block += (f'<table class="t cmp"><caption>القطاع مقابل EGX30 — سنة</caption>'
+                          f'<thead><tr><th>المدة</th><th>القطاع</th><th>EGX30</th><th>الفرق</th></tr></thead>'
+                          f'<tbody><tr><td>سنة</td>{cmp_cells(sec_rel)}</tr></tbody></table>')
+    else:
+        sec_block += (f'<p class="src">مفيش شارت للقطاع: {n0(sec_used)} سهم بس سلسلتهم بتوصل لآخر جلسة عندنا'
+                      + (f' ({ar_date(sec_last)})' if sec_last else '')
+                      + '، وده مش كفاية لمؤشر يعني حاجة. مش بنرسم خط من جلسات مختلفة لكل سهم.</p>')
+    sec_block += "</section>"
+
+    sector_ar = sector_label(sector)
     title = f"أسهم قطاع {sector_ar} في البورصة المصرية — الأسعار والتغيّر | رادار البورصة"
     desc = f"كل أسهم قطاع {sector_ar} في البورصة المصرية بآخر سعر وتغيّره، من إغلاق جلسة {ar_date(D.prices.get('asof'))}."
     ld = breadcrumb_ld([("الرئيسية", SITE), ("كل الأسهم", SITE + "stocks.html"), (sector_ar, f"{SITE}sector/{slug}.html")])
@@ -1088,6 +1384,7 @@ def sector_page(D, sector, built):
 <h1>أسهم قطاع {esc(sector_ar)}</h1>
 <p class="lead">{esc(plural(len(members), 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} في القطاع ده،
 بآخر سعر وتغيّره من إغلاق جلسة {esc(ar_date(D.prices.get('asof')))}.</p>
+{sec_block}
 <table class="t">
   <caption>أسهم قطاع {esc(sector_ar)}</caption>
   <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th></tr></thead>
@@ -1102,7 +1399,7 @@ CSS = """/* site.css — ستايل واحد لصفحات الأسهم والق�
    ورقم واحد كبير في كل قسم. نفس أسماء الكلاسات القديمة — التغيير في الشكل مش في الصفحة. */
 @font-face{font-family:"Noto Naskh Arabic";src:url("../fonts/naskh-400.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Noto Naskh Arabic";src:url("../fonts/naskh-700.woff2") format("woff2");font-weight:700;font-display:swap}
-:root{--bg:#faf8f4;--card:transparent;--ink:#14110d;--muted:#6f6659;--line:#e2dbcd;--good:#0f5132;--bad:#8a1c1c;--accent:#14110d}
+:root{--bg:#faf8f4;--card:transparent;--ink:#14110d;--muted:#6f6659;--line:#e2dbcd;--good:#0a7d32;--bad:#c0261f;--accent:#14110d}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Naskh Arabic",serif;line-height:1.95;font-size:19px}
@@ -1138,6 +1435,10 @@ h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .ranges{display:flex;gap:6px;margin-bottom:8px}
 .ranges button{flex:1 1 0;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;font-family:inherit;cursor:pointer}
 .ranges button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.malegend{font-size:12px;color:var(--muted);margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap}
+.malegend span::before{content:"";display:inline-block;width:14px;height:2px;vertical-align:middle;margin-inline-end:6px;background:currentColor}
+.malegend .ma50{color:#8a6d1f} .malegend .ma200{color:#5b5b8a} .malegend .maclose{color:var(--ink)}
+table.cmp{margin-top:14px}
 .readout{font-size:12.5px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
 .hintbar{font-size:11.5px;color:var(--muted);margin:3px 0 0}
 table.t{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}
@@ -1158,6 +1459,8 @@ table.wide td,table.wide th{font-size:14px}
 .sectors .small{color:var(--muted);font-size:12.5px}
 .foot{max-width:680px;margin:0 auto;padding:18px 18px 48px;color:var(--muted);font-size:13px;line-height:1.9;border-top:1px solid var(--line)}
 .foot a{color:var(--muted)}
+.breadth{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;margin:14px 0 4px}
+.breadth .ar{font-size:11px}
 .find{margin:18px 0 0}
 .find label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
 .findrow{display:flex;gap:8px}
@@ -1413,22 +1716,30 @@ def last_change_date(rel):
 
 
 
-def write_sitemap():
+def write_sitemap(D=None):
     """sitemap.xml — الـlastmod لكل صفحة هو تاريخ آخر تغيير حقيقي ليها، مش رقم ثابت."""
     stock_files = sorted(f for f in os.listdir(os.path.join(ROOT, "stock")) if f.endswith(".html"))
     sector_files = sorted(f for f in os.listdir(os.path.join(ROOT, "sector")) if f.endswith(".html"))
-    urls = [(SITE, "1.0", "index.html"),
-            (SITE + "stocks.html", "0.9", "stocks.html"),
-            (SITE + "record.html", "0.9", "record.html"),
-            (SITE + "learn.html", "0.7", "learn.html")]
-    urls += [(f"{SITE}stock/{f}", "0.8", f"stock/{f}") for f in stock_files]
-    urls += [(f"{SITE}sector/{f}", "0.6", f"sector/{f}") for f in sector_files]
+    # صفحات البيانات بتتغير مع الجلسة، فتاريخها هو تاريخ الجلسة اللي بتتكلم عنها.
+    # الصفحات اللي نصها ثابت (تعلّم والسجل) تاريخها هو تاريخ آخر تغيير حقيقي في الملف،
+    # مش تاريخ البناء — lastmod بيتحرك كل يوم على صفحة ما اتغيرتش بيعلّم جوجل يتجاهله.
+    session_date = str((D.prices.get("asof") if D else "") or "")[:10]
+    urls = [(SITE, "1.0", "index.html", True),
+            (SITE + "stocks.html", "0.9", "stocks.html", True),
+            (SITE + "record.html", "0.9", "record.html", False),
+            (SITE + "record-en.html", "0.8", "record-en.html", False),
+            (SITE + "learn.html", "0.7", "learn.html", False)]
+    urls += [(f"{SITE}stock/{f}", "0.8", f"stock/{f}", True) for f in stock_files]
+    urls += [(f"{SITE}sector/{f}", "0.6", f"sector/{f}", True) for f in sector_files]
     seen, out, dates = set(), [], {}
-    for u, pr, rel in urls:
+    for u, pr, rel, is_data in urls:
         if u in seen:
             continue
+        if not os.path.exists(os.path.join(ROOT, rel)):
+            continue
         seen.add(u)
-        d = last_change_date(rel)
+        own = session_date if (is_data and session_date) else last_change_date(rel)
+        d = max([x for x in (own, TEMPLATE_DATE) if x] or [""]) or None
         if d:
             dates[rel] = d
         out.append(f"  <url><loc>{u}</loc>" + (f"<lastmod>{d}</lastmod>" if d else "") +
@@ -1471,7 +1782,7 @@ def main():
         return
 
     if args.sitemap:
-        write_sitemap()
+        write_sitemap(D)
         return
 
     if args.hubs:

@@ -97,7 +97,7 @@ def disp_name(sym):
         return rec.get("ar") or rec.get("en") or sym.replace(".CA", "")
     return sym.replace(".CA", "")
 def ticker(sym): return sym.replace(".CA", "")
-movers = sorted(PR.items(), key=lambda kv: -abs(kv[1].get("pct") or 0))[:12]
+movers = sorted(PR.items(), key=lambda kv: -abs(kv[1].get("pct") or 0))[:20]
 
 # خطّان بس، مقتطعين على الحروف اللي الموقع بيستخدمها: ٦٧ كيلوبايت الاتنين.
 # مش بنحمّل عائلات تانية؛ اللي مش موجود بيرجع لخط النظام العربي.
@@ -167,6 +167,49 @@ def _watched_links():
         out.append(f'<a href="stock/{html.escape(t)}.html">{html.escape(label)}</a>')
     return " · ".join(out)
 
+
+# ---------- شارت المؤشر: إغلاقات حقيقية، مش رسم بالجافاسكريبت ----------
+def _index_series():
+    closes = idx.get("closes") or []
+    dates = idx.get("dates") or []
+    n = min(len(closes), len(dates))
+    return [(str(dates[i])[:10], float(closes[i])) for i in range(n) if closes[i] is not None]
+
+
+def _svg_index(series, w=360, h=150):
+    if len(series) < 2:
+        return ""
+    vals = [c for _, c in series]
+    lo, hi = min(vals), max(vals)
+    if hi <= lo:
+        hi = lo + 1
+    pl, pr, pt, pb = 4, 4, 8, 8
+    iw, ih = w - pl - pr, h - pt - pb
+    n = len(series) - 1
+    xy = [(pl + iw * i / n, pt + ih * (1 - (c - lo) / (hi - lo))) for i, (_, c) in enumerate(series)]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in xy)
+    area = f"{pl},{pt+ih} " + line + f" {pl+iw},{pt+ih}"
+    up = vals[-1] >= vals[0]
+    col = "#0a7d32" if up else "#c0261f"
+    last_y = xy[-1][1]
+    return (
+        f'<div class="idxchart"><svg class="chart" viewBox="0 0 {w} {h}" width="100%" height="{h}" '
+        f'role="img" aria-label="شارت مؤشر EGX30 من {series[0][0]} لـ {series[-1][0]}" preserveAspectRatio="none">'
+        f'<polygon points="{area}" fill="{col}" opacity="0.12"/>'
+        f'<polyline points="{line}" fill="none" stroke="{col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
+        f'<line x1="{pl}" y1="{last_y:.1f}" x2="{pl+iw}" y2="{last_y:.1f}" stroke="{col}" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>'
+        f'<circle cx="{xy[-1][0]:.1f}" cy="{last_y:.1f}" r="3.4" fill="{col}"/>'
+        f'</svg></div>')
+
+
+IDX_SERIES = _index_series()
+IDX_CHART = _svg_index(IDX_SERIES)
+IDX_FROM = ar_date(IDX_SERIES[0][0]) if IDX_SERIES else ""
+IDX_TO = ar_date(IDX_SERIES[-1][0]) if IDX_SERIES else ""
+IDX_HI = max(c for _, c in IDX_SERIES) if IDX_SERIES else 0
+IDX_LO = min(c for _, c in IDX_SERIES) if IDX_SERIES else 0
+IDX_N = len(IDX_SERIES)
+
 NAV = [("index.html","الرئيسية"),("stocks.html","الأسهم"),("record.html","السجل"),("learn.html","تعلّم")]
 nav = "".join(f'<a href="{h}"{" class=on" if h=="index.html" else ""}>{t}</a>' for h, t in NAV)
 
@@ -210,7 +253,7 @@ PAGE = f"""<!doctype html>
 {fonts_for(None)}
 :root{{
   --bg:#faf8f4; --ink:#14110d; --mut:#6f6659; --line:#e2dbcd;
-  --up:#0f5132; --dn:#8a1c1c; --card:#fffdf9;
+  --up:#0a7d32; --dn:#c0261f; --card:#fffdf9;
 }}
 *{{box-sizing:border-box}}
 html{{-webkit-text-size-adjust:100%}}
@@ -307,6 +350,9 @@ td.num{{text-align:left;font-variant-numeric:tabular-nums}}
 .links{{display:flex;gap:26px;flex-wrap:wrap;font-size:15px}}
 .links a{{text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:2px}}
 .links a:hover{{border-color:var(--ink)}}
+.idxchart{{margin:18px 0 0}}
+.idxchart svg{{display:block;width:100%}}
+.chartcap{{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.8}}
 .find{{margin-top:22px}}
 .findrow{{display:flex;gap:8px;align-items:stretch}}
 .find input{{flex:1;min-width:0;font:inherit;font-size:17px;padding:12px 14px;border:1px solid var(--line);
@@ -352,9 +398,11 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 <section id="today">
   <p class="k">مؤشر EGX30 · جلسة {SESS}</p>
   <div class="hero">
-    <div class="bignum">{bd(n2(LVL))}</div>
+    <div class="bignum {'dn' if CHG<0 else ('up' if CHG>0 else '')}">{bd(n2(LVL))}</div>
     <div class="bigsub"><span class="{'dn' if CHG<0 else ('up' if CHG>0 else '')}"><span class="ar">{arrow(CHG)}</span> {bd(pct(CHG))}</span><br>عن الجلسة اللي قبلها</div>
   </div>
+  {IDX_CHART}
+  <p class="chartcap">مؤشر EGX30 من {IDX_FROM} لـ {IDX_TO} · {bd(str(IDX_N))} جلسة عندنا · أعلى {bd(n2(IDX_HI))} · أدنى {bd(n2(IDX_LO))} · آخر إغلاق <b>{bd(n2(LVL))}</b></p>
   <p class="lead">{MOOD_CAP} في جلسة {SESS}: الأرقام تحت بتقولك مين طلع ومين نزل في {bd(N)} سهم عندنا سعرهم.</p>
   <div class="breadth">
     <span><span class="ar">▲</span> <b>{bd(UP)}</b> طالع</span>
@@ -424,7 +472,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 
 <!-- ٤ · السوق كله: الكثافة هنا -->
 <section id="all">
-  <p class="k">السوق كله · أكبر {bd(12)} حركة في الجلسة</p>
+  <p class="k">السوق كله · أكبر {bd(len(movers))} حركة في الجلسة</p>
   <table>
     <thead><tr><th>السهم</th><th style="text-align:left">آخر سعر</th><th style="text-align:left">التغير</th></tr></thead>
     <tbody>{movers_rows}</tbody>
