@@ -23,6 +23,18 @@ UA = "Mozilla/5.0 (portfolio page)"
 INDEX_SYMBOL = "^CASE30"
 
 
+def _avg_volume(vols, n, min_bars):
+    """متوسط الحجم على آخر n شمعة، من الشموع اللي ليها رقم بس.
+
+    لو عدد الشموع اللي فيها رقم أقل من min_bars، مفيش متوسط: خانة فاضية أصدق
+    من صفر، وأصدق من متوسط مبني على ثلاث شموع بيتقال عليه "متوسط ٣٠ يوم".
+    """
+    window = [float(v) for v in vols[-n:] if v is not None]
+    if len(window) < min_bars:
+        return None, len(window)
+    return int(round(sum(window) / len(window))), len(window)
+
+
 def chart(sym, rng="1y"):
     u = ("https://query1.finance.yahoo.com/v8/finance/chart/"
          + urllib.parse.quote(sym, safe="") + "?interval=1d&range=" + rng)
@@ -82,6 +94,17 @@ def quote(sym):
             row["pct"] = pct
         if v is not None:
             row["volume"] = int(v)
+        # متوسط الحجم اللي صفحة السهم محتاجاه. نفس الشموع اللي جابت السعر،
+        # من غير نداء تاني ومن غير مصدر تاني.
+        vols = [p[2] for p in pts]
+        avg30, bars30 = _avg_volume(vols, 30, 20)
+        avg90, bars90 = _avg_volume(vols, 90, 60)
+        if avg30 is not None:
+            row["vol_avg_30"] = avg30
+            row["vol_bars_30"] = bars30
+        if avg90 is not None:
+            row["vol_avg_90"] = avg90
+            row["vol_bars_90"] = bars90
         return sym, row
     except Exception:
         return sym, None
