@@ -206,12 +206,23 @@ def main():
         index_close["prev_date"] = prev_day
 
     prev = published_asof()
-    if prev == session and "--force" not in sys.argv[1:]:
-        print("مفيش جلسة جديدة: %s هو نفس اللي منشور بالفعل (%d سهم)." % (session, len(session_rows)))
-        return
-    if prev and session < prev and "--force" not in sys.argv[1:]:
-        print("الجلسة اللي وصلت (%s) أقدم من المنشور (%s) — مش بنرجع لورا." % (session, prev))
-        sys.exit(1)
+    if "--force" not in sys.argv[1:]:
+        # بوابة «مفيش جديد»: البناء اللي معملش حاجة لازم يبان إنه معملش حاجة.
+        # قبل كده كان بيطبع سطر وبيخرج بصفر، فشغلتين ورا بعض على ٢٩ ديسمبر
+        # طلعوا أخضر ومكتوبوش حاجة، والجلسة كانت ناقصة من غير ما حد يشوف.
+        if prev and session < prev:
+            print("::error::الجلسة اللي وصلت (%s) أقدم من المنشور (%s) — مش بنرجع لورا." % (session, prev))
+            sys.exit(2)
+        if prev == session:
+            today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=2))).weekday()
+            weekend = today in (4, 5)  # الجمعة والسبت: البورصة مقفولة
+            msg = ("مفيش جلسة أحدث من المنشور: المصدر رجّع %s، والمنشور %s (%d سهم). "
+                   "البناء ده معملش حاجة." % (session, prev, len(session_rows)))
+            if weekend:
+                print("::warning::" + msg + " النهاردة ويكند — ده متوقع.")
+                return
+            print("::error::" + msg + " النهاردة يوم تداول، فالجلسة ناقصة.")
+            sys.exit(2)
 
     out = {
         "schema": 2,
