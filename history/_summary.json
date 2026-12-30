@@ -1,0 +1,11 @@
+{
+ "built_at": "2026-12-30T10:17:38+02:00",
+ "range": "5y",
+ "symbols": 173,
+ "complete": 173,
+ "without_volumes_count": 0,
+ "without_volumes": [],
+ "failed": [],
+ "bars_min": 676,
+ "bars_max": 1210
+}
