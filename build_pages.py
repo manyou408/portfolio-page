@@ -887,6 +887,10 @@ def stock_page(D, sym):
     if series and price_date and str(series[-1][0])[:10] < str(price_date)[:10]:
         price_note += (f" الشارت والتحليل تحت آخر جلسة فيهم {ar_date(series[-1][0])}، "
                        f"فمتقارنهمش بالسعر اللي فوق.")
+    if chart_series and price_date and str(chart_series[-1][0])[:10] > str(price_date)[:10]:
+        price_note += (f" الشارت فيه جلسة أحدث: {ar_date(chart_series[-1][0])} بإغلاق "
+                       f"{n2(chart_series[-1][1])} جنيه — الجلسة دي لسه مش في ملف الأسعار "
+                       f"اللي الرقم اللي فوق جاي منه، فمتحسبهمش رقم واحد.")
     if pb is None:
         why = (D.prices.get("unavailable") or {}).get(sym) or {}
         asof = ar_date(D.prices.get("asof"))
