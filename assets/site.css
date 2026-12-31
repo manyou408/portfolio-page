@@ -102,9 +102,13 @@ table.wide td,table.wide th{font-size:14px}
 .find input{flex:1;min-width:0;font:inherit;font-size:17px;padding:11px 13px;border:1px solid var(--line);border-radius:2px;background:#fffdf9;color:var(--ink)}
 .find button{font:inherit;font-size:15px;padding:0 18px;border:1px solid var(--line);border-radius:2px;background:var(--ink);color:var(--bg);cursor:pointer}
 @media (max-width:430px){
-  .stats dd{font-size:20px}
+  /* على الموبايل مفيش رقم بيتقص: الرقم بيتصغّر شوية والتسمية بتلف سطرين،
+     ومفيش «…» على أي رقم في أي مكان. */
+  .stats dd{font-size:18px;overflow:visible;text-overflow:clip}
+  .stats dt{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25}
+  .stats .when{white-space:normal;overflow:visible;text-overflow:clip}
   .stats2{grid-template-columns:repeat(2,1fr)}
-  .stats2 dd{font-size:18px}
+  .stats2 dd{font-size:17px}
 }
 @media (max-width:420px){
   body{font-size:18px}
