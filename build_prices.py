@@ -153,6 +153,59 @@ def published_asof():
         return None
 
 
+REPORT_DIR = ROOT / "report"
+
+
+def report_rows():
+    """صفوف تقرير البورصة لكل جلسة عندنا: {session: {"rows": {symbol: row}}}.
+
+    الصفحة بتقرا الملف ده عشان أي سهم سلسلته في المصدر التاني ميتيمة — سعر ثابت
+    طول السنة مش سلسلة — ياخد رقم البورصة نفسه للجلسة، بدل ما ياخد رقم من مصدر
+    تاني بتاريخ جديد. مفيش حساب هنا: الملف فيه الصفوف زي ما التقرير طبعها.
+    """
+    out = {}
+    if not REPORT_DIR.is_dir():
+        return out
+    for path in sorted(REPORT_DIR.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        session = str(data.get("session") or path.stem)
+        rows = data.get("rows") or {}
+        if rows:
+            out[session] = {"rows": rows, "source_file_sha256": data.get("source_file_sha256")}
+    return out
+
+
+def report_price(sym, session, reports):
+    """رقم السهم من التقرير للجلسة، لو موجود ومتحقَّق ضد الجلسة اللي قبلها.
+
+    الشرط: صف الجلسة موجود، وصف الجلسة السابقة موجود، والنسبة بينهم في حدود
+    معقولة (±60%). ده مش تقدير — ده فحص إن الصفين بتوع نفس السهم فعلًا.
+    """
+    ticker = str(sym).replace(".CA", "")
+    if session not in reports:
+        return None, "مفيش ملف تقرير للجلسة"
+    row = (reports[session]["rows"] or {}).get(ticker)
+    if not row or not row.get("close"):
+        return None, "التقرير مفيهوش صف للسهم"
+    close = float(row["close"])
+    prevs = [s for s in sorted(reports) if s < session]
+    if not prevs:
+        return None, "مفيش جلسة تقرير سابقة للمقارنة"
+    prev_row = (reports[prevs[-1]]["rows"] or {}).get(ticker)
+    if not prev_row or not prev_row.get("close"):
+        return None, "مفيش صف للسهم في الجلسة السابقة"
+    prev = float(prev_row["close"])
+    if prev <= 0 or abs(close / prev - 1) > 0.60:
+        return None, "الصف مش متسق مع الجلسة السابقة"
+    return {"price": round(close, 2), "prev": round(prev, 2),
+            "change": round(close - prev, 2),
+            "pct": round((close / prev - 1) * 100, 2),
+            "date": session, "source": "exchange_report"}, ""
+
+
 def main():
     syms = json.loads((ROOT / "symbols.json").read_text(encoding="utf-8"))
     prices, missing = {}, []
@@ -184,6 +237,21 @@ def main():
     session = covered[-1]
     session_rows = {s: prices[s] for s in by_date[session]}
     later = {s: prices[s]["date"] for s, v in prices.items() if v["date"] > session}
+
+    # سهم سلسلته في المصدر التاني ميتيمة (سعر ثابت طول السنة) بياخد رقمه من
+    # تقرير البورصة للجلسة نفسها، لو الصف موجود ومتحقَّق ضد الجلسة اللي قبلها.
+    # اللي مفيش له صف بيفضل في unavailable بسببه الحقيقي. وبنطبع العدد، عشان
+    # يبقى واضح كل يوم قد إيه من الأرقام دي مصدرها البورصة مش المصدر التاني.
+    reports = report_rows()
+    from_report = []
+    for sym in list(FLAT):
+        got, why_not = report_price(sym, session, reports)
+        if got:
+            session_rows[sym] = got
+            del FLAT[sym]
+            from_report.append(sym)
+        else:
+            FLAT[sym]["report_fallback"] = why_not
 
     # شرط النشر: إغلاق المؤشر بتاع الجلسة دي بالذات، من ملف في المستودع.
     # مش قراءة لحظية، ومش إغلاق يوم تاني مدموج على الجلسة.
@@ -228,6 +296,7 @@ def main():
         "schema": 2,
         "asof": session,
         "count": len(session_rows),
+        "from_exchange_report": sorted(from_report),
         "prices": session_rows,
         "missing": missing,
         "unavailable": FLAT,
@@ -242,6 +311,8 @@ def main():
         print("مفيش سعر خالص (%d): %s" % (len(FLAT), " · ".join(sorted(FLAT))))
     print("prices.json: %s · %d سهم · %d من غير سعر · %d سهم برّه الجلسة"
           % (out["asof"], len(session_rows), len(missing), len(later)))
+    print("من تقرير البورصة: %d سهم%s"
+          % (len(from_report), (" — " + " · ".join(sorted(from_report))) if from_report else " (مفيش)"))
     if later:
         print("اتأجل للتشغيل الجاي (%d سهم ليهم شمعة أحدث): %s"
               % (len(later), " · ".join("%s %s" % (k, v) for k, v in sorted(later.items()))))
