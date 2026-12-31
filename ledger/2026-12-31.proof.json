@@ -1,0 +1,12 @@
+{
+ "anchored_at": null,
+ "block_heights": [],
+ "file_sha256": "ad6554ea323c40ab0ae27a63361a3ce9f74fe406249f1ed2243202ee3a6258a3",
+ "note": "الملف ده اتختم على الصفحة في 31 ديسمبر 2026، وإثبات التوقيت (.ots) بقى منشور جنبه ومتحقق من بصمة الملف. الطابع ده من الصفحة مش من الوركفلو. الإثبات لسه معلّق لحد ما بلوك بيتكوين يأكده، وبعدها بيتحدّث لـ«مثبت» مع أرقام البلوكات. مفيش رقم بلوك مكتوب قبل ما يكون موجود في الملف.",
+ "note_en": "Stamped on the page on 31 December 2026; the .ots now sits beside this file and is checked against the file's digest. This stamp is page-side, not the workflow's. The attestation is still pending until a Bitcoin block confirms it, and this file is updated to anchored with the block heights once it does. No block height is written before it exists.",
+ "proof_sha256": "d7962372dcd227acda19f391ffb17fd9bfb57c8ef455d0a6615ae57c5557d61f",
+ "session": "2026-12-31",
+ "stamped_at": "2026-12-31T15:40:00Z",
+ "stamper": "page-side (ots v0.7.2), stamped 2026-12-31T15:40:00Z on the published bytes — not the workflow's own stamp",
+ "state": "pending"
+}
