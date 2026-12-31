@@ -1251,10 +1251,15 @@ def track_html(D):
                 f'<li><a href="{esc(x.get("href"))}">{esc(x.get("label"))}</a></li>'
                 for x in (l.get("sources") or []))
             src = f'<div class="src"><p>المصادر</p><ul>{srcs}</ul></div>' if srcs else ""
+            # الدرس يقدر يشاور على حاجة يجربها بنفسه (زي المحاكاة). الرابط بيانات في
+            # track.json مش سطر مزروع في الـHTML، عشان يعيش بعد كل إعادة بناء.
+            ct = l.get("cta") or {}
+            cta = (f'<p class="cta"><a href="{esc(ct.get("href"))}">{esc(ct.get("label"))}</a></p>'
+                   if ct.get("href") and ct.get("label") else "")
             blocks.append(
                 f'<section class="lesson" id="track-{esc(l.get("id"))}">'
                 f'<p class="k">{esc(part.get("label"))} · الدرس {bd(str(n))} من {bd(str(len(lessons)))}</p>'
-                f'<h2>{esc(l.get("title"))}</h2>{body}{key}{call}{src}</section>')
+                f'<h2>{esc(l.get("title"))}</h2>{body}{key}{call}{cta}{src}</section>')
     gaps = tr.get("gaps") or []
     if gaps:
         items = "".join(f"<li>{esc(g)}</li>" for g in gaps)
@@ -1583,6 +1588,7 @@ a:hover{border-bottom-color:var(--ink)}
 .top nav a{color:var(--muted);border:0}
 /* فاصل بين روابط الناف: من غير الفاصل التلاتة بيتقروا جملة واحدة على الموبايل. */
 nav .nsep{color:var(--muted);opacity:.55}
+.cta a{display:inline-block;font-weight:600}
 .crumbs{font-size:13px;color:var(--muted);margin:14px 0 4px;border:0}
 .crumbs a{color:var(--muted);border:0}
 h1{font-size:29px;line-height:1.45;margin:6px 0 10px}
