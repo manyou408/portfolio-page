@@ -97,12 +97,14 @@ def arrow(p):
 
 
 def pct(v, sign=True):
+    # علامة النسبة بتتقلب في النص العربي لو سبناها خام: "-1.50%" بتتقرا "1.50%-".
+    # العزل (LRI/PDI) بيخلي الرقم بعلامته يتقرا من الشمال لليمين زي ما هو.
     if v is None:
         return "—"
     s = f"{abs(v):,.2f}%"
     if not sign:
-        return s
-    return ("+" if v > 0 else ("-" if v < 0 else "")) + s
+        return "\u2066" + s + "\u2069"
+    return "\u2066" + ("+" if v > 0 else ("-" if v < 0 else "")) + s + "\u2069"
 
 
 def ar_date(iso):
@@ -1029,8 +1031,8 @@ def stock_page(D, sym):
         if chg_pct is None:
             chg_html = '<div class="chg"><span class="small">التغيّر مش معروف — مفيش إغلاق سابق للسهم في ملف الأسعار</span></div>'
         else:
-            chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
-                        '<span class="small">(<span dir="ltr">' + ('+' if (change or 0) > 0 else '') + n2(change) + '</span> جنيه)</span></div>')
+            chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span> '
+                        '<span class="small">· <span dir="ltr">' + ('+' if (change or 0) > 0 else '') + n2(change) + '</span> جنيه</span></div>')
         out.append(f"""<noscript><style>.periods{{display:none}}</style></noscript>
 <section class="card quote">
   <div class="pricerow">
@@ -1186,7 +1188,7 @@ def stock_page(D, sym):
                 oo = s.get("outcome") or {}
                 act = {"BUY": "شراء", "SELL": "بيع", "WAIT": "انتظار", "HOLD": "إمساك"}.get(str(s.get("action")).upper(), s.get("action"))
                 if oo.get("state") == "closed":
-                    res = f"{pct(oo.get('return_pct'))} · {ar_date(oo.get('date'))}"
+                    res = f"اتقفلت · {ar_date(oo.get('date'))} · {pct(oo.get('return_pct'))}"
                 elif oo.get("state") == "open":
                     res = "مفتوحة"
                 else:
