@@ -650,6 +650,7 @@ def make_share_images(D, built):
         name = display_name(nm.get("ar"), nm.get("second_name") or nm.get("en") or tk)
         pb = D.price_block(sym)
         series = D.series(sym)
+        cw = currency_word(sym)
         if pb:
             price_txt = n2(pb["price"]) + " " + cw
             pct_txt = pct(pb.get("pct"))
