@@ -737,13 +737,15 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 {('<link rel="stylesheet" href="' + css + '">') if css else ''}
 {extra_ld}
 </head>
-<body>
+<body data-lvl="beginner">
+<script>try{{var v=localStorage.getItem("lvl");if(v==="intermediate")document.body.setAttribute("data-lvl",v);else if(v==="beginner")document.body.setAttribute("data-lvl",v)}}catch(e){{}}</script>
 <header class="top">
   <a class="brand" href="{('../' if depth else '')}index.html">رادار البورصة</a>
   <nav>
     <a href="{('../' if depth else '')}stocks.html">الأسهم</a><span class="nsep" aria-hidden="true">·</span>
     <a href="{('../' if depth else '')}record.html">السجل</a><span class="nsep" aria-hidden="true">·</span>
     <a href="{('../' if depth else '')}index.html#learnCard">تعلّم</a>
+    <span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button></span>
   </nav>
 </header>
 <main>
@@ -876,6 +878,11 @@ def stock_page(D, sym):
     idx_series = [(str(d)[:10], float(c)) for d, c in zip((D.idx or {}).get("dates") or [],
                                                           (D.idx or {}).get("closes") or [])
                   if isinstance(c, (int, float))]
+    _pdata = []
+    for _plbl, _pdays in (("شهر", 30), ("٣ شهور", 91), ("سنة", 365)):
+        _pr = period_row(chart_series, idx_series, _pdays)
+        if _pr:
+            _pdata.append((_plbl, _pdays, _pr))
     rel_1y = rel_performance(chart_series, idx_series, 250)
     rel_3m = rel_performance(chart_series, idx_series, 63)
     chart_overlays = [{"points": ma50, "colour": "#8a6d1f"}, {"points": ma200, "colour": "#5b5b8a"}]
@@ -988,10 +995,7 @@ def stock_page(D, sym):
     # جدول واحد للعائد: نفس النافذة للسهم والمؤشر، وكل صف بيطبع تاريخ البداية
     # اللي اتحسب منه — عشان الرقم يبقى قابل للفحص من غيره.
     _prows = []
-    for _lbl, _days in (("شهر", 30), ("٣ شهور", 91), ("سنة", 365)):
-        _r = period_row(chart_series, idx_series, _days)
-        if not _r:
-            continue
+    for _lbl, _days, _r in _pdata:
         _prows.append(f'<tr><td class="per"><span class="pl">{_lbl}</span>'
                       f'<span class="pf">من {esc(ar_date(_r["from"]))}</span></td>'
                       f'{cmp_cells(_r)}</tr>')
@@ -1001,6 +1005,81 @@ def stock_page(D, sym):
         {''.join(_prows)}
       </tbody>
     </table>"""
+    # ---- شرح المبتدئين: سبع كتل، كل رقم فيها من قيم الصفحة نفسها ----
+    _BEG = {}
+    if price is not None and not no_price:
+        # سهم سعره أقل من جنيه: خانتان عشريتان بتضيّع الفرق، فالمعادلة المطبوعة
+        # ما بتوصلش للنسبة المطبوعة. بنكتب ثلاث خانات تحت الجنيه.
+        _px = lambda v: n2(v) if abs(v) >= 1 else f"{v:.3f}"
+        _chg_txt0 = (n2(change) if abs(change or 0) >= 0.01
+                     else f"{change:.3f}".rstrip("0").rstrip("."))
+        def _b(*paras):
+            return '<div class="beg">' + ''.join(f'<p>{x}</p>' for x in paras) + '</div>'
+        # الإغلاق السابق اللي الصفحة بتحسب عليه التغيّر هو اللي في ملف الأسعار،
+        # مش آخر نقطة في السلسلة: السلسلة ممكن يكون بينها وبين آخر جلسة فجوة.
+        _pv_c = (pb or {}).get("prev")
+        # تاريخ الجلسة السابقة يتقال بس لو آخر نقطتين في السلسلة هما فعلًا
+        # الجلستين. البحث بالرقم بيلاقي إغلاق قديم بنفس القيمة، وده تاريخ غلط.
+        _pv_d = (series[-2][0]
+                 if (len(series) >= 2 and _pv_c is not None
+                     and abs(series[-2][1] - _pv_c) <= 0.005) else None)
+        _BEG["price"] = _b(
+            f"الرقم الكبير أعلاه هو آخر سعر أُغلق عليه السهم. البورصة تفتح، ويتداول السهم ساعات، "
+            f"ثم تُغلق الجلسة، وآخر سعر يتفق عليه البائع والمشتري قبل الإغلاق هو «الإغلاق». "
+            f"فالرقم {n2(price)} {cw} ثابت من جلسة {ar_date(price_date)}، وليس سعرًا يتحرك أمامك الآن.",
+            "ولو بعت بعد ذلك، فسعر البيع هو ما تجده على منصة وسيطك في تلك اللحظة، لا هذا الرقم.")
+        if _pv_c:
+            _BEG["change"] = _b(
+                f"التغيّر يقارن إغلاق الجلسة بإغلاق الجلسة السابقة. الجلسة السابقة "
+                + (f"({ar_date(_pv_d)}) " if _pv_d else "")
+                + f"أغلقت عند {_px(_pv_c)} {cw}، وهذه عند {_px(price)} {cw}، "
+                f"فالفرق {('+' if (change or 0) > 0 else '')}{_chg_txt0} {cw}، أي {pct(chg_pct)}.",
+                f'<span class="eq">{_px(price)} ÷ {_px(_pv_c)} − 1 = {pct(chg_pct)}</span>',
+                "النسبة تُقرأ لا مقدار الجنيهات: تحرك عشرة جنيهات في سهم سعره ١٠٠ جنيه هو ١٠٪، "
+                "والعشرة نفسها في سهم سعره ٢٠ جنيهًا هي ٥٠٪.",
+                "والنسبة السالبة تعني أن الإغلاق أقل من سابقه، لا أن من اشترى السهم خاسر: "
+                "الخسارة تتحقق عند البيع بسعر أقل من سعر الشراء.")
+        if _pdata:
+            _rows_txt = "، ".join(
+                f"{lbl}: من {ar_date(r['from'])} كان العائد {pct(r['stock'])}"
+                for lbl, days, r in _pdata)
+            _BEG["return"] = _b(
+                "العائد يعني: لو اشتريت في التاريخ المكتوب وامتلكت حتى آخر جلسة، فما النسبة "
+                "التي كنت ستحققها؟ وهو حساب على الورق، لا نقود في جيبك حتى تبيع.",
+                f"ولهذا تختلف الأرقام: نقطة البداية تختلف. {_rows_txt}.",
+                "والمدة الأطول ليست ربحًا أكبر بالضرورة؛ هي بداية أبعد فقط.")
+            _mid = _pdata[1] if len(_pdata) > 1 else _pdata[0]
+            _BEG["index"] = _b(
+                "مؤشر EGX30 يقيس حركة أكبر ٣٠ شركة في البورصة، فهو مقياس للسوق كله لا لسهم واحد.",
+                f"في مدة {_mid[0]}، من {ar_date(_mid[2]['from'])} إلى آخر جلسة، تحرك السهم "
+                f"{pct(_mid[2]['stock'])} والمؤشر {pct(_mid[2]['index'])}، فالفارق "
+                f"{pct(_mid[2]['diff'])}.",
+                "الفارق الموجب يعني أن السهم سبق السوق، والسالب يعني أنه تخلف عنه. "
+                "والاثنان محسوبان من تاريخ البداية نفسه المكتوب في الجدول.")
+        if st:
+            _hi_d, _hi_c = st["hi"]
+            _lo_d, _lo_c = st["lo"]
+            _fh = (price / _hi_c - 1) * 100 if _hi_c else None
+            _fl = (price / _lo_c - 1) * 100 if _lo_c else None
+            _BEG["hilo"] = _b(
+                f"أعلى سعر في آخر سنة {n2(_hi_c)} {cw} في {ar_date(_hi_d)}، وأقل سعر "
+                f"{n2(_lo_c)} {cw} في {ar_date(_lo_d)}. والسهم الآن {pct(_fh, sign=False)} "
+                f"عن الأعلى و{pct(_fl, sign=False)} عن الأقل.",
+                "والقرب من الأعلى لا يعني أن السهم غالٍ: قد يرتفع لأن أرباحه ارتفعت، وقد يرتفع "
+                "بلا سبب. الرقم يقيس المسافة، لا القيمة.")
+        _rw = period_window(chart_series, 365)
+        _BEG["ranges"] = _b(
+            "كل شريط أعلاه يعرض العائد نفسه من نقطة بداية مختلفة، والتاريخ المكتوب مع الشريط "
+            f"هو بدايته. الشريط المختار الآن: سنة، ويبدأ من {ar_date(_rw['from']) if _rw else '—'}.",
+            "فإذا بدت الأرقام مختلفة بين شريطين، فالسبب تاريخ البداية لا طريقة الحساب.")
+        _BEG["chart"] = _b(
+            "الخط الأخضر هو إغلاق كل جلسة. والخطان الآخران متوسطان: متوسط آخر ٥٠ جلسة ومتوسط "
+            "آخر ٢٠٠، ووجودهما يبيّن الاتجاه بدل تقلبات الجلسة الواحدة.",
+            "الأعمدة الرمادية حجم التداول، والخط المتقطع آخر إغلاق منشور.",
+            "وإذا انقطع الخط، فالسبب جلسات غير موجودة في ملفنا، ولا نوصل بين نقطتين لا نعرف ما بينهما.")
+    for _k in ("price", "change", "return", "index", "hilo", "ranges", "chart"):
+        _BEG.setdefault(_k, "")
+
     if price is not None:
         cls = "up" if (chg_pct or 0) > 0 else ("down" if (chg_pct or 0) < 0 else "")
         if no_price:
@@ -1011,8 +1090,11 @@ def stock_page(D, sym):
         elif chg_pct is None:
             chg_html = '<div class="chg"><span class="small">التغيّر غير معروف — لا يوجد إغلاق سابق للسهم في ملف الأسعار</span></div>'
         else:
+            # سهم سعره أقل من جنيه: تغيّر أقل من قرش بيتقرب لصفر، والصفر جانب نسبة
+            # غير صفرية يبان تناقض. فبنكتب ثلاث خانات عشرية بدل خانتين.
+            _chg_txt = _chg_txt0
             chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
-                        '<span class="small">(' + ('+' if (change or 0) > 0 else '') + n2(change) + ' ' + cw + ')</span></div>')
+                        '<span class="small">· <span class="num">' + ('+' if (change or 0) > 0 else '') + _chg_txt + '</span> ' + cw + '</span></div>')
         out.append(f"""<section class="card">
   {('<h2>لا يوجد سعر منشور لهذا السهم</h2>' if no_price else '<h2>آخر إغلاق لدينا — جلسة ' + esc(ar_date(price_date)) + '</h2>')}
   <div class="pricerow">
@@ -1020,16 +1102,23 @@ def stock_page(D, sym):
     {chg_html}
   </div>
   <p class="src">{price_note}</p>
+  {_BEG["price"]}
+  {_BEG["change"]}
   <div class="chartbox">
     {''.join(rng_inputs)}
     <div class="ranges" role="group" aria-label="مدى الشارت">{''.join(rng_labels)}</div>
+    {_BEG["ranges"]}
     {chart_svg}
     <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
         <div class="hintbar">الشارت من {esc(hist_source)} — كل ما لدينا لهذا السهم، وليس تاريخه كله. {chart_note}</div>
         {f'<p class="src">{flat_note}</p>' if flat_note else ''}
     {cmp_table}
+    {_BEG["return"]}
+    {_BEG["index"]}
+    {_BEG["hilo"]}
     <p class="hintbar">المتوسطات: متوسط إغلاق آخر ٥٠ وآخر ٢٠٠ جلسة على السلسلة نفسها. والمقارنة: الجلسات المشتركة نفسها بين السهم والمؤشر، لا تاريخان مختلفان.</p>
     <p class="hintbar">اسحب الشارت بإصبعك أو بالفأرة، وقرّب بإصبعين أو بعجلة الفأرة.</p>
+    {_BEG["chart"]}
   </div>
   <p class="src">الشارت من إغلاقات الجلسات الموجودة في الملفات (آخر جلسة {ar_date(series[-1][0])}). الأخبار والأرقام تتأخر جلسة أو أكثر، وذلك مكتوب في السجل.</p>
   <script type="application/json" id="series-{esc(tick)}">{series_json}</script>
@@ -1448,6 +1537,7 @@ def learn_page(D):
   <h2>بعد ما تقرا</h2>
   <p><a href="stocks.html">قايمة الأسهم</a> · <a href="record.html">السجل المفتوح</a> · <a href="index.html">الصفحة الرئيسية</a></p>
 </section>
+<script>(function(){{var b=document.body;function set(v){{b.setAttribute("data-lvl",v);try{{localStorage.setItem("lvl",v)}}catch(e){{}}}}document.querySelectorAll("[data-set-lvl]").forEach(function(el){{el.addEventListener("click",function(){{set(el.getAttribute("data-set-lvl"))}})}})}})();</script>
 <footer>
   رادار البورصة مجاني وبلا إعلانات.<br>
   <b>لا توصية بشراء أو بيع، والقرار قرارك.</b><br>
@@ -1731,6 +1821,19 @@ h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 #rng-1m:checked ~ .ranges label[for="rng-1m"],#rng-3m:checked ~ .ranges label[for="rng-3m"],#rng-1y:checked ~ .ranges label[for="rng-1y"],#rng-all:checked ~ .ranges label[for="rng-all"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .ranges button{flex:1 1 0;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;font-family:inherit;cursor:pointer}
 .ranges button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+/* شرح المبتدئين: يظهر في مستوى «مبتدئ» ويختفي في «متوسط» و«خبير». شرح فقط: لا يغيّر رقمًا ولا ترتيبًا. */
+.beg{display:none}
+body[data-lvl="beginner"] .beg{display:block}
+.beg{margin:14px 0 0;padding:0 14px 0 0;border-right:2px solid var(--line);font-size:15px;line-height:1.95}
+.beg p{margin:0 0 9px}
+.beg p:last-child{margin:0}
+.beg b{font-weight:700}
+.beg .eq{display:block;direction:ltr;text-align:right;font-variant-numeric:tabular-nums;margin:4px 0 9px;color:var(--ink)}
+.lvl{display:inline-flex;gap:2px;margin-inline-start:10px;vertical-align:middle}
+.lvl button{font:inherit;font-size:11.5px;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:2px 6px;cursor:pointer}
+body[data-lvl="beginner"] .lvl button[data-set-lvl="beginner"],
+body[data-lvl="intermediate"] .lvl button[data-set-lvl="intermediate"],
+body[data-lvl="expert"] .lvl button[data-set-lvl="expert"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .malegend{font-size:12px;color:var(--muted);margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap}
 .malegend span::before{content:"";display:inline-block;width:14px;height:2px;vertical-align:middle;margin-inline-end:6px;background:currentColor}
 .malegend .ma50{color:#8a6d1f} .malegend .ma200{color:#5b5b8a} .malegend .maclose{color:var(--ink)}
