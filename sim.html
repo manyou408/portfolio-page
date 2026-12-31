@@ -374,7 +374,7 @@ function chipsHtml(){
 function extraHtml(){
   var c = C();
   return 'منطقة التجميع <span class="n">' + p2(c.low) + ' – ' + p2(c.high) + '</span> ج.م' +
-         '<br>أقصى خسارة إذا بلغ الوقف <span class="n">' + p2(c.entry - c.stop) + '</span> ج.م للسهم';
+         '<br>الخسارة لو خرجت عند الوقف بالظبط <span class="n">' + p2(c.entry - c.stop) + '</span> ج.م للسهم';
 }
 function chartSvg(){
   var c=C(), W=340, H=152, L=60, R=10, T=14, B=14;
