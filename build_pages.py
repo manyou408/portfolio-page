@@ -771,10 +771,6 @@ def stock_page(D, sym):
             change = price - prev_c
             chg_pct = (price / prev_c - 1) * 100
 
-    # السهم اللي في unavailable رقمه مش سعر: ده قيمة واقفة من سنة. الرقم بيتشال
-    # خالص، والسبب هو اللي بيقف مكانه. رقم غلط تحت تاريخ جلسة أسوأ من شرطة.
-    if sym in (D.prices.get("unavailable") or {}):
-        price, price_date, change, chg_pct = None, "", None, None
     r1m, r3m, r1y = ret_pct(series, 30), ret_pct(series, 91), ret_pct(series, 365)
     idx_s = D.index_series()
     i1y = index_ret_pct(idx_s, st["last_date"], 365) if st else None
@@ -923,19 +919,17 @@ def stock_page(D, sym):
         reason = stored or "مفيش إغلاق للسهم في ملف الأسعار الأخير"
         price_note = (f"آخر إغلاق عندنا للسهم من جلسة {ar_date(price_date)}. {reason}، "
                       f"فالرقم فوق أقدم من آخر جلسة عندنا ومش سعر لحظي. مش بنحط رقم مش موجود في الملف.")
-    if sym in (D.prices.get("unavailable") or {}):
-        # مفيش رقم: السبب بيقف في مكان الرقم نفسه، مش في هامش تحت رقم بيبان سعر.
-        _why = (D.prices.get("unavailable") or {}).get(sym) or {}
-        _reason = str(_why.get("reason") or "").strip() or "مفيش إغلاق للسهم في ملف الأسعار الأخير"
-        out.append(f"""<section class="card">
-  <h2>مفيش سعر منشور للسهم ده</h2>
-  <div class="pricerow"><div class="big"><span class="num">—</span></div></div>
-  <p class="src">{esc(_reason)}. مش بنحط رقم مكانه: الرقم الثابت اللي بيتعرض تحت تاريخ
-  جلسة بيبان سعر للسهم وهو مش سعر، والقارئ مش لازم يفرّق بنفسه.</p>
-</section>""")
-    elif price is not None:
+    # السهم اللي في unavailable رقمه مش سعر — ده قيمة واقفة من سنة. بنشيل الرقم
+    # من الكارت ونسيب السبب مكانه، والشارت بيفضل (السلسلة موجودة، هي بس ميتيمة).
+    no_price = sym in (D.prices.get("unavailable") or {})
+    if price is not None:
         cls = "up" if (chg_pct or 0) > 0 else ("down" if (chg_pct or 0) < 0 else "")
-        if chg_pct is None:
+        if no_price:
+            _why = (D.prices.get("unavailable") or {}).get(sym) or {}
+            _reason = str(_why.get("reason") or "").strip() or "مفيش إغلاق للسهم في ملف الأسعار الأخير"
+            chg_html = ('<div class="chg"><span class="small">' + esc(_reason) +
+                        ' — مفيش رقم بيتحط مكانه، لأن رقم ثابت تحت تاريخ جلسة بيبان سعر وهو مش سعر.</span></div>')
+        elif chg_pct is None:
             chg_html = '<div class="chg"><span class="small">التغيّر مش معروف — مفيش إغلاق سابق للسهم في ملف الأسعار</span></div>'
         else:
             chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
@@ -943,7 +937,7 @@ def stock_page(D, sym):
         out.append(f"""<section class="card">
   <h2>آخر إغلاق عندنا — جلسة {esc(ar_date(price_date))}</h2>
   <div class="pricerow">
-    <div class="big {cls}"><span class="num">{n2(price)}</span> <span class="cur">{cw}</span></div>
+    <div class="big {cls}"><span class="num">{'—' if no_price else n2(price)}</span> <span class="cur">{'' if no_price else cw}</span></div>
     {chg_html}
   </div>
   <p class="src">{price_note}</p>
