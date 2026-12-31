@@ -921,7 +921,7 @@ def stock_page(D, sym):
     out = [head(title, desc, url, ld, og_title=og_title, og_desc=og_desc,
                 og_image=f"{SITE}share/{tick}.png")]
     out.append(f"""<nav class="crumbs" aria-label="مسار الصفحة">
-  <a href="../index.html">الرئيسية</a> › <a href="../sector/{sector_slug}.html">{esc(sector_ar)}</a> › <span>{esc(name)}</span>
+  <a href="../index.html">الرئيسية</a><span class="sep">›</span><a href="../sector/{sector_slug}.html">{esc(sector_ar)}</a><span class="sep">›</span><span>{esc(name)}</span>
 </nav>
 <h1>سعر سهم {esc(name)} ({esc(tick)}) في البورصة المصرية</h1>
 """)
