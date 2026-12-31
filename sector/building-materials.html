@@ -22,13 +22,15 @@
 <link rel="stylesheet" href="../assets/site.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type": "ListItem", "position": 1, "name": "الرئيسية", "item": "https://manyou408.github.io/portfolio-page/"},{"@type": "ListItem", "position": 2, "name": "كل الأسهم", "item": "https://manyou408.github.io/portfolio-page/stocks.html"},{"@type": "ListItem", "position": 3, "name": "مواد البناء", "item": "https://manyou408.github.io/portfolio-page/sector/building-materials.html"}]}</script>
 </head>
-<body>
+<body data-lvl="beginner">
+<script>try{var v=localStorage.getItem("lvl");if(v==="intermediate")document.body.setAttribute("data-lvl",v);else if(v==="beginner")document.body.setAttribute("data-lvl",v)}catch(e){}</script>
 <header class="top">
   <a class="brand" href="../index.html">رادار البورصة</a>
   <nav>
     <a href="../stocks.html">الأسهم</a><span class="nsep" aria-hidden="true">·</span>
     <a href="../record.html">السجل</a><span class="nsep" aria-hidden="true">·</span>
     <a href="../index.html#learnCard">تعلّم</a>
+    <span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button></span>
   </nav>
 </header>
 <main>
