@@ -712,7 +712,7 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
   <nav>
     <a href="{('../' if depth else '')}stocks.html">الأسهم</a><span class="nsep" aria-hidden="true">·</span>
     <a href="{('../' if depth else '')}record.html">السجل</a><span class="nsep" aria-hidden="true">·</span>
-    <a href="{('../' if depth else '')}index.html#learnCard">اتعلم</a>
+    <a href="{('../' if depth else '')}index.html#learnCard">تعلّم</a>
   </nav>
 </header>
 <main>
@@ -1679,7 +1679,14 @@ h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .chartbox svg{touch-action:pan-y;cursor:grab;display:block;width:100%}
 .chartbox.live svg{cursor:grab}
 .chartbox svg:active{cursor:grabbing}
-.rngi{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+/* مدى الشارت — أربع أزرار في صف واحد. الراديو نفسه مخفي، واللي بيتشيّك هو اللي بيشغّل الشارت. */
+.rngi{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.ranges{display:flex;flex-wrap:nowrap;gap:6px;margin:0 0 10px}
+.ranges label{flex:1 1 0;min-width:0;text-align:center;border:1px solid var(--line);color:var(--muted);border-radius:3px;padding:7px 2px;font-size:12.5px;line-height:1.25;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-tap-highlight-color:transparent;user-select:none}
+.chartbox .cv{display:none}
+#rng-1m:checked ~ .cv-1m,#rng-3m:checked ~ .cv-3m,#rng-1y:checked ~ .cv-1y,#rng-all:checked ~ .cv-all{display:block}
+#rng-1m:checked ~ .ranges label[for="rng-1m"],#rng-3m:checked ~ .ranges label[for="rng-3m"],#rng-1y:checked ~ .ranges label[for="rng-1y"],#rng-all:checked ~ .ranges label[for="rng-all"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media (max-width:340px){.ranges{gap:4px}.ranges label{font-size:11.5px;padding:6px 1px}}
 .ranges{display:flex;gap:6px;margin-bottom:8px}
 .ranges label{flex:1 1 0;text-align:center;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;cursor:pointer}
 .chartbox .cv{display:none}
