@@ -16,7 +16,8 @@ from signal_size import size_block
 
 def _cli(*args):
     """نفس دالة الكارت اللي الصفحة وقناة تليجرام بيستخدموها. لو node مش موجود البناء بيفشل."""
-    cmd = ["node", os.path.join(ROOT, "signal_card.js"), os.path.join(ROOT, "signals_public.json"), *args]
+    # --site: الصفحة بتطلب كلام الموقع (فصيح). القناة بتنادي نفس الملف من غير العلم ده، فتاخد كلامها زي ما هو.
+    cmd = ["node", os.path.join(ROOT, "signal_card.js"), os.path.join(ROOT, "signals_public.json"), "--site", *args]
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     except FileNotFoundError:
