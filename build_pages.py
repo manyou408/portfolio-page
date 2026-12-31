@@ -1337,6 +1337,8 @@ h2{font-size:23px;line-height:1.5;margin:0 0 10px}
 .callout{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0;background:var(--card);font-size:16.5px;line-height:1.85}
 .callout b{display:block;margin:0 0 4px;font-size:15px}
 .src{font-size:13.5px;color:var(--mut);margin:10px 0 0;line-height:1.9}
+.see{font-size:16px;margin:12px 0 0;line-height:1.9}
+.see a{color:inherit;border-bottom:1px solid var(--line);text-decoration:none}
 .src a{color:var(--mut);border-bottom:1px solid var(--line)}
 .gaps{border-top:1px solid var(--line);margin:26px 0 0;padding-top:16px}
 .gaps ul{margin:8px 0 0;padding-inline-start:22px;font-size:16.5px;line-height:1.9}
@@ -1380,10 +1382,13 @@ def track_html(D):
             srcs = " · ".join(
                 f'<a href="{esc(x.get("href"))}">{esc(x.get("label"))}</a>' for x in (l.get("sources") or []))
             src = f'<p class="src">المصدر: {srcs}</p>' if srcs else ""
+            sees = " · ".join(
+                f'<a href="#{esc(x.get("to"))}">{esc(x.get("text"))}</a>' for x in (l.get("see") or []))
+            see = f'<p class="see">الشرح الكامل في: {sees}</p>' if sees else ""
             blocks.append(
                 f'<section class="lesson" id="track-{esc(l.get("id"))}">'
                 f'<p class="k">{esc(part.get("label"))} · الدرس {bd(str(n))} من {bd(str(len(lessons)))}</p>'
-                f'<h2>{esc(l.get("title"))}</h2>{body}{key}{call}{src}</section>')
+                f'<h2>{esc(l.get("title"))}</h2>{body}{key}{call}{see}{src}</section>')
     gaps = tr.get("gaps") or []
     if gaps:
         items = "".join(f"<li>{esc(g)}</li>" for g in gaps)
