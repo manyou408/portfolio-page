@@ -372,7 +372,15 @@ p{{margin:0 0 14px}}
 .r span{{color:var(--mut)}}
 .r b{{font-family:'Noto Naskh Arabic',serif;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}}
 .dist{{display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;color:var(--mut);margin:0 0 22px}}
-.tier{{margin:0 0 20px}}
+.tier{{display:none;margin:0 0 20px}}
+body[data-lvl="beginner"] .tier.simple{{display:block}}
+body[data-lvl="intermediate"] .tier.mid{{display:block}}
+body[data-lvl="expert"] .tier.pro{{display:block}}
+.lvl{{display:inline-flex;gap:2px;margin-inline-start:10px;vertical-align:middle}}
+.lvl button{{font:inherit;font-size:11.5px;background:none;border:1px solid var(--line);color:var(--mut);border-radius:2px;padding:2px 6px;cursor:pointer}}
+body[data-lvl="beginner"] .lvl button[data-set-lvl="beginner"],
+body[data-lvl="intermediate"] .lvl button[data-set-lvl="intermediate"],
+body[data-lvl="expert"] .lvl button[data-set-lvl="expert"]{{background:var(--ink);border-color:var(--ink);color:var(--bg)}}
 .tier .t{{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif;font-size:12px;font-weight:600;
   color:var(--mut);margin:0 0 6px}}
 .tier p{{margin:0 0 10px;font-size:15.5px;line-height:2}}
@@ -456,11 +464,12 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   .tier p,.size .l{{max-width:60ch}}
 }}
 </style></head>
-<body><div class="wrap">
+<body data-lvl="beginner"><div class="wrap">
+<script>try{{var v=localStorage.getItem("lvl");if(v==="intermediate"||v==="expert"||v==="beginner")document.body.setAttribute("data-lvl",v)}}catch(e){{}}</script>
 
 <header>
   <div class="brand">رادار البورصة<span>البورصة المصرية بلغة تفهمها · مجاني ومن غير إعلانات</span></div>
-  <nav>{nav}</nav>
+  <nav>{nav}<span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span></nav>
 </header>
 
 <!-- ٠ · أول شاشة: تلات أسئلة، ومفيش حاجة بتنافسهم -->
@@ -604,7 +613,8 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   {('<p class="lang"><a href="en/index.html" hreflang="en" lang="en">English</a></p>') if EN_READY else ''}
   <p class="lang"><a href="https://t.me/radarelborsa">قناة تليجرام — نفس الأرقام والنتايج بتوصل هناك كمان</a></p>
 </footer>
-</div></body></html>"""
+</div><script>(function(){{var b=document.body;function set(v){{b.setAttribute("data-lvl",v);try{{localStorage.setItem("lvl",v)}}catch(e){{}}}}document.querySelectorAll("[data-set-lvl]").forEach(function(el){{el.addEventListener("click",function(){{set(el.getAttribute("data-set-lvl"))}})}})}})();</script>
+</body></html>"""
 
 
 # ---------- الفحص: الصفحة الرئيسية وصفحة السهم لازم يقولوا نفس الأرقام ----------
