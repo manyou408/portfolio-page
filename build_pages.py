@@ -1131,9 +1131,9 @@ def stock_page(D, sym):
             for _sg in reversed(sigs):
                 _oc = _sg.get("outcome") or {}
                 _grows.append(f'<tr><td class="num">{esc(str(_sg.get("session") or _sg.get("date") or "")[:10])}</td>'
-                              f'<td>{esc(str(_sg.get("decision") or ""))}</td>'
+                              f'<td>{esc({"BUY": "شراء", "WAIT": "انتظار", "HOLD": "إمساك"}.get(str(_sg.get("action") or ""), "—"))}</td>'
                               f'<td class="num">{n2(_sg.get("price")) if _sg.get("price") else "—"}</td>'
-                              f'<td>{esc(str(_oc.get("state") or ""))}</td></tr>')
+                              f'<td>{esc({"open": "مفتوحة", "closed": "مغلقة"}.get(str(_oc.get("state") or ""), "—"))}' + (f' {pct(_oc.get("return_pct"))}' if _oc.get("return_pct") is not None else '') + '</td></tr>')
             _EXP["sigs"] = ('<div class="exp"><table class="t"><caption>سجل الإشارات كامل '
                             f'({n0(len(sigs))} إشارة)</caption><thead><tr><th>الجلسة</th>'
                             '<th>القرار</th><th>السعر</th><th>النتيجة</th></tr></thead><tbody>'
