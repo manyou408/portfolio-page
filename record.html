@@ -583,14 +583,35 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       }
       if(st==="withdrawn"){
         /* الجملة تُبنى من الحقول المنظمة (التاريخ، وقت التسجيل، وقت النشر) لا من نص حر داخل ملف مختوم:
-           نص حر في سجل مختوم لا يمكن تصحيحه بعد الختم، فالصياغة تعيش في الصفحة حيث تُصلَح في أي وقت. */
+           نص حر في سجل مختوم لا يمكن تصحيحه بعد الختم، فالصياغة تعيش في الصفحة حيث تُصلَح في أي وقت.
+           ولو الملف فيه كود سبب، الصفحة تقول السبب بكلامها هي: الكود للآلة، والصياغة للصفحة.
+           الكودات مقفولة: أي كود مش في الجدول بيرجع للجملة اللي من غير كود، مش لسطر فاضي. */
+        const CODE_AR={missing_closes:'لأن المصدر أعاد شمعة بلا إغلاق ولا حجم',
+                       refused_report:'لأن تقرير البورصة الرسمي لم يسعّرها',
+                       no_bars:'لأنه لا توجد بيانات للجلسة'};
+        const FB_AR={refused_report:'، ولم يسعّرها تقرير البورصة الرسمي',
+                     missing_closes:'، ولم يصلنا إغلاق ولا حجم من المصدر',
+                     no_bars:'، ولم تصلنا بيانات'};
+        const WD_AR={late_publication:'ثم وصلت البيانات'};
         const t1=gapMoment(e.checked_at);
         const t2=gapMoment(e.withdrawn_at);
         const sameDay=(gapDayKey(e.checked_at)&&gapDayKey(e.withdrawn_at)&&gapDayKey(e.checked_at)===gapDayKey(e.withdrawn_at));
+        /* الوقت بيتولد مع المنطقة الزمنية بتاعته، مش في آخر الجملة لوحده. */
+        const when=t2?((sameDay?'في اليوم نفسه، ':'في ')+t2+' بتوقيت القاهرة'):'';
+        if(e.code&&CODE_AR[e.code]){
+          let l2='جلسة '+(d?iso(day(d)):"—")+': سُجلت فجوة';
+          if(t1) l2+=' في '+t1;
+          l2+=' '+CODE_AR[e.code];
+          if(e.fallback_code&&FB_AR[e.fallback_code]) l2+=FB_AR[e.fallback_code];
+          if(t2){ l2+='، '+(WD_AR[e.withdrawn_code]||'ثم نُشرت')+' '+when+''; l2+='، فبُني الصف ونُشر.'; }
+          else { l2+=' بتوقيت القاهرة.'; }
+          l2+=' والملاحظة مسحوبة، والصف أصبح في السجل.';
+          return '<div class="gapnote"><div class="gnt">'+l2+'</div></div>';
+        }
         let line='جلسة '+(d?iso(day(d)):"—")+': سُجلت فجوة';
         if(t1) line+=' في '+t1;
-        if(t2) line+=(sameDay? '، ونُشرت في اليوم نفسه '+t2 : '، ونُشرت في '+t2);
-        line+=' — بتوقيت القاهرة. والملاحظة مسحوبة، والصف أصبح في السجل.';
+        line+=t2?('، ونُشرت '+when):' بتوقيت القاهرة';
+        line+='. والملاحظة مسحوبة، والصف أصبح في السجل.';
         return '<div class="gapnote"><div class="gnt">'+line+'</div></div>';
       }
       return "";
@@ -962,7 +983,6 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
-
 
 
 
