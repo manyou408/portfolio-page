@@ -35,9 +35,18 @@ def _avg_volume(vols, n, min_bars):
     return int(round(sum(window) / len(window))), len(window)
 
 
+# رموز ياهو اللي اتقفلت والشركة لسه موجودة برمز تاني (ISIN). الرمز اللي بنعرضه
+# بيفضل زي ما هو، اللي بيتغيّر هو اللي بيتطلب من ياهو بس. ORAS اتقفل واتفتح
+# تاني على EGS95001C011.CA — نفس الشركة، نفس الـISIN اللي عندنا في names.json.
+YAHOO_SYMBOL = {
+    "ORAS.CA": "EGS95001C011.CA",
+}
+
+
 def chart(sym, rng="1y"):
+    ysym = YAHOO_SYMBOL.get(sym, sym)
     u = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-         + urllib.parse.quote(sym, safe="") + "?interval=1d&range=" + rng)
+         + urllib.parse.quote(ysym, safe="") + "?interval=1d&range=" + rng)
     r = urllib.request.Request(u, headers={"User-Agent": UA})
     with urllib.request.urlopen(r, timeout=20) as f:
         return json.load(f)["chart"]["result"][0]
@@ -65,7 +74,9 @@ def quote(sym):
         pts = [(t, c, (vol[i] if i < len(vol) else None)) for i, (t, c) in enumerate(zip(ts, cl)) if c is not None]
         if not pts:
             return sym, None
-        if len({round(float(p[1]), 4) for p in pts}) <= 1:
+        # شمعة واحدة بس مش «سلسلة ميتة»: دي إغلاق واحد حقيقي ليوم واحد، وليه رقم.
+        # المرض هو كذا شمعة بنفس القيمة بالظبط — دي حاجة بتتلبس شكل سعر.
+        if len(pts) > 1 and len({round(float(p[1]), 4) for p in pts}) <= 1:
             FLAT[sym] = {
                 "reason": "السعر ثابت في كل شموع السنة — مفيش سلسلة سعر",
                 "value": round(float(pts[-1][1]), 2),
