@@ -127,3 +127,8 @@ table.wide td,table.wide th{font-size:14px}
 #rng-1m:checked ~ .cv-1m,#rng-3m:checked ~ .cv-3m,#rng-1y:checked ~ .cv-1y,#rng-all:checked ~ .cv-all{display:block}
 #rng-1m:checked ~ .ranges label[for="rng-1m"],#rng-3m:checked ~ .ranges label[for="rng-3m"],#rng-1y:checked ~ .ranges label[for="rng-1y"],#rng-all:checked ~ .ranges label[for="rng-all"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 @media (max-width:340px){.ranges{gap:4px}.ranges label{font-size:11.5px;padding:6px 1px}}
+
+/* مسار الصفحة: كل جزء في سطر واحد، والقطع بين الأجزاء بدل ما يقسم اسم القطاع. */
+.crumbs{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;line-height:1.5}
+.crumbs a,.crumbs span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.crumbs .sep{color:var(--muted);opacity:0.7}
