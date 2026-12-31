@@ -939,6 +939,15 @@ def stock_page(D, sym):
                       if share < 0.05 else
                       f"الملف ناقص فيه {n0(chart_missing)} جلسة من أصل {n0(chart_sessions + chart_missing)} — "
                       f"الخط مقطوع في أماكن كتير، فمتقراهوش كسلسلة متصلة.")
+    # المصدر لازم يوصف اللي الشارت اترسم منه فعلًا: الملف الطويل + إغلاقات السجل والأسعار،
+    # وآخر نقطة هي إغلاق الجلسة المنشور، مش جلسة كاملة من سلسلة البورصة.
+    chart_src = (f"الشارت مبني على {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه — "
+                 f"ومضاف عليه إغلاقات الجلسات اللي في السجل وملف الأسعار.")
+    if chart_series and price_date and str(chart_series[-1][0])[:10] == str(price_date)[:10]:
+        chart_src += (f" آخر نقطة فيه هي إغلاق جلسة {ar_date(price_date)} المنشور "
+                      f"({n2(chart_series[-1][1])} جنيه) من ملف الأسعار، مش جلسة كاملة من سلسلة البورصة.")
+    chart_src += f" {chart_note}"
+
 
     ld = breadcrumb_ld([
         ("الرئيسية", SITE),
@@ -1021,7 +1030,7 @@ def stock_page(D, sym):
             chg_html = '<div class="chg"><span class="small">التغيّر مش معروف — مفيش إغلاق سابق للسهم في ملف الأسعار</span></div>'
         else:
             chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
-                        '<span class="small">(' + ('+' if (change or 0) > 0 else '') + n2(change) + ' جنيه)</span></div>')
+                        '<span class="small">(<span dir="ltr">' + ('+' if (change or 0) > 0 else '') + n2(change) + '</span> جنيه)</span></div>')
         out.append(f"""<noscript><style>.periods{{display:none}}</style></noscript>
 <section class="card quote">
   <div class="pricerow">
@@ -1037,7 +1046,7 @@ def stock_page(D, sym):
     <div class="readout">{window_readout(_def_pts)}</div>
     <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span><span class="ma200">متوسط ٢٠٠ جلسة</span><span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
     <p class="hintbar">اسحب الشارت بإصبعك تحرّكه، وقرّب بإصبعين أو بعجلة الماوس. دوس على أي نقطة تشوف تاريخها وسعرها.</p>
-    <p class="hintbar">الشارت من {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه. {chart_note}</p>
+    <p class="hintbar">{chart_src}</p>
     {f'<p class="src">{flat_note}</p>' if flat_note else ''}
   </div>
   <dl class="stats stats2">{stats_more}</dl>
@@ -1482,7 +1491,18 @@ def hub_page(D, built):
             cls = "up" if (pb.get("pct") or 0) > 0 else ("down" if (pb.get("pct") or 0) < 0 else "")
             date_s = ar_date(pb["date"])
         else:
-            price, chg, cls, date_s = "—", "—", "", "—"
+            price, chg, cls = "—", "—", ""
+            _sess = str(D.prices.get("asof") or "")[:10]
+            _nis = (D.prices.get("not_in_session") or {}).get(sym)
+            _una = (D.prices.get("unavailable") or {}).get(sym) or {}
+            if _nis:
+                date_s = "ماتداولش · آخر صف " + ar_date(str(_nis)[:10])
+            elif sym in (D.prices.get("missing") or []):
+                date_s = "مش في تقرير " + ar_date(_sess)
+            elif _una.get("reason"):
+                date_s = "السعر ثابت · مفيش سلسلة"
+            else:
+                date_s = "مفيش سعر في الملف"
         if tick in built:
             nm_html = f'<a href="stock/{tick}.html">{esc(name)}</a>'
         else:
@@ -1509,15 +1529,16 @@ def hub_page(D, built):
         sd = sum(1 for pb in members if (pb.get("pct") or 0) < 0)
         cls = "up" if avg > 0 else ("down" if avg < 0 else "")
         slug = SECTOR_SLUG.get(sec, "other")
+        sec_total = sum(1 for s2 in D.names if (D.names[s2] or {}).get("sector") == sec)
         sec_rows.append(f'<tr><td><a href="sector/{slug}.html">{esc(sector_label(sec))}</a></td>'
-                        f'<td class="num">{n0(len(members))}</td>'
+                        f'<td class="num">{n0(len(members))} من {n0(sec_total)}</td>'
                         f'<td class="num up">{n0(su)}</td><td class="num down">{n0(sd)}</td>'
                         f'<td class="num {cls}">{arrow(avg)} {pct(avg)}</td></tr>')
     sec_rows.sort(key=lambda r: 0)
     sector_note = ('<p class="src">متوسط القطاع = متوسط تغيّر أعضائه اللي عندهم سعر في نفس الجلسة، '
                    'مش مرجّح بحجم ولا قيمة. السهم اللي مالوش سعر النهاردة مش داخل في المتوسط.</p>')
     sector_table = ('<table class="t"><caption>القطاعات — متوسط حركة أعضائها في نفس الجلسة</caption>'
-                    '<thead><tr><th>القطاع</th><th>أسهم</th><th>طالعة</th><th>نازلة</th><th>متوسط الحركة</th></tr></thead>'
+                    '<thead><tr><th>القطاع</th><th>عندهم سعر</th><th>طالعة</th><th>نازلة</th><th>متوسط الحركة</th></tr></thead>'
                     f'<tbody>{"".join(sec_rows)}</tbody></table>')
 
     # الرقم لازم يطابق اللي في الجدول: القايمة كلها، والصفحات اللي ليها صفحة سعر.
@@ -1549,7 +1570,7 @@ def hub_page(D, built):
 {sector_table}
 <table class="t wide">
   <caption>{esc(plural(total, 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} — الاسم، الرمز، آخر سعر، التغيّر. {len(built)} منهم ليهم صفحة سعر، والباقي في الجدول بأرقامه من غير صفحة.</caption>
-  <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th><th>الجلسة</th></tr></thead>
+  <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th><th>الجلسة / السبب</th></tr></thead>
   <tbody>{''.join(rows)}</tbody>
 </table>{FIND_SCRIPT}
 <h2>الأسهم بالقطاع</h2>
@@ -1558,7 +1579,7 @@ def hub_page(D, built):
 {''.join(f'<li><a href="sector/{SECTOR_SLUG.get(sec, "other")}.html">{esc(sector_label(sec))}</a> <span class="small">({sum(1 for s2 in D.names if D.names[s2].get("sector") == sec)} سهم)</span></li>' for sec in sorted({D.names[s].get("sector") for s in D.names if D.names[s].get("sector")}, key=lambda x: sector_label(x)))}
 </ul>
 """
-            + foot().replace('href="../', 'href="'))
+            + foot().replace('href="../', 'href="').replace('src="../', 'src="'))
 
 
 def sector_index(D, members, min_members=3):
@@ -1606,7 +1627,20 @@ def sector_page(D, sector, built):
         tick = nm.get("ticker") or sym.replace(".CA", "")
         name = display_name(nm.get("ar"), nm.get("second_name") or nm.get("en") or tick)
         pb = D.price_block(sym)
-        price = n2(pb["price"]) if pb else "—"
+        if pb:
+            price = n2(pb["price"])
+        else:
+            _nis = (D.prices.get("not_in_session") or {}).get(sym)
+            _una = (D.prices.get("unavailable") or {}).get(sym) or {}
+            if _nis:
+                _why = "ماتداولش · آخر صف " + ar_date(str(_nis)[:10])
+            elif sym in (D.prices.get("missing") or []):
+                _why = "مش في تقرير " + ar_date(str(D.prices.get("asof") or "")[:10])
+            elif _una.get("reason"):
+                _why = "السعر ثابت · مفيش سلسلة"
+            else:
+                _why = "مفيش سعر في الملف"
+            price = f"—<div class='small'>{_why}</div>"
         chg = pct(pb.get("pct")) if pb else "—"
         cls = "up" if pb and (pb.get("pct") or 0) > 0 else ("down" if pb and (pb.get("pct") or 0) < 0 else "")
         nm_html = f'<a href="../stock/{tick}.html">{esc(name)}</a>' if tick in built else esc(name)
