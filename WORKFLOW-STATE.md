@@ -26,3 +26,10 @@ Actions ← build-pages. لو مكتوب **Disabled**، يبقى مفيش حاج
 تتنادى من بره جيت هاب (workflow_dispatch من مؤقت خارجي)، مش تتوكل على cron جيت هاب.
 
 وركفلو مقفول وscheduler متأخر بيبانوا من بره زي بعض بالظبط — وده اللي خلّى الفرق بينهم ياخد ليلة كاملة.
+
+
+## سجل الكوميتات — ٣١ ديسمبر ٢٠٢٦
+
+Commits (2026-12-31, record.html and record-en.html, messages starting 'counts explain their own labels' and 'the closed count is marked provisional') describe changes that are not in them: the web uploader committed the previous blob. The content described is in the commit that follows them. The log is left unrewritten on purpose.
+
+الرفع من صفحة الويب مش طريق كتابة لأي حاجة مهمة: استخدم الـAPI واتحقق من الـblob بنفسك.
