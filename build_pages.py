@@ -1116,8 +1116,9 @@ def stock_page(D, sym):
                           + "".join(_srows) + '</tbody></table></div></details></div>')
         # ٣) الحجم مع عدد الجلسات وراء كل متوسط
         _vrows = []
-        for _lbl, _avg, _n in (("٣٠ جلسة", pb.get("vol_avg_30"), pb.get("vol_bars_30")),
-                               ("٩٠ جلسة", pb.get("vol_avg_90"), pb.get("vol_bars_90"))):
+        _pbd = pb or {}
+        for _lbl, _avg, _n in (("٣٠ جلسة", _pbd.get("vol_avg_30"), _pbd.get("vol_bars_30")),
+                               ("٩٠ جلسة", _pbd.get("vol_avg_90"), _pbd.get("vol_bars_90"))):
             _vrows.append(f'<tr><td>{_lbl}</td><td class="num">{n0(_avg) if _avg else "—"}</td>'
                           f'<td class="num">{n0(_n) if _n else "—"}</td></tr>')
         _EXP["vol"] = ('<div class="exp"><table class="t"><caption>متوسط الحجم وعدد الجلسات '
