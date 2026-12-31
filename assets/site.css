@@ -170,3 +170,4 @@ body[data-lvl="expert"] .exp{display:block}
   body[data-lvl="expert"] .tb-lvl button[data-set-lvl="expert"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
   body{padding-bottom:64px}
 }
+@media (max-width:720px){.lvl{display:none}}
