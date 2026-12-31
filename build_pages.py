@@ -443,7 +443,7 @@ def rel_performance(series, index_series, sessions):
             "stock": stock_ret, "index": index_ret, "diff": stock_ret - index_ret}
 
 
-def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None, nontraded=None):
+def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None, nontraded=None, cur="جنيه"):
     """شارت SVG ثابت: بيتكتب في الـHTML، مش بيترسم بالجافاسكريبت.
     لو المقاطع اتقطعت (فجوة في البيانات) كل مقطع بيتعرض لوحده، فمفيش خط بيعبر شهر ناقص."""
     if segments is None:
@@ -471,7 +471,7 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
         polylines.append(f'<polyline points="{pts_s}" fill="none" stroke="{col}" stroke-width="2" '
                          f'stroke-linejoin="round" stroke-linecap="round"/>')
     first_d, last_d = flat[0][0], flat[-1][0]
-    aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} جنيه"
+    aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} {cur}"
     last_y = y_of(flat[-1][1])
     mid_y = pad_t + ih / 2
     # فترات مفيش فيها تداول: بتيجي من ملف السهم (non_trading_spans) بتعريفها المكتوب جنبها.
@@ -850,7 +850,7 @@ def stock_page(D, sym):
     for _k, _n, _lbl in RANGES:
         _pts = chart_series[-_n:] if _n else chart_series
         _segs = split_segments(_pts, calendar)[0]
-        _svg = svg_chart(chart_series, label=name, segments=_segs,
+        _svg = svg_chart(chart_series, label=name, segments=_segs, cur=cw,
                          overlays=chart_overlays, volumes=chart_volumes, nontraded=chart_spans)
         # فحص كل شارت على حدة، مش أول واحد بس.
         assert _svg.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}/{_k}: عرض الـviewBox غلط"
@@ -861,7 +861,7 @@ def stock_page(D, sym):
         if chart_spans and _k == "all":
             assert 'fill="#e8e0d0"' in _svg, f"{sym}/{_k}: الملف فيه فترات غير متداولة ومفيش تظليل"
         _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
-                    f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} جنيه · "
+                    f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} {cw} · "
                     f"آخر إغلاق <b>{n2(_pts[-1][1])}</b>")
         rng_inputs.append(f'<input class="rngi" type="radio" name="rng" id="rng-{_k}"'
                           + (' checked' if _k == "1y" else '') + '>')
@@ -908,7 +908,7 @@ def stock_page(D, sym):
                        f"فمتقارنهمش بالسعر اللي فوق.")
     if chart_series and price_date and str(chart_series[-1][0])[:10] > str(price_date)[:10]:
         price_note += (f" الشارت فيه جلسة أحدث: {ar_date(chart_series[-1][0])} بإغلاق "
-                       f"{n2(chart_series[-1][1])} جنيه — الجلسة دي لسه مش في ملف الأسعار "
+                       f"{n2(chart_series[-1][1])} {cw} — الجلسة دي لسه مش في ملف الأسعار "
                        f"اللي الرقم اللي فوق جاي منه، فمتحسبهمش رقم واحد.")
     if pb is None:
         # السبب الحقيقي بيتكتب زي ما هو متسجل في ملف الأسعار. ممنوع الصفحة تقول
@@ -963,8 +963,8 @@ def stock_page(D, sym):
         from_lo = (st["last"] / lo_c - 1) * 100 if lo_c else None
         sentences = []
         sentences.append(
-            f"آخر سعر عندنا {n2(st['last'])} جنيه في جلسة {ar_date(st['last_date'])}. "
-            f"أعلى سعر في آخر سنة كان {n2(hi_c)} جنيه ({ar_date(hi_d)})، وأقل سعر كان {n2(lo_c)} جنيه ({ar_date(lo_d)}).")
+            f"آخر سعر عندنا {n2(st['last'])} {cw} في جلسة {ar_date(st['last_date'])}. "
+            f"أعلى سعر في آخر سنة كان {n2(hi_c)} {cw} ({ar_date(hi_d)})، وأقل سعر كان {n2(lo_c)} {cw} ({ar_date(lo_d)}).")
         if from_hi is not None and from_lo is not None:
             sentences.append(
                 f"يعني السهم دلوقتي نازل عن أعلى حاجة وصلها بـ{pct(from_hi, sign=False)}، "
@@ -1048,7 +1048,7 @@ def stock_page(D, sym):
         levels.append(("الوقف", _stop))
 
         if o.get("state") == "closed":
-            state_txt = (f"اتقفلت في {ar_date(o.get('date'))} على {n2(o.get('price'))} جنيه، "
+            state_txt = (f"اتقفلت في {ar_date(o.get('date'))} على {n2(o.get('price'))} {cw}، "
                          f"والنتيجة {pct(o.get('return_pct'))}"
                          + (f" ({esc(o.get('reason'))})" if o.get("reason") else "") + ".")
         elif o.get("state") == "open":
@@ -1110,7 +1110,7 @@ def stock_page(D, sym):
     <li><b>حساب عند وسيط مرخّص.</b> أي بنك أو شركة سمسرة مرخّصة من الهيئة العامة للرقابة المالية بتفتحلك حساب تداول. الموقع ده مش وسيط، ومفيش عليه تسجيل ولا فلوس بتتبعت.</li>
     <li><b>الكود الموحد للسهم {esc(isin)}.</b> ده رقم ثابت بيميّز الشركة في أي وسيط، وأدق من الاسم لأن أسماء كتير بتتشابه.</li>
     <li><b>الرمز على منصة الوسيط {esc(tick)}.</b> بتدوّر بيه أو باسم الشركة جوه تطبيق الوسيط بتاعك.</li>
-    <li><b>حساب التكلفة.</b> سهم واحد بسعر آخر جلسة ({n2(price)} جنيه) من غير عمولة. عشرة أسهم = <span class="num">{n2(for10)}</span> جنيه + عمولة الوسيط. العمولة بتختلف من وسيط لوسيط، فاسأل وسيطك عليها.</li>
+    <li><b>حساب التكلفة.</b> سهم واحد بسعر آخر جلسة ({n2(price)} {cw}) من غير عمولة. عشرة أسهم = <span class="num">{n2(for10)}</span> {cw} + عمولة الوسيط. العمولة بتختلف من وسيط لوسيط، فاسأل وسيطك عليها.</li>
   </ol>
   <p class="src">الأسعار إغلاق جلسة، مش سعر تنفيذ. السعر اللي هتشتري بيه هو اللي هتلاقيه على منصة وسيطك وقت الأمر.</p>
 </section>
