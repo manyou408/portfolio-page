@@ -956,10 +956,13 @@ def stock_page(D, sym):
         og_desc = desc
     out = [head(title, desc, url, ld, og_title=og_title, og_desc=og_desc,
                 og_image=f"{SITE}share/{tick}.png")]
+    # العنوان بسطر واحد: أول جزء من الاسم (قبل أول « - »)، والاسم الرسمي كامل
+    # بيفضل مكتوب في «الاسم الرسمي» جوه الأرقام، والرمز جنبه بيقطع أي لبس.
+    h1_name = name.split(" - ")[0].strip() or name
     out.append(f"""<nav class="crumbs" aria-label="مسار الصفحة">
   <a href="../index.html">الرئيسية</a> › <a href="../sector/{sector_slug}.html">{esc(sector_ar)}</a> › <span>{esc(name)}</span>
 </nav>
-<h1>سعر سهم {esc(name)} <span class="tk">({esc(tick)})</span></h1>
+<h1>سعر سهم {esc(h1_name)} <span class="tk">({esc(tick)})</span></h1>
 <p class="sub">في البورصة المصرية · آخر جلسة عندنا {esc(ar_date(price_date))}</p>
 """)
 
@@ -997,8 +1000,8 @@ def stock_page(D, sym):
         cell("العائد — سنة", pct(_r365), "من " + ar_date(chart_series[first_idx(365)][0]), scls(_r365)),
         cell("أعلى ٥٢ أسبوع", n2(hi_c) if hi_c else "—", ar_date(hi_d) if hi_d else ""),
         cell("أقل ٥٢ أسبوع", n2(lo_c) if lo_c else "—", ar_date(lo_d) if lo_d else ""),
-        cell("مقابل EGX30 سنة", pct(_vs) if _vs is not None else "—",
-             (f"المؤشر {pct(_ix365)}" if _ix365 is not None else ""), scls(_vs)),
+        cell("الفارق عن EGX30", pct(_vs) if _vs is not None else "—",
+             (f"سنة · المؤشر {pct(_ix365)}" if _ix365 is not None else ""), scls(_vs)),
     ])
     _ma50_last = ma50[-1][1] if ma50 else None
     _ma200_last = ma200[-1][1] if ma200 else None
@@ -2051,7 +2054,8 @@ def write_sitemap(D=None):
             (SITE + "stocks.html", "0.9", "stocks.html", True),
             (SITE + "record.html", "0.9", "record.html", False),
             (SITE + "record-en.html", "0.8", "record-en.html", False),
-            (SITE + "learn.html", "0.7", "learn.html", False)]
+            (SITE + "learn.html", "0.7", "learn.html", False),
+            (SITE + "sim.html", "0.6", "sim.html", False)]
     urls += [(f"{SITE}stock/{f}", "0.8", f"stock/{f}", True) for f in stock_files]
     urls += [(f"{SITE}sector/{f}", "0.6", f"sector/{f}", True) for f in sector_files]
     seen, out, dates = set(), [], {}
