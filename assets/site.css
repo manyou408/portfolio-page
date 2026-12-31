@@ -151,3 +151,9 @@ body[data-lvl="beginner"] .beg{display:block}
 body[data-lvl="beginner"] .lvl button[data-set-lvl="beginner"],
 body[data-lvl="intermediate"] .lvl button[data-set-lvl="intermediate"],
 body[data-lvl="expert"] .lvl button[data-set-lvl="expert"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.exp{display:none}
+body[data-lvl="expert"] .exp{display:block}
+.exp{margin:16px 0 0}
+.exp table.t{margin-top:6px}
+.exp details summary{font-size:12.5px;color:var(--muted);cursor:pointer;margin:6px 0}
+.exp .serieswrap{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:3px}
