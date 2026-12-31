@@ -443,7 +443,7 @@ def rel_performance(series, index_series, sessions):
             "stock": stock_ret, "index": index_ret, "diff": stock_ret - index_ret}
 
 
-def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None, nontraded=None, cur="جنيه"):
+def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None, nontraded=None, cur="جنيه", no_numbers=False):
     """شارت SVG ثابت: بيتكتب في الـHTML، مش بيترسم بالجافاسكريبت.
     لو المقاطع اتقطعت (فجوة في البيانات) كل مقطع بيتعرض لوحده، فمفيش خط بيعبر شهر ناقص."""
     if segments is None:
@@ -471,7 +471,11 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
         polylines.append(f'<polyline points="{pts_s}" fill="none" stroke="{col}" stroke-width="2" '
                          f'stroke-linejoin="round" stroke-linecap="round"/>')
     first_d, last_d = flat[0][0], flat[-1][0]
-    aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} {cur}"
+    if no_numbers:
+        aria = (f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)} — "
+                f"مفيش سعر منشور للسهم ده")
+    else:
+        aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} {cur}"
     last_y = y_of(flat[-1][1])
     mid_y = pad_t + ih / 2
     # فترات مفيش فيها تداول: بتيجي من ملف السهم (non_trading_spans) بتعريفها المكتوب جنبها.
@@ -806,9 +810,22 @@ def stock_page(D, sym):
     last_sig = sigs[-1] if sigs else None
     closed = [s for s in sigs if (s.get("outcome") or {}).get("state") == "closed"]
 
+    # السهم اللي في unavailable رقمه مش سعر — ده قيمة واقفة من سنة. السبب متسجل في
+    # ملف الأسعار وبنستخدمه زي ما هو. القرار هنا بدري عشان كل حاجة تحت (العنوان،
+    # الوصف، الشارت، التحليل، حساب التكلفة) تعرف إن مفيش سعر تنشره.
+    no_price = sym in (D.prices.get("unavailable") or {})
+    no_price_reason = ""
+    if no_price:
+        no_price_reason = (str(((D.prices.get("unavailable") or {}).get(sym) or {}).get("reason") or "").strip()
+                           or "مفيش إغلاق للسهم في ملف الأسعار الأخير")
+
     # مفيش «اليوم» في العنوان: الرقم آخر إغلاق عندنا، وممكن يكون جلسة قديمة.
-    title = f"سعر سهم {name} ({tick}) — آخر إغلاق وتحليله | رادار البورصة"
-    if price is not None:
+    title = (f"سعر سهم {name} ({tick}) | رادار البورصة" if no_price
+             else f"سعر سهم {name} ({tick}) — آخر إغلاق وتحليله | رادار البورصة")
+    if no_price:
+        desc = (f"سعر سهم {name} ({tick}) في البورصة المصرية — مفيش سعر منشور للسهم ده: "
+                f"{no_price_reason}. معلومات عن القطاع والتداول، وآخر إشارة منشورة على السهم ونتيجتها.")
+    elif price is not None:
         desc = (f"سعر سهم {name} ({tick}) — آخر إغلاق عندنا {n2(price)} {cw}، والتغيّر {pct(chg_pct)} عن آخر إغلاق. "
                 f"آخر إشارة منشورة على السهم بتاريخها ونتيجتها، ومعلومات عن القطاع والتداول.")
     else:
@@ -851,7 +868,8 @@ def stock_page(D, sym):
         _pts = chart_series[-_n:] if _n else chart_series
         _segs = split_segments(_pts, calendar)[0]
         _svg = svg_chart(chart_series, label=name, segments=_segs, cur=cw,
-                         overlays=chart_overlays, volumes=chart_volumes, nontraded=chart_spans)
+                         overlays=chart_overlays, volumes=chart_volumes, nontraded=chart_spans,
+                         no_numbers=no_price)
         # فحص كل شارت على حدة، مش أول واحد بس.
         assert _svg.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}/{_k}: عرض الـviewBox غلط"
         assert ('height="188"' if chart_volumes else 'height="140"') in _svg, f"{sym}/{_k}: ارتفاع الشارت مش متوقع"
@@ -860,9 +878,13 @@ def stock_page(D, sym):
             assert _svg.count("<rect") >= 1, f"{sym}/{_k}: فيه أحجام ومفيش أعمدة"
         if chart_spans and _k == "all":
             assert 'fill="#e8e0d0"' in _svg, f"{sym}/{_k}: الملف فيه فترات غير متداولة ومفيش تظليل"
-        _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
-                    f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} {cw} · "
-                    f"آخر إغلاق <b>{n2(_pts[-1][1])}</b>")
+        if no_price:
+            _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
+                        f"مفيش سعر منشور للسهم ده")
+        else:
+            _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
+                        f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} {cw} · "
+                        f"آخر إغلاق <b>{n2(_pts[-1][1])}</b>")
         rng_inputs.append(f'<input class="rngi" type="radio" name="rng" id="rng-{_k}"'
                           + (' checked' if _k == "1y" else '') + '>')
         rng_labels.append(f'<label for="rng-{_k}">{_lbl}</label>')
@@ -885,7 +907,10 @@ def stock_page(D, sym):
         (name, url),
     ])
 
-    if price is not None:
+    if no_price:
+        og_title = f"{name} ({tick})"
+        og_desc = f"{name} — مفيش سعر منشور للسهم ده. {no_price_reason}."
+    elif price is not None:
         og_title = f"{name} ({tick}) — {n2(price)} {cw}"
         og_desc = (f"{name} أغلق عند {n2(price)} {cw} في جلسة {ar_date(price_date)}"
                    + (f"، والتغيّر {pct(chg_pct)} عن الجلسة اللي قبلها" if chg_pct is not None else "")
@@ -910,8 +935,6 @@ def stock_page(D, sym):
         price_note += (f" الشارت فيه جلسة أحدث: {ar_date(chart_series[-1][0])} بإغلاق "
                        f"{n2(chart_series[-1][1])} {cw} — الجلسة دي لسه مش في ملف الأسعار "
                        f"اللي الرقم اللي فوق جاي منه، فمتحسبهمش رقم واحد.")
-    # السهم اللي في unavailable رقمه مش سعر — ده قيمة واقفة من سنة.
-    no_price = sym in (D.prices.get("unavailable") or {})
     if no_price:
         # السبب اتقال في مكان التغيّر، فمفيش سطر تاني يعيد نفس الكلام.
         price_note = ""
@@ -925,6 +948,13 @@ def stock_page(D, sym):
         price_note = (f"آخر إغلاق عندنا للسهم من جلسة {ar_date(price_date)}. {reason}، "
                       f"فالرقم فوق أقدم من آخر جلسة عندنا ومش سعر لحظي. مش بنحط رقم مش موجود في الملف.")
     # بنشيل الرقم من الكارت ونسيب السبب مكانه، والشارت بيفضل (السلسلة موجودة).
+    cmp_table = "" if no_price else f"""<table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
+      <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
+      <tbody>
+        <tr><td>٣ شهور</td>{cmp_cells(rel_3m)}</tr>
+        <tr><td>سنة</td>{cmp_cells(rel_1y)}</tr>
+      </tbody>
+    </table>"""
     if price is not None:
         cls = "up" if (chg_pct or 0) > 0 else ("down" if (chg_pct or 0) < 0 else "")
         if no_price:
@@ -951,13 +981,7 @@ def stock_page(D, sym):
     <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
         <div class="hintbar">الشارت من {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه. {chart_note}</div>
         {f'<p class="src">{flat_note}</p>' if flat_note else ''}
-    <table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
-      <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
-      <tbody>
-        <tr><td>٣ شهور</td>{cmp_cells(rel_3m)}</tr>
-        <tr><td>سنة</td>{cmp_cells(rel_1y)}</tr>
-      </tbody>
-    </table>
+    {cmp_table}
     <p class="hintbar">المتوسطات: متوسط إغلاق آخر ٥٠ وآخر ٢٠٠ جلسة على نفس السلسلة. المقارنة: نفس الجلسات المشتركة بين السهم والمؤشر، مش تاريخين مختلفين.</p>
     <p class="hintbar">اسحب الشارت بإصبعك أو بالماوس، وقرّب بإصبعين أو بعجلة الماوس.</p>
   </div>
@@ -1004,10 +1028,9 @@ def stock_page(D, sym):
         if gaps:
             rows5_html += ('<tr><td colspan="3" class="src">الشرطة معناها إن بين الجلستين جلسات '
                            'مش موجودة في ملف الإغلاقات عندنا، فمش بنحسب تغيّر بينهم.</td></tr>')
-        out.append(f"""<section class="card">
-  <h2>تحليل سهم {esc(name)}</h2>
-  <p>{' '.join(esc(x) for x in sentences)}</p>
-  <table class="t">
+        _lead = (f"مفيش سعر منشور للسهم ده — {no_price_reason}. فمفيش تحليل سعري نبنيه على رقم واقف، "
+                 f"ومفيش عائد نحسبه على إغلاق مش سعر." if no_price else ' '.join(esc(x) for x in sentences))
+        _tables = "" if no_price else f"""<table class="t">
     <caption>العائد في الفترات — من إغلاقات الجلسات، مش تقدير</caption>
     <thead><tr><th>الفترة</th><th>السهم</th><th>مؤشر EGX30</th></tr></thead>
     <tbody>
@@ -1022,7 +1045,11 @@ def stock_page(D, sym):
     <tbody>
       {''.join(rows5_html)}
     </tbody>
-  </table>
+  </table>"""
+        out.append(f"""<section class="card">
+  <h2>تحليل سهم {esc(name)}</h2>
+  <p>{_lead}</p>
+  {_tables}
   <dl class="facts">
     <div><dt>القطاع</dt><dd><a href="../sector/{sector_slug}.html">{esc(sector_ar)}</a></dd></div>
     <div><dt>الرمز</dt><dd class="num">{esc(tick)}</dd></div>
@@ -1115,13 +1142,19 @@ def stock_page(D, sym):
     # 4) إزاي تشتري
     if price is not None:
         for10 = price * 10
+        cost_line = ('مفيش سعر منشور للسهم ده نحسب عليه تكلفة. السعر اللي هتلاقيه على منصة وسيطك '
+                     'هو اللي هتحسب بيه، والعمولة بتختلف من وسيط لوسيط.'
+                     if no_price else
+                     f'سهم واحد بسعر آخر جلسة ({n2(price)} {cw}) من غير عمولة. عشرة أسهم = '
+                     f'<span class="num">{n2(for10)}</span> {cw} + عمولة الوسيط. '
+                     f'العمولة بتختلف من وسيط لوسيط، فاسأل وسيطك عليها.')
         out.append(f"""<section class="card">
   <h2>إزاي تشتري سهم {esc(name)}</h2>
   <ol class="steps">
     <li><b>حساب عند وسيط مرخّص.</b> أي بنك أو شركة سمسرة مرخّصة من الهيئة العامة للرقابة المالية بتفتحلك حساب تداول. الموقع ده مش وسيط، ومفيش عليه تسجيل ولا فلوس بتتبعت.</li>
     <li><b>الكود الموحد للسهم {esc(isin)}.</b> ده رقم ثابت بيميّز الشركة في أي وسيط، وأدق من الاسم لأن أسماء كتير بتتشابه.</li>
     <li><b>الرمز على منصة الوسيط {esc(tick)}.</b> بتدوّر بيه أو باسم الشركة جوه تطبيق الوسيط بتاعك.</li>
-    <li><b>حساب التكلفة.</b> سهم واحد بسعر آخر جلسة ({n2(price)} {cw}) من غير عمولة. عشرة أسهم = <span class="num">{n2(for10)}</span> {cw} + عمولة الوسيط. العمولة بتختلف من وسيط لوسيط، فاسأل وسيطك عليها.</li>
+    <li><b>حساب التكلفة.</b> {cost_line}</li>
   </ol>
   <p class="src">الأسعار إغلاق جلسة، مش سعر تنفيذ. السعر اللي هتشتري بيه هو اللي هتلاقيه على منصة وسيطك وقت الأمر.</p>
 </section>
