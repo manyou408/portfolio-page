@@ -910,7 +910,12 @@ def stock_page(D, sym):
         price_note += (f" الشارت فيه جلسة أحدث: {ar_date(chart_series[-1][0])} بإغلاق "
                        f"{n2(chart_series[-1][1])} {cw} — الجلسة دي لسه مش في ملف الأسعار "
                        f"اللي الرقم اللي فوق جاي منه، فمتحسبهمش رقم واحد.")
-    if pb is None:
+    # السهم اللي في unavailable رقمه مش سعر — ده قيمة واقفة من سنة.
+    no_price = sym in (D.prices.get("unavailable") or {})
+    if no_price:
+        # السبب اتقال في مكان التغيّر، فمفيش سطر تاني يعيد نفس الكلام.
+        price_note = ""
+    if pb is None and not no_price:
         # السبب الحقيقي بيتكتب زي ما هو متسجل في ملف الأسعار. ممنوع الصفحة تقول
         # «مالوش صف مقبول في تقرير البورصة» — ده اتهام للبورصة بغلط، والغلط عندنا
         # في الفحص. اللي القارئ محتاجه هو سبب الفحص نفسه، مش رأي في التقرير.
@@ -919,9 +924,7 @@ def stock_page(D, sym):
         reason = stored or "مفيش إغلاق للسهم في ملف الأسعار الأخير"
         price_note = (f"آخر إغلاق عندنا للسهم من جلسة {ar_date(price_date)}. {reason}، "
                       f"فالرقم فوق أقدم من آخر جلسة عندنا ومش سعر لحظي. مش بنحط رقم مش موجود في الملف.")
-    # السهم اللي في unavailable رقمه مش سعر — ده قيمة واقفة من سنة. بنشيل الرقم
-    # من الكارت ونسيب السبب مكانه، والشارت بيفضل (السلسلة موجودة، هي بس ميتيمة).
-    no_price = sym in (D.prices.get("unavailable") or {})
+    # بنشيل الرقم من الكارت ونسيب السبب مكانه، والشارت بيفضل (السلسلة موجودة).
     if price is not None:
         cls = "up" if (chg_pct or 0) > 0 else ("down" if (chg_pct or 0) < 0 else "")
         if no_price:
@@ -935,7 +938,7 @@ def stock_page(D, sym):
             chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
                         '<span class="small">(' + ('+' if (change or 0) > 0 else '') + n2(change) + ' ' + cw + ')</span></div>')
         out.append(f"""<section class="card">
-  <h2>آخر إغلاق عندنا — جلسة {esc(ar_date(price_date))}</h2>
+  {('<h2>مفيش سعر منشور للسهم ده</h2>' if no_price else '<h2>آخر إغلاق عندنا — جلسة ' + esc(ar_date(price_date)) + '</h2>')}
   <div class="pricerow">
     <div class="big {cls}"><span class="num">{'—' if no_price else n2(price)}</span> <span class="cur">{'' if no_price else cw}</span></div>
     {chg_html}
