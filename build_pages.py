@@ -1259,8 +1259,8 @@ def track_html(D):
     if gaps:
         items = "".join(f"<li>{esc(g)}</li>" for g in gaps)
         blocks.append(
-            '<section class="gaps" id="track-gaps"><h2>إيه اللي مش في المسار</h2>'
-            '<p class="mut">اللي مش مكتوب هنا مش موجود، ومكان الفاضي أهم من رقم متألف.</p>'
+            '<section class="gaps" id="track-gaps"><h2>ما ليس في المسار</h2>'
+            '<p class="mut">ما ليس مكتوبًا هنا ليس موجودًا، ومكان الفراغ أهم من رقم مُتألَّف.</p>'
             f'<ul>{items}</ul></section>')
     return toc, "".join(blocks)
 
@@ -1312,26 +1312,26 @@ def learn_page(D):
       <dd><p>{fix_range_html(esc(t.get('s1') or ''))}</p>{('<p>' + fix_range_html(esc(t.get('s2'))) + '</p>') if t.get('s2') else ''}</dd></div>"""
         for t in terms)
 
-    title = "تعلّم البورصة من الأول — المصطلحات والدروس | رادار البورصة"
-    desc = ("شرح بالعربي لكل مصطلح في الموقع: منطقة التجميع، الهدف، الوقف، التقلّب، أقصى تراجع، بيتا، "
-            f"وأمر السوق وأمر محدد. من غير نصايح، والأرقام من جلسة {sess}.")
+    title = "تعلم البورصة من البداية — المصطلحات والدروس | رادار البورصة"
+    desc = ("شرح بالعربية لكل مصطلح في الموقع: منطقة التجميع، والهدف، والوقف، والتقلّب، وأقصى تراجع، وبيتا، "
+            f"وأمر السوق وأمر محدد. بلا نصائح، والأرقام من جلسة {sess}.")
     ld = breadcrumb_ld([("الرئيسية", SITE), ("تعلّم", SITE + "learn.html")])
     example = (f'<p class="mut">الأمثلة الرقمية على سهم {esc(ex_name)} ({esc(ex_tick)}) '
-               f'بآخر سعر {bd(n2(ex_price))} جنيه في جلسة {esc(sess)}.</p>') if ex_sym else ""
+               f'آخر سعر له {bd(n2(ex_price))} جنيه في جلسة {esc(sess)}.</p>') if ex_sym else ""
     return (head(title, desc, SITE + "learn.html", ld, css="", depth=0,
-                 og_title="تعلّم البورصة من الأول — رادار البورصة", og_desc=desc,
+                 og_title="تعلم البورصة من البداية — رادار البورصة", og_desc=desc,
                  og_image=SITE + "share/home.png")
             + f"""<style>
 {LEARN_CSS}
 </style></head><body><div class="wrap">
 <nav class="crumbs" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> › <span>تعلّم</span></nav>
-<h1>تعلّم البورصة من الصفر</h1>
-<p class="lead">مفيش نصايح هنا. لو عمرك ماشتريت سهم، ابدأ من المسار الصفري: من فتح حساب عند وسيط لحد البيع.
-وبعده دروس الأرقام: كل درس بيشرح حاجة واحدة، وكل مصطلح في الموقع مشروح في مكانه كمان.</p>
+<h1>تعلم البورصة من البداية</h1>
+<p class="lead">لا نصائح هنا. وإن لم تكن قد اشتريت سهمًا في حياتك، فابدأ من المسار الصفري: من فتح حساب عند وسيط إلى البيع.
+وبعده دروس الأرقام: كل درس يشرح أمرًا واحدًا، وكل مصطلح في الموقع مشروح في مكانه أيضًا.</p>
 {example}
 {track_toc}
 {track_blocks}
-<section class="part" id="track-metrics"><p class="k">بعد المسار</p><h2>دروس الأرقام</h2><p class="mut">دروس في قراية الجدول والشارت، بعد ما تكون عرفت تشتري وتبيع.</p></section>
+<section class="part" id="track-metrics"><p class="k">بعد المسار</p><h2>دروس الأرقام</h2><p class="mut">دروس في قراءة الجدول والشارت، بعد أن تعرف تشتري وتبيع.</p></section>
 {''.join(lesson_html)}
 <section class="glossary" id="glossary">
   <h2>المصطلحات</h2>
@@ -1342,7 +1342,8 @@ def learn_page(D):
   <p><a href="stocks.html">قايمة الأسهم</a> · <a href="record.html">السجل المفتوح</a> · <a href="index.html">الصفحة الرئيسية</a></p>
 </section>
 <footer>
-  رادار البورصة مجاني ومن غير إعلانات. مفيش توصية بشراء أو بيع، والقرار قرارك.<br>
+  رادار البورصة مجاني وبلا إعلانات.<br>
+  <b>لا توصية بشراء أو بيع، والقرار قرارك.</b><br>
   الأرقام في الأمثلة من ملفات بيانات الموقع نفسها، والصفحة بتتكلم عن <b>جلسة {esc(sess)}</b>.
 </footer>
 </div></body></html>""")
