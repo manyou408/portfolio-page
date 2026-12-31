@@ -113,7 +113,13 @@ def disp_name(sym):
         return rec.get("ar") or rec.get("en") or sym.replace(".CA", "")
     return sym.replace(".CA", "")
 def ticker(sym): return sym.replace(".CA", "")
-movers = sorted(PR.items(), key=lambda kv: -abs(kv[1].get("pct") or 0))[:20]
+# الصفحة لازم توري الاتجاهين: أكبر ١٠ طالعين وأكبر ١٠ نازلين، مش أكبر ٢٠ حركة
+# (اللي في يوم زي ٣٠ ديسمبر طلعت كلها طالعة، فالصفحة كلها بقت طالعة).
+_ups = sorted([kv for kv in PR.items() if (kv[1].get("pct") or 0) > 0],
+              key=lambda kv: -(kv[1].get("pct") or 0))[:10]
+_dns = sorted([kv for kv in PR.items() if (kv[1].get("pct") or 0) < 0],
+              key=lambda kv: (kv[1].get("pct") or 0))[:10]
+movers = _ups + _dns
 
 # خطّان بس، مقتطعين على الحروف اللي الموقع بيستخدمها: ٦٧ كيلوبايت الاتنين.
 # مش بنحمّل عائلات تانية؛ اللي مش موجود بيرجع لخط النظام العربي.
@@ -281,12 +287,18 @@ NEWS_WHEN = _news_when(news_items[0]["published_at"]) if news_items and news_ite
 _last_news_day = str((news_items[0].get("published_at") if news_items else "") or "")[:10]
 NEWS_LAG = (f" · أقدم من جلسة {SESS}" if _last_news_day and _last_news_day != str(ASOF)[:10] else "")
 
-movers_rows = "".join(
-    f'<tr><td class="nm">{html.escape(disp_name(s))} <span class="tk">{ticker(s)}</span></td>'
-    f'<td class="num">{bd(n2(v["price"]))}</td>'
-    f'<td class="num {"up" if (v.get("pct") or 0)>0 else ("dn" if (v.get("pct") or 0)<0 else "")}">'
-    f'<span class="ar">{arrow(v.get("pct") or 0)}</span> {bd(pct(v.get("pct") or 0))}</td></tr>'
-    for s, v in movers)
+def _mover_row(s, v):
+    return (f'<tr><td class="nm">{html.escape(disp_name(s))} <span class="tk">{ticker(s)}</span></td>'
+            f'<td class="num">{bd(n2(v["price"]))}</td>'
+            f'<td class="num {"up" if (v.get("pct") or 0)>0 else ("dn" if (v.get("pct") or 0)<0 else "")}">'
+            f'<span class="ar">{arrow(v.get("pct") or 0)}</span> {bd(pct(v.get("pct") or 0))}</td></tr>')
+
+movers_rows = ((f'<tr class="mdiv"><td colspan="3">▲ أكبر {bd(len(_ups))} طالعين</td></tr>'
+                if _ups else '')
+               + "".join(_mover_row(s, v) for s, v in _ups)
+               + (f'<tr class="mdiv"><td colspan="3">▼ أكبر {bd(len(_dns))} نازلين</td></tr>'
+                  if _dns else '')
+               + "".join(_mover_row(s, v) for s, v in _dns))
 
 PAGE = f"""<!doctype html>
 <html lang="ar" dir="rtl"><head>
@@ -467,7 +479,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
     <label class="k" for="q">دوّر على سهم</label>
     <div class="findrow">
       <input id="q" name="q" type="search" autocomplete="off"
-             placeholder="اسم الشركة أو الرمز — مثال: البنك التجاري أو COMI">
+             placeholder="اسم الشركة أو الرمز">
       <button type="submit">دوّر</button>
     </div>
   </form>
@@ -552,7 +564,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 
 <!-- ٤ · السوق كله: الكثافة هنا -->
 <section id="all">
-  <p class="k">السوق كله · أكبر {bd(len(movers))} حركة في الجلسة</p>
+  <p class="k">السوق كله · أكبر {bd(len(_ups))} طالعين وأكبر {bd(len(_dns))} نازلين في الجلسة</p>
   <table>
     <thead><tr><th>السهم</th><th style="text-align:left">آخر سعر</th><th style="text-align:left">التغير</th></tr></thead>
     <tbody>{movers_rows}</tbody>
