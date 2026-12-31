@@ -2,11 +2,11 @@
  "anchored_at": null,
  "block_heights": [],
  "file_sha256": "4e988af5d644e3f346b454eb7f1ba4dc6a57bed1ba227deb3eb2a3f372d92068",
- "note": "الملف ده اتنشر قبل ما يتختم. مفيش إثبات توقيت بيغطي البايتات دي على الموقع لحد دلوقتي: الإثبات القديم للجلسة دي بيخص بايتات اتشالت، فمش اتنشر. الوركفلو اليومي بيختم ملفات السجل وبيكتب ملف الإثبات اللي بيغطي البايتات المنشورة، وساعتها الملف ده بيتبدّل بالزوج المتحقق.",
- "note_en": "Published before it was stamped. No timestamp proof covers these bytes on the site yet: the earlier proof for this session belongs to bytes that were withdrawn, so it was not published. The daily workflow stamps the ledger files and writes the proof that covers the published bytes; this file is replaced by that verified pair.",
- "proof_sha256": null,
+ "note": "الملف ده اتختم على الصفحة في 31 ديسمبر 2026، وإثبات التوقيت (.ots) بقى منشور جنبه ومتحقق من بصمة الملف. الطابع ده من الصفحة مش من الوركفلو. الإثبات لسه معلّق لحد ما بلوك بيتكوين يأكده، وبعدها بيتحدّث لـ«مثبت» مع أرقام البلوكات. مفيش رقم بلوك مكتوب قبل ما يكون موجود في الملف.",
+ "note_en": "Stamped on the page on 31 December 2026; the .ots now sits beside this file and is checked against the file's digest. This stamp is page-side, not the workflow's. The attestation is still pending until a Bitcoin block confirms it, and this file is updated to anchored with the block heights once it does. No block height is written before it exists.",
+ "proof_sha256": "66f68273a051e2e8b79cfec9e77c246ff3f3cabc6f1bd731d1a86e769979a3a6",
  "session": "2026-12-29",
- "stamped_at": null,
- "stamper": "not stamped yet — no .ots exists for these bytes on the site",
+ "stamped_at": "2026-12-31T06:51:00Z",
+ "stamper": "page-side (ots 0.7.2), stamped 2026-12-31T06:51:00Z on the published bytes — not the workflow's own stamp",
  "state": "pending"
 }
