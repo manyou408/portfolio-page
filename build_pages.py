@@ -1121,10 +1121,12 @@ def stock_page(D, sym):
                                ("٩٠ جلسة", _pbd.get("vol_avg_90"), _pbd.get("vol_bars_90"))):
             _vrows.append(f'<tr><td>{_lbl}</td><td class="num">{n0(_avg) if _avg else "—"}</td>'
                           f'<td class="num">{n0(_n) if _n else "—"}</td></tr>')
-        _EXP["vol"] = ('<div class="exp"><table class="t"><caption>متوسط الحجم وعدد الجلسات '
-                       'التي حُسب عليها</caption><thead><tr><th>المدة</th><th>متوسط الحجم</th>'
-                       '<th>جلسات فيها حجم</th></tr></thead><tbody>'
-                       + "".join(_vrows) + '</tbody></table></div>')
+        # جدول كله شرطات مش معلومة، هو ضوضاء: مفيش صف حجم واحد عندنا لهذا السهم.
+        if _pbd.get("vol_avg_30") or _pbd.get("vol_avg_90"):
+            _EXP["vol"] = ('<div class="exp"><table class="t"><caption>متوسط الحجم وعدد الجلسات '
+                           'التي حُسب عليها</caption><thead><tr><th>المدة</th><th>متوسط الحجم</th>'
+                           '<th>جلسات فيها حجم</th></tr></thead><tbody>'
+                           + "".join(_vrows) + '</tbody></table></div>')
         # ٤) سجل الإشارات كامل
         if sigs:
             _grows = []
