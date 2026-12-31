@@ -1103,14 +1103,19 @@ def stock_page(D, sym):
                           f'{(price / _m200v):.3f}×</dd></div>'
                           f'</dl></div>')
         # ٢) سلسلة الجلسات كاملة كجدول
+        # آخر ٢٥٠ جلسة (سنة تداول) — جدول ١٢١٠ صف في <details> على الموبايل مش بيتفتح
+        # تاني، والسطور اللي حد عايزها هي الأحدث. العنوان بيقول الباقي كام.
+        _tail = chart_series[-250:]
         _srows = []
-        for _i, (_d, _c) in enumerate(chart_series):
-            _pv = chart_series[_i - 1][1] if _i else None
+        for _i, (_d, _c) in enumerate(_tail):
+            _pv = _tail[_i - 1][1] if _i else None
             _ch = f"{(_c / _pv - 1) * 100:+.2f}%" if _pv else "—"
             _srows.append(f'<tr><td class="num">{esc(str(_d)[:10])}</td>'
                           f'<td class="num">{px(_c)}</td><td class="num">{_ch}</td></tr>')
-        _EXP["series"] = ('<div class="exp"><details><summary>سلسلة الجلسات كاملة '
-                          f'({n0(len(chart_series))} جلسة)</summary>'
+        _ssum = (f"آخر {n0(len(_tail))} جلسة من {n0(len(chart_series))}"
+                 if len(chart_series) > len(_tail) else f"سلسلة الجلسات كاملة ({n0(len(chart_series))} جلسة)")
+        _EXP["series"] = ('<div class="exp"><details><summary>سلسلة الجلسات — '
+                          f'{_ssum}</summary>'
                           '<div class="serieswrap"><table class="t"><thead><tr>'
                           '<th>الجلسة</th><th>الإغلاق</th><th>التغيّر</th></tr></thead><tbody>'
                           + "".join(_srows) + '</tbody></table></div></details></div>')
