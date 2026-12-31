@@ -404,6 +404,37 @@ def cmp_cells(rel):
     return cell(rel["stock"]) + cell(rel["index"]) + cell(rel["diff"])
 
 
+def period_window(series, days):
+    """نافذة بالتقويم: من الجلسة اللي عند أو قبل (آخر جلسة − days) لآخر جلسة.
+    دي النافذة الوحيدة على الصفحة: الجدول والشارت الاتنين بيقروا منها، فالتاريخ
+    اللي الجدول بيطبعه هو نفسه اللي الشارت بيبدأ منه."""
+    if not series:
+        return None
+    rows = [(str(d)[:10], c) for d, c in series]
+    last_d, last_c = rows[-1]
+    try:
+        target = (date.fromisoformat(last_d) - timedelta(days=days)).isoformat()
+    except ValueError:
+        return None
+    base = value_at_or_before(rows, target)
+    if not base or base[1] <= 0:
+        return None
+    return {"from": base[0], "to": last_d, "base": base[1], "last": last_c,
+            "ret": (last_c / base[1] - 1) * 100}
+
+
+def period_row(series, index_series, days):
+    """صف الجدول: نفس النافذة للسهم والمؤشر، وبيطلع تاريخ البداية مع الأرقام."""
+    w = period_window(series, days)
+    if not w:
+        return None
+    iw = period_window(index_series, days)
+    if not iw:
+        return None
+    return {"from": w["from"], "to": w["to"], "stock": w["ret"], "index": iw["ret"],
+            "diff": w["ret"] - iw["ret"]}
+
+
 def moving_average(series, window):
     """متوسط متحرك بسيط: (date, avg) — بيبدأ لما يكتمل عدد الجلسات."""
     out = []
@@ -429,7 +460,7 @@ def rel_performance(series, index_series, sessions):
     """أداء السهم مقابل المؤشر على نفس النافذة، ومن نفس الجلسات المشتركة."""
     if len(series) < 2 or not index_series:
         return None
-    tail = series[-sessions:] if sessions else series
+    tail = series[-(sessions + 1):] if sessions else series
     common = align_pair(tail, index_series)
     if len(common) < 2:
         return None
@@ -862,10 +893,15 @@ def stock_page(D, sym):
                      f"{_longest}من {ar_date(_ls[0])} لـ {ar_date(_ls[1])} ({n0(_ls[2])} جلسة)."
                      + (f'<details class="rulebox"><summary>تعريف الفترة المظللة (من ملف البيانات)</summary>'
                         f'<span class="rule" dir="ltr">{esc(_rule)}</span></details>' if _rule else ""))
-    RANGES = [("1m", 20, "شهر"), ("3m", 63, "٣ شهور"), ("1y", 250, "سنة"), ("all", None, "الكل")]
+    RANGES = [("1m", 30, "شهر"), ("3m", 91, "٣ شهور"), ("1y", 365, "سنة"), ("all", None, "الكل")]
     rng_inputs, rng_labels, rng_bodies = [], [], []
-    for _k, _n, _lbl in RANGES:
-        _pts = chart_series[-_n:] if _n else chart_series
+    for _k, _days, _lbl in RANGES:
+        if _days:
+            _w = period_window(chart_series, _days)
+            _start = _w["from"] if _w else chart_series[0][0]
+            _pts = [p for p in chart_series if str(p[0])[:10] >= _start] or chart_series[-1:]
+        else:
+            _pts = chart_series
         _segs = split_segments(_pts, calendar)[0]
         _svg = svg_chart(chart_series, label=name, segments=_segs, cur=cw,
                          overlays=chart_overlays, volumes=chart_volumes, nontraded=chart_spans,
@@ -949,11 +985,19 @@ def stock_page(D, sym):
                       f"فالرقم أعلاه أقدم من آخر جلسة لدينا وليس سعرًا لحظيًا. "
                       f"ولا نضع رقمًا غير موجود في الملف.")
     # بنشيل الرقم من الكارت ونسيب السبب مكانه، والشارت بيفضل (السلسلة موجودة).
-    cmp_table = "" if no_price else f"""<table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
-      <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
+    # جدول واحد للعائد: نفس النافذة للسهم والمؤشر، وكل صف بيطبع تاريخ البداية
+    # اللي اتحسب منه — عشان الرقم يبقى قابل للفحص من غيره.
+    _prows = []
+    for _lbl, _days in (("شهر", 30), ("٣ شهور", 91), ("سنة", 365)):
+        _r = period_row(chart_series, idx_series, _days)
+        if not _r:
+            continue
+        _prows.append(f'<tr><td>{_lbl}</td><td class="num">{esc(ar_date(_r["from"]))}</td>'
+                      f'{cmp_cells(_r)}</tr>')
+    cmp_table = "" if (no_price or not _prows) else f"""<table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — نفس النافذة للاتنين، ومن إغلاق آخر جلسة عندنا</caption>
+      <thead><tr><th>المدة</th><th>من</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
       <tbody>
-        <tr><td>٣ شهور</td>{cmp_cells(rel_3m)}</tr>
-        <tr><td>سنة</td>{cmp_cells(rel_1y)}</tr>
+        {''.join(_prows)}
       </tbody>
     </table>"""
     if price is not None:
@@ -1032,15 +1076,6 @@ def stock_page(D, sym):
         _lead = (f"لا يوجد سعر منشور لهذا السهم — {no_price_reason}. فلا تحليل سعري نبنيه على رقم ثابت، "
                  f"ولا عائد نحسبه على إغلاق ليس سعرًا." if no_price else ' '.join(esc(x) for x in sentences))
         _tables = "" if no_price else f"""<table class="t">
-    <caption>العائد في الفترات — من إغلاقات الجلسات، لا تقدير</caption>
-    <thead><tr><th>الفترة</th><th>السهم</th><th>مؤشر EGX30</th></tr></thead>
-    <tbody>
-      <tr><td>شهر</td><td class="num">{pct(r1m)}</td><td class="num">{pct(index_ret_pct(idx_s, st['last_date'], 30))}</td></tr>
-      <tr><td>٣ شهور</td><td class="num">{pct(r3m)}</td><td class="num">{pct(i3m)}</td></tr>
-      <tr><td>سنة</td><td class="num">{pct(r1y)}</td><td class="num">{pct(i1y)}</td></tr>
-    </tbody>
-  </table>
-  <table class="t">
     <caption>آخر ٥ جلسات</caption>
     <thead><tr><th>الجلسة</th><th>الإغلاق</th><th>التغيّر</th></tr></thead>
     <tbody>
