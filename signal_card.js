@@ -144,7 +144,11 @@
     const head = "السجل" + (rec.kind ? " (" + rec.kind + ")" : "") + " " + period + ": " + bits.join(" · ");
     if (closed !== null && closed >= MIN_CLOSED) {
       const wins = hitsCount !== null ? hitsCount : hit;
-      const rate = ((wins / closed) * 100).toFixed(0) + "% من " + closed + " إشارة مقفولة";
+      const pct = ((wins / closed) * 100).toFixed(0) + "%";
+      /* الموقع: النسبة والعلامة في عزل LRI/PDI، وإلا العلامة تطلع على الشمال في سطر عربي.
+         القناة: من غير العزل، النص زي ما هو بالحرف. */
+      const pctOut = SITE ? "\u2066" + pct + "\u2069" : pct;
+      const rate = pctOut + " من " + closed + " إشارة مقفولة";
       return {
         line: head, rate: rate,
         note: (hitsCount !== null ? W.rate : "نسبة الوصول للهدف: ") + rate + "."
