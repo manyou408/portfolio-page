@@ -144,7 +144,7 @@ a:hover{border-bottom-color:var(--ink)}
     <p id="srcnote">الأسعار: إغلاق جلسة يومي، مش سعر لحظي. كل رقم على الصفحة جنبه تاريخ الجلسة اللي جاي منها.</p>
     <p>المصدر ممكن يفقد جلسة تداول كاملة: مفيش إغلاقات للأسهم كلها. لما ده يحصل بنسجّل الجلسة في السجل كفجوة — اليوم اتداول فعلاً، وإحنا معندناش أسعاره، ومش بنملا الرقم ومش بنشيل اليوم من السجل. والجلسات دي مسجّلة بالاسم في السجل.</p>
     <p>السجل ده مش بنعدله بعد الختم: القرار بيفضل بتاريخه زي ما اتسجل، والنتيجة بتتضاف عليه. مفيش قرار بيتشال عشان خسر.</p>
-    <p>الأرقام اللي فوق كلها من السجل. الرقم اللي جاي مش منه: ده قياس عملناه إحنا على ١٠ سنين من إغلاقات السوق المصري. في القياس ده، الهدف 12% بيتمس في 30.6% من الحالات والوقف 8% في 35.3% خلال 20 جلسة، وعلى 5 جلسات 8.4% و10.6%. يعني المستويات بتتمس أكتر بكتير على 20 جلسة منها على 5، والوقف بيتلمس شوية أكتر من الهدف. بنكتبه هنا عشان تبقى عارف شكل الأرقام دي قبل ما تشوفها، مش عشان نفسّر أي نتيجة.</p>
+    <p>الأرقام اللي فوق كلها من السجل. ومفيش رقم على الصفحة جاي من قياس مكتوب بالإيد: اللي مش من السجل بنقوله، واللي مش قادرين نطلعه من ملف منشور مش بنكتبه.</p>
     <p>وده مش نصيحة استثمارية ولا توصية شخصية. القرار قرارك.</p>
   </div>
 
@@ -205,7 +205,7 @@ function srcLabel(s){
   if(/investing/i.test(t)) return "Investing.com";
   return t.replace(/[<>&]/g,"");
 }
-function fillSourceNote(sessions,PSRC){
+function fillSourceNote(sessions,PSRC,partial){
   var p=document.getElementById("srcnote"); if(!p) return;
   var get=function(u){ return fetch(u+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;}); };
   get("index_history.json").then(function(ix){
@@ -221,6 +221,12 @@ function fillSourceNote(sessions,PSRC){
     });
     if(unknown.length){
       bits.push(arCount(unknown.length)+" المصدر بتاعها مش متسجل في ملف السجل ("+unknown.map(function(d){ return iso(d); }).join(" · ")+")");
+    }
+    if(partial){
+      /* نص مؤقت وصحيح: مصدر الجلسة اللي عندنا بس، من غير أي دعوى عن الباقي. */
+      var one=keys.length?('آخر جلسة ('+iso(known[keys[0]][0])+') من '+srcLabel(keys[0])):'';
+      p.innerHTML="أسعار الأسهم: إغلاق جلسة يومي، مش سعر لحظي. "+one+". والصفحة بتقرا مصدر كل جلسة من ملفها وبتكتبه هنا.";
+      return;
     }
     var txt="أسعار الأسهم: إغلاق جلسة يومي، مش سعر لحظي. والمصدر مكتوب جلسة بجلسة في ملف السجل: ";
     txt+=(bits.length?bits.join("، و"):"مفيش جلسات مسجّلة")+". ";
@@ -448,6 +454,8 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   const sessTxt=(sessList.length>1)
     ? 'الملف بيحمل قرارات من '+num(sessList.length)+' جلسات: '+sessList.map(function(d){ return iso(d)+' ('+num(sessCount[d])+' قرار)'; }).join(' · ')+'. وكل قرار في الجدول جنبه تاريخ الجلسة اللي اتاخد فيها.'
     : 'كل القرارات دي من جلسة '+iso(sessList[0]||led.session)+'.';
+  /* قبل ما الملفات كلها تتقرا: بنقول مصدر الجلسة اللي في إيدنا، وبعدها القايمة الكاملة. */
+  if(led.price_source) fillSourceNote(sessList,{[day(led.session)]:led.price_source},true);
   /* الأرقام اللي النسبة اتحسبت منها بتتطبع بالدقة اللي اتقاست بيها، مش
      مقرّبة لخانة عشرية واحدة — وإلا القارئ يقسم ويطلع فرق 0.01. */
   const sumNum=v=>{const t=Number(v).toFixed(4); return t.replace(/0+$/,'').replace(/\.$/,'');};
@@ -501,6 +509,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
     +stat(waits.length,'قرار انتظار')
     +stat(holds.length,'قرار إمساك')
     +Object.keys(extra).sort().map(function(a){ return stat(extra[a],'قرار '+(ACT[a]||String(a).replace(/[<>&]/g,''))); }).join('')
+    +'<div class="basis" style="grid-column:1/-1;margin:0 0 4px">شراء: الفرصة اللي بنشوفها. انتظار: مفيش حاجة عدّت الشروط النهاردة. إمساك: اللي معاه يمسك، واللي بره ميدخلش. «معاد بناؤها من غير وقت نشر»: صف اتكتب من السجل الداخلي ومفيش وقت نشر مسجّل جنبه.</div>'
     +'<div class="note" style="grid-column:1/-1">'
       +'من '+num(sigs.length)+' قرار: '+num(buys.length)+' شراء بس، والباقي مش توصيات شراء. '
       +(buysPubLive+buysWithdrawn===0
@@ -511,7 +520,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       +sessTxt+' '
       +(closedBuys.length<20
         ? 'اتقفل منها '+num(closedBuys.length)+' شراء، وأقل من ٢٠ شراء الأرقام دي مش كفاية نحكم عليها، ومفيش نسبة نجاح بنحسبها قبل كده.'
-        : 'اتقفل منها '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا.')
+        : 'اتقفل منها '+num(closedBuys.length)+' شراء: '+num(won)+' كسبوا و'+num(lost)+' خسروا. والعدد ده مؤقت لحد ما التصحيح ينزل — الشرح في الملاحظة اللي تحت.')
       +(exclTxt?(' '+exclTxt):'')
     +'</div>';
 
