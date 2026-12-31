@@ -579,18 +579,19 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       if(st==="no_session"){
         return '<div class="gapday">'
           +'<div class="gdt">لا توجد جلسة في '+(d?iso(day(d)):"—")+'</div>'
-          +'<div class="gwhy">هذا اليوم ليس جلسة في السجل: لا صف له، ولا يدخل في أي عدّ أو متوسط أو سلسلة في هذه الصفحة.'
-          +(why?(' السبب من الملف: '+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
+          +'<div class="gwhy">هذا اليوم ليس جلسة في السجل: لا صف له، ولا يدخل في أي عدّ أو متوسط أو سلسلة في هذه الصفحة. والجلسة مسجلة في السجل كفجوة بالاسم، لا كرقم مقدَّر.</div></div>';
       }
       if(st==="withdrawn"){
+        /* الجملة تُبنى من الحقول المنظمة (التاريخ، وقت التسجيل، وقت النشر) لا من نص حر داخل ملف مختوم:
+           نص حر في سجل مختوم لا يمكن تصحيحه بعد الختم، فالصياغة تعيش في الصفحة حيث تُصلَح في أي وقت. */
         const t1=gapMoment(e.checked_at);
-        const wt=e.withdrawn_at;
-        const t2=gapMoment(wt);
-        const sameDay=(gapDayKey(e.checked_at)&&gapDayKey(wt)&&gapDayKey(e.checked_at)===gapDayKey(wt));
-        return '<div class="gapnote">'
-          +'<div class="gnt">جلسة '+(d?iso(day(d)):"—")+'<div class="gnt">جلسة '
-          +': سُجلت فجوة، ثم نُشرت</div>'+(t1||"—")+((t2)?('<div class="gnb">سُجلت فجوة يوم '+t2+(sameDay?'، ونُشرت يوم ':'')):'')+' — بتوقيت القاهرة. هذه الملاحظة مسحوبة، والصف أصبح في السجل.'
-          +(why?(' — بتوقيت القاهرة. هذه الملاحظة مسحوبة، والصف أصبح في السجل.'+String(why).replace(/[<>&]/g,"")):'')+'</div></div>';
+        const t2=gapMoment(e.withdrawn_at);
+        const sameDay=(gapDayKey(e.checked_at)&&gapDayKey(e.withdrawn_at)&&gapDayKey(e.checked_at)===gapDayKey(e.withdrawn_at));
+        let line='جلسة '+(d?iso(day(d)):"—")+': سُجلت فجوة';
+        if(t1) line+=' في '+t1;
+        if(t2) line+=(sameDay? '، ونُشرت في اليوم نفسه '+t2 : '، ونُشرت في '+t2);
+        line+=' — بتوقيت القاهرة. والملاحظة مسحوبة، والصف أصبح في السجل.';
+        return '<div class="gapnote"><div class="gnt">'+line+'</div></div>';
       }
       return "";
     }).join("");
