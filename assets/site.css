@@ -132,3 +132,8 @@ table.wide td,table.wide th{font-size:14px}
 .crumbs{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;line-height:1.5}
 .crumbs a,.crumbs span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .crumbs .sep{color:var(--muted);opacity:0.7}
+
+/* جدول العائد: اسم المدة في سطر وتاريخ البداية تحته، عشان الأعمدة تسع 320 */
+table.t td.per{white-space:nowrap}
+table.t td.per .pl{display:block}
+table.t td.per .pf{display:block;font-size:11px;color:var(--muted);margin-top:2px}
