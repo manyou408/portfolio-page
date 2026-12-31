@@ -438,6 +438,9 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
 .qtop{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
 .qchg{{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}}
 .qchg .qnote{{display:block;font-size:11.5px;font-weight:400;color:var(--mut);margin-top:-2px}}
+/* سطر فاصل جوه جدول الطالعين/النازلين. كان الستايل مكتوب inline على الخلية،
+   وبعد ما اتنقل لـclass محدش كتب القاعدة، فالسطر كان بيفقد تنسيقه. القاعدة هنا. */
+.mdiv td{{font-weight:600;padding-top:16px;border-top:1px solid #ddd}}
 
 /* ---------- الديسكتوب ---------- */
 @media (min-width:900px){{
