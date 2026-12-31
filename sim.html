@@ -100,6 +100,12 @@ section{margin:0 0 40px}
 .feetab th:nth-child(2),.feetab td:nth-child(2){width:21%}
 .feetab th:nth-child(3),.feetab td:nth-child(3){width:14%}
 .feetab td.num{direction:ltr;unicode-bidi:isolate;white-space:nowrap;text-align:left}
+.sizetab{table-layout:fixed}
+.sizetab th:nth-child(1),.sizetab td:nth-child(1){width:44%}
+.sizetab th:nth-child(2),.sizetab td:nth-child(2){width:28%}
+.sizetab th:nth-child(3),.sizetab td:nth-child(3){width:28%}
+.sizetab td{padding:7px 3px}
+.sizetab td.num{font-size:13px}
 .links{border-top:1px solid var(--line);padding-top:16px;font-size:17px}
 footer{margin-top:36px;border-top:1px solid var(--line);padding-top:16px;font-size:13.5px;color:var(--mut);line-height:1.9}
 @media(max-width:420px){
@@ -199,6 +205,17 @@ footer{margin-top:36px;border-top:1px solid var(--line);padding-top:16px;font-si
     <div class="receipt" id="receipt" hidden></div>
     <div class="result" id="result" hidden></div>
     <ol class="log" id="log"></ol>
+  </section>
+
+  <section id="sizefee">
+    <h2>10 أسهم مقابل 1,000 سهم</h2>
+    <p>نفس الصفقة، ونفس السعرين، وحجم مختلف: دخول عند <span class="n">21.29</span> وخروج عند <span class="n">22.75</span> — وهو مسار تبويب «صفقة رابحة» نفسه. الرسوم هي هي، والفرق كله في حجم الأمر.</p>
+    <table class="feetab sizetab" id="szTab">
+      <thead><tr><th>البند</th><th>10 أسهم</th><th>1,000 سهم</th></tr></thead>
+      <tbody id="szBody"></tbody>
+    </table>
+    <p id="szSay"></p>
+    <p class="mut">النسب من جدول الرسوم أدناه، مطبقة على الحجمين، وبدون حد أدنى لقيمة الأمر. وتفترض المحاكاة أن الأمر نُفّذ في صفقة واحدة.</p>
   </section>
 
   <section>
@@ -578,6 +595,41 @@ Array.prototype.forEach.call(document.querySelectorAll('#qtyBox button'), functi
 Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(b){
   b.addEventListener('click', function(){ pickScn(b.dataset.scn); });
 });
+
+function sizeCompare(){
+  var entry=SC.win.entry, exit=SC.win.path[SC.win.path.length-1][1];
+  var d=[10,1000].map(function(q){
+    var bv=r2(q*entry), sv=r2(q*exit);
+    var fb=fees(bv,false), fs=fees(sv,false);
+    var tot=r2(fb.total+fs.total), net=r2(sv-bv-tot);
+    return {q:q, bv:bv, sv:sv, fb:fb.total, fs:fs.total, tot:tot, net:net,
+            pct:tot/bv*100, netPct:net/bv*100};
+  });
+  var rows=[
+    ['قيمة الشراء', function(x){return fmt(x.bv);}],
+    ['رسوم الشراء', function(x){return fmt(x.fb);}],
+    ['قيمة البيع', function(x){return fmt(x.sv);}],
+    ['رسوم البيع', function(x){return fmt(x.fs);}],
+    ['إجمالي الرسوم ذهابًا وعودة', function(x){return fmt(x.tot);}],
+    ['الرسوم كنسبة من المبلغ المدفوع', function(x){return x.pct.toFixed(2)+'%';}],
+    ['صافي النتيجة', function(x){return signed(x.net);}],
+    ['صافي النتيجة كنسبة', function(x){return (x.netPct>=0?'+':'−')+Math.abs(x.netPct).toFixed(2)+'%';}]
+  ];
+  var h='';
+  rows.forEach(function(r){
+    h+='<tr><td>'+r[0]+'</td><td class="num"><span class="n">'+r[1](d[0])+'</span></td><td class="num"><span class="n">'+r[1](d[1])+'</span></td></tr>';
+  });
+  $('szBody').innerHTML=h;
+  $('szSay').innerHTML='الرسوم الثابتة — <span class="n">2</span> جنيه عمولة، و<span class="n">1</span> جنيه حد أدنى للرقابة المالية — لا تكبر مع الأمر، وإنما مع قيمته فقط. '+
+    'في أمر بعشرة أسهم تأخذ الرسوم <span class="n">'+d[0].pct.toFixed(2)+'%</span> من المبلغ الذي دفعته، وفي أمر بألف سهم تأخذ <span class="n">'+d[1].pct.toFixed(2)+'%</span> فقط. '+
+    'وفي هذا المسار ربحت في العشرة أسهم <span class="n">'+fmt(d[0].net)+'</span> ج.م، ودفعت رسومًا <span class="n">'+fmt(d[0].tot)+'</span> ج.م — أي أن ما بقي لك لا يكاد يزيد على ما دفعته للوسيط والبورصة. '+
+    'فالقاعدة العملية: في الحجم الصغير تكون الرسوم هي الصفقة نفسها، ولا معنى لأن تشتري بمال قليل ثم تنتظر ربحًا صغيرًا تأكله الرسوم. '+
+    'وفي الوقت نفسه لا تكبر الأمر أكثر مما تحتمل خسارته: الوقف يبقى هو الحد الذي تعرفه قبل الشراء.';
+}
+
+var HASH={stop:'stop', loss:'real', win:'win'}[(location.hash||'').replace('#','')];
+if(HASH){ S.scn=HASH; reset(); var simEl=document.getElementById('sim'); if(simEl) simEl.scrollIntoView(); }
+sizeCompare();
 
 render();
 })();
