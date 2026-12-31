@@ -894,10 +894,10 @@ def stock_page(D, sym):
     chart_note = ""
     if chart_missing:
         share = chart_missing / max(1, chart_sessions + chart_missing)
-        chart_note = (f"ناقص {n0(chart_missing)} جلسة في الملف، والخط بيتقطع عندها بدل ما يعدي عليها."
+        chart_note = (f"ناقص {n0(chart_missing)} جلسة في الملف، وينقطع الخط عندها بدل أن يمر عليها."
                       if share < 0.05 else
                       f"الملف ناقص فيه {n0(chart_missing)} جلسة من أصل {n0(chart_sessions + chart_missing)} — "
-                      f"الخط مقطوع في أماكن كتير، فمتقراهوش كسلسلة متصلة.")
+                      f"الخط مقطوع في مواضع كثيرة، فلا تقرأه كسلسلة متصلة.")
     series_json = json.dumps({"dates": [d for d, _ in series], "closes": [c for _, c in series]},
                              ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
@@ -927,14 +927,14 @@ def stock_page(D, sym):
 """)
 
     # 1) السعر
-    price_note = f"إغلاق جلسة {ar_date(price_date)}. ده إغلاق آخر جلسة عندنا، مش سعر لحظي."
+    price_note = f"إغلاق جلسة {ar_date(price_date)}. هذا إغلاق آخر جلسة لدينا، وليس سعرًا لحظيًا."
     if series and price_date and str(series[-1][0])[:10] < str(price_date)[:10]:
-        price_note += (f" الشارت والتحليل تحت آخر جلسة فيهم {ar_date(series[-1][0])}، "
-                       f"فمتقارنهمش بالسعر اللي فوق.")
+        price_note += (f" الشارت والتحليل أسفل آخر جلسة فيهما {ar_date(series[-1][0])}، "
+                       f"فلا تقارنهما بالسعر أعلاه.")
     if chart_series and price_date and str(chart_series[-1][0])[:10] > str(price_date)[:10]:
         price_note += (f" الشارت فيه جلسة أحدث: {ar_date(chart_series[-1][0])} بإغلاق "
-                       f"{n2(chart_series[-1][1])} {cw} — الجلسة دي لسه مش في ملف الأسعار "
-                       f"اللي الرقم اللي فوق جاي منه، فمتحسبهمش رقم واحد.")
+                       f"{n2(chart_series[-1][1])} {cw} — تلك الجلسة ليست بعد في ملف الأسعار "
+                       f"الذي جاء منه الرقم أعلاه، فلا تحسبهما رقمًا واحدًا.")
     if no_price:
         # السبب اتقال في مكان التغيّر، فمفيش سطر تاني يعيد نفس الكلام.
         price_note = ""
@@ -945,8 +945,9 @@ def stock_page(D, sym):
         why = (D.prices.get("unavailable") or {}).get(sym) or {}
         stored = str(why.get("reason") or "").strip()
         reason = stored or "مفيش إغلاق للسهم في ملف الأسعار الأخير"
-        price_note = (f"آخر إغلاق عندنا للسهم من جلسة {ar_date(price_date)}. {reason}، "
-                      f"فالرقم فوق أقدم من آخر جلسة عندنا ومش سعر لحظي. مش بنحط رقم مش موجود في الملف.")
+        price_note = (f"آخر إغلاق لدينا للسهم من جلسة {ar_date(price_date)}. {reason}، "
+                      f"فالرقم أعلاه أقدم من آخر جلسة لدينا وليس سعرًا لحظيًا. "
+                      f"ولا نضع رقمًا غير موجود في الملف.")
     # بنشيل الرقم من الكارت ونسيب السبب مكانه، والشارت بيفضل (السلسلة موجودة).
     cmp_table = "" if no_price else f"""<table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
       <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
