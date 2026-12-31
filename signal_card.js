@@ -15,6 +15,13 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
+  /* سجل الكلام: الموقع بالعربي الفصيح، والقناة بالمصري. الحاجة الواحدة ليها كلمتين،
+     مش ترجمة وقت البناء. الافتراضي هو كلام القناة زي ما هو بالحرف. */
+  const SITE = (typeof process !== "undefined" && process.argv ? process.argv.indexOf("--site") !== -1 : false);
+  const W = SITE
+    ? { wins: "فوق سعر الدخول", rate: "نسبة الإشارات المقفولة اللي قفلت فوق سعر الدخول: " }
+    : { wins: "في المكسب", rate: "نسبة الإشارات المقفولة اللي كسبت: " };
+
   /* أقل من 20 إشارة مقفولة من نفس النوع: مفيش نسبة، بنقول العدد وبس. */
   const MIN_CLOSED = 20;
 
@@ -123,11 +130,11 @@
       /* اللي بيقفل من غير هدف ولا وقف لازم السطر نفسه يقول إزاي، مش سطر تحته:
          القارئ مش المفروض يسأل "إزاي ٥ كسبوا من غير هدف؟". */
       const wins = hitsCount === null ? "" : (hitsCount === closedCount
-        ? "، وكلها في المكسب"
-        : "، منها " + hitsCount + " في المكسب");
+        ? "، وكلها " + W.wins + ""
+        : "، منها " + hitsCount + " " + W.wins);
       bits.push(closedCount + " قفلت عند آخر أفقها (٥ جلسات)" + wins + " — ولا واحدة منهم لمست هدف أو وقف");
     } else {
-      if (closedCount !== null) bits.push(closedCount + " قفلت" + (hitsCount !== null ? " (" + hitsCount + " في المكسب)" : ""));
+      if (closedCount !== null) bits.push(closedCount + " قفلت" + (hitsCount !== null ? " (" + hitsCount + " " + W.wins + ")" : ""));
       if (hit !== null) bits.push(hit + " وصلوا الهدف");
       if (stopped !== null) bits.push(stopped + " وقفوا");
     }
@@ -140,7 +147,7 @@
       const rate = ((wins / closed) * 100).toFixed(0) + "% من " + closed + " إشارة مقفولة";
       return {
         line: head, rate: rate,
-        note: (hitsCount !== null ? "نسبة الإشارات المقفولة اللي كسبت: " : "نسبة الوصول للهدف: ") + rate + "."
+        note: (hitsCount !== null ? W.rate : "نسبة الوصول للهدف: ") + rate + "."
       };
     }
     return {
@@ -797,7 +804,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       /* نفس شكل سطر السجل اللي الكارت بيطبعه، بما فيه القفلات والمكسب. */
       const recClosed = num(rec.closed), recHits = num(rec.hits);
       lines.push("السجل (BUY) من " + String(rec.from || "") + " لـ " + String(rec.to || "") + ": " + num(rec.issued) + " إشارة · " +
-        (recClosed === null ? "" : recClosed + " قفلت (" + (recHits === null ? 0 : recHits) + " في المكسب) · ") +
+        (recClosed === null ? "" : recClosed + " قفلت (" + (recHits === null ? 0 : recHits) + " " + W.wins + ") · ") +
         num(rec.hit_target) + " وصلوا الهدف · " + num(rec.hit_stop) + " وقفوا · " + num(rec.open) + " لسه مفتوحة");
       const closedForNote = recClosed === null ? num(rec.hit_target) + num(rec.hit_stop) : recClosed;
       if (closedForNote < SC.MIN_CLOSED) {
