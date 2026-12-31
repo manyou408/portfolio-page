@@ -164,6 +164,8 @@ const LEVELS=["beginner","mid","expert"];
 /* مفيش مستوى افتراضي: الزائر الجديد بيختار بنفسه قبل أي رقم. الاختيار بيتحفظ، والزائر اللي رجع بيلاقي نفس المستوى. */
 let LEVEL=null;
 try{ const v=localStorage.getItem("egx_level"); if(LEVELS.indexOf(v)>=0) LEVEL=v; }catch(e){}
+/* البوابة بتتطبق قبل أي رقم: الزائر اللي لسه مختارش مستوى ميشوفش الأرقام تظهر وتختفي بعد عشر ثواني. */
+showChooser(LEVEL===null);
 function paintBtns(){
   LEVELS.forEach(function(k){ const b=document.getElementById("lv_"+k); if(b) b.className="lvbtn"+(k===LEVEL?" on":""); });
 }
@@ -532,122 +534,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
       return iso;
     }catch(e){ return null; }
   }
-  /* جملتين منفصلتين: وقت الختم اللي مكتوب جوه السجل، ووقت الإثبات اللي الإثبات نفسه بيقوله.
-     الاتنين بيتكتبوا، والصفحة مش بتقول إن الإثبات بيثبت وقت الختم. */
-  let curProofTime=null, curProofOk=null, curProofState="";
-  /* سطر التوقيت بقى قايمة لكل جلسة، وكل سطر بيتقرا من ledger/<session>.proof.json.
-     مفيش رقم بلوك مكتوب بإيد هنا، ومفيش رجوع لخريطة قديمة. */
-  /* حالة الإثبات لكل جلسة: كل سطر بيتقرا من ledger/<session>.proof.json بس.
-     لو الملف مش موجود، السطر بيقول معلّق — ومفيش رقم بلوك مكتوب بإيد هنا. */
-  /* نفس sessList اللي فوق: الجلسات الموجودة في السجل، مرتبة. */
-  const pLines=[];
-  /* مصدر أسعار كل جلسة بيتجمع هنا، وسطر الإفصاح بيتكتب منه بعد ما اللوب يخلص. */
-  const PSRC={};
-  for(const s of sessList){
-    let st=null, psrc=null, ok=null;
-    try{
-      const r=await fetch("ledger/"+s+".proof.json?t="+Date.now(),{cache:"no-store"});
-      if(r.ok){ const p=await r.json(); if(p&&typeof p.state==="string") st=p; }
-    }catch(e){}
-    /* هل الإثبات اللي جنب السجل هو نفسه اللي الملف المنشور بيغطيه؟
-       بنقارن بصمة السجل اللي في ملف .sha256 ببصمة السجل اللي في الإثبات،
-       وبصمة ملف .ots اللي جنبنا بالبصمة اللي الإثبات بيقولها. */
-    if(st){
-      try{
-        const rs=await fetch("ledger/"+s+".sha256?t="+Date.now(),{cache:"no-store"});
-        const ro=await fetch("ledger/"+s+".json.ots?t="+Date.now(),{cache:"no-store"});
-        if(rs.ok&&ro.ok){
-          const declared=String(await rs.text()).trim().split(/\s+/)[0];
-          const buf=await ro.arrayBuffer();
-          const dig=await crypto.subtle.digest("SHA-256",buf);
-          const otsHex=Array.prototype.map.call(new Uint8Array(dig),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");
-          ok=(!st.file_sha256||declared===st.file_sha256)&&(!st.proof_sha256||otsHex===st.proof_sha256);
-        }
-      }catch(e){}
-    }
-    /* مصدر أسعار الجلسة: بيتقرا من price_source في سجل الجلسة نفسها.
-       لو المصدر مش second_source مفيش سطر خالص، ولو الحقل مش موجود مفيش سطر ومفيش خطأ. */
-    try{
-      const r2=await fetch("ledger/"+s+".json?t="+Date.now(),{cache:"no-store"});
-      if(r2.ok){ const L2=await r2.json(); if(L2&&L2.price_source&&typeof L2.price_source==="object") psrc=L2.price_source; }
-    }catch(e){}
-    if(psrc) PSRC[s]=psrc;
-    const bl=st&&st.state==="anchored"?((st.block_heights||st.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
-    let line;
-    let earliest=null;
-    if(st&&st.state==="anchored"&&bl.length){
-      const times=(await Promise.all(bl.map(function(h){ return blockTime(h); }))).filter(Boolean).sort();
-      earliest=times.length?times[0]:null;
-      line='بصمة السجل متثبتة في بلوكات بيتكوين '+bl.join(' و')+(earliest?' — وأول بلوك فيهم اتعدّن '+earliest:'')+'.';
-    } else if(st&&st.state==="anchored"){
-      line='الإثبات متثبت، بس ملف الإثبات مش مكتوب فيه رقم البلوك.';
-    } else if(st&&st.state==="pending"){
-      line='الإثبات متسلّم ولسه معلّق؛ مفيش بلوك بيتكوين أكّده لسه.';
-    } else {
-      line='مفيش ملف إثبات منشور للجلسة دي، فالحالة معلّق — ومش بنكتب رقم من غير ملف.';
-    }
 
-    if(ok===false){
-      line+=' والنسخة اللي جنب السجل هنا مش هي اللي الإثبات المنشور بيغطيها (البصمة مختلفة)، فإحنا مش بنعرضها كإثبات.';
-    }
-    if(s===day(led.session)){ curProofTime=earliest; curProofOk=ok; curProofState=st?String(st.state||""):""; }
-    pLines.push('<p><b>'+iso(s)+'</b> — '+line+'</p>');
-    /* نسخة التصحيح ليها ختمها المستقل: بيتقرا من ملفها هي، وبيتعرض جنب سطر الجلسة
-       عشان القارئ يشوف إن الاتنين مختومين، كل واحد بملفه. */
-    try{
-      /* أعلى نسخة تصحيح منشورة، زي الجدول والملاحظة: لو فيه c2، سطر الإثبات
-         لازم يتكلم عن ختم c2، مش عن ختم c1 اللي بقى أقدم. */
-      let rc=null, cp=null;
-      for(const cn of [3,2,1]){
-        try{
-          const r=await fetch("ledger/"+s+".c"+cn+".proof.json?t="+Date.now(),{cache:"no-store"});
-          if(r.ok){ rc=r; cp=await r.json(); break; }
-        }catch(e){}
-      }
-      if(rc){
-        if(CORR){ CORR.proof=true; CORR.proofPending=!!(cp&&cp.state==="pending"); }
-        const cbl=cp&&cp.state==="anchored"?((cp.block_heights||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
-        let cline;
-        if(cbl.length){
-          const ctimes=(await Promise.all(cbl.map(function(h){ return blockTime(h); }))).filter(Boolean).sort();
-          cline='نسخة التصحيح ليها ختمها المستقل: بصمتها متثبتة في بلوكات بيتكوين '+cbl.join(' و')+(ctimes.length?' — وأول بلوك فيهم اتعدّن '+ctimes[0]:'')+'.';
-        } else if(cp&&cp.state==="pending"){
-          cline='نسخة التصحيح ليها ختمها المستقل، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه.';
-        } else {
-          cline='نسخة التصحيح ليها ملف إثبات منشور، وحالته مش مكتوبة فيه.';
-        }
-        pLines.push('<p><b>'+iso(s)+'</b> — '+cline+'</p>');
-      }
-    }catch(e){}
-
-    if(psrc&&psrc.source==="second_source"){
-      const det=String(psrc.detail||"").replace(/[<>&]/g,"");
-      pLines.push('<p><b>'+iso(s)+'</b> — مصدر الأسعار: '+(det||"الأسعار جت من مزوّد تاني، وتقرير البورصة للجلسة دي لسه ماتنشرش.")+'</p>');
-    }
-  }
-  const head1=CORR
-    ? '<p>الصفوف اللي تحت جاية من ملف التصحيح <span class="ltr">'+CORR.file+'</span>، واتختم في <b class="ltr">'+String(led.sealed_at||led.generated_at||"").replace(/[<>&]/g,"")+'</b> (يوم '+iso(day(led.sealed_at||led.generated_at))+'): ده الوقت المسجّل جوه ملف التصحيح نفسه. الأصل <span class="ltr">'+CORR.file.replace(/\.c\d+\.json$/,".json")+'</span> اتختم في <b class="ltr">'+CORR.origSealed.replace(/[<>&]/g,"")+'</b> وسايبه زي ما هو، والوقت المسجّل فوق بتاع الأصل. الجلسة '+iso(led.session)+'.</p>'
-    : '<p>السجل ده مكتوب جواه إنه اتختم في <b class="ltr">'+String(led.generated_at||led.sealed_at||"").replace(/[<>&]/g,"")+'</b> — وده الوقت المسجّل جوه الملف نفسه (يوم '+iso(sealed)+')، مش وقت الإثبات. والجلسة اللي جواه '+iso(led.session)+'؛ يعني السجل مضمون من يوم الختم ورايح، وأي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>';
-  const head2=CORR
-    ? '<p>الوقت اللي فوق بتاع الأصل. '
-      +(curProofTime
-        ? 'الإثبات بيّن إن الأصل كان موجود قبل '+curProofTime+'، وده وقت البلوك اللي فيه إثبات الأصل. '
-        : (curProofState==="pending"
-          ? 'الأصل عنده ملف إثبات منشور، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه، فمفيش وقت بلوك نذكره للأصل. '
-          : 'مفيش ملف إثبات منشور للأصل لحد دلوقتي، فمفيش وقت بلوك نذكره للأصل. '))
-      +(CORR.proof
-        ? (CORR.proofPending
-          ? 'والتصحيح اللي الصفوف جاية منه له ملف إثبات منشور جنبه <span class="ltr">'+CORR.file.replace(/\.json$/,".proof.json")+'</span>، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه. '
-          : 'والتصحيح اللي الصفوف جاية منه له ملف إثبات جنبه <span class="ltr">'+CORR.file.replace(/\.json$/,".proof.json")+'</span>، ووقته هو اللي يتحسب للصفوف دي. ')
-        : 'والتصحيح اللي الصفوف جاية منه مفيش ملف إثبات منشور جنبه لحد دلوقتي، فمفيش وقت بلوك ننسبه للصفوف دي. ')
-      +'الاتنين بيتقروا لوحدهم ومش بنخلطهم.</p>'
-    : (curProofTime
-      ? '<p>الإثبات بيّن إن الملف كان موجود قبل '+curProofTime+' — ده وقت البلوك اللي فيه الإثبات، وممكن يكون بعد وقت الختم المسجّل، وإحنا بنقول الاتنين ومش بنخلطهم.</p>'
-      : '<p>مفيش بلوك بيتكوين فيه الإثبات لسه، فمش بنقول إن الإثبات بيثبت وقت الختم.</p>');
-  const head3='<p>الختم بيثبت إن الملف كان موجود قبل وقت الإثبات، ومش بيثبت إننا صادقين. البصمة بتثبت إن المحتوى ماتغيّرش بعد كده.</p>';
-  /* الإفصاح بيتكتب دلوقتي من اللي الملفات قالته، مش قبل كده. */
-  fillSourceNote(sessList,PSRC);
-  proof.innerHTML=head1+head2+head3+'<p>حالة التوقيت لكل جلسة موجودة في السجل، وكل سطر متقرا من ملف الإثبات اللي جنب جلسته (ledger/&lt;session&gt;.proof.json):</p>'+pLines.join('');
 
   const rows=sigs.map(s=>({s,ret:isClosed(s)&&s.outcome.return_pct!=null?Number(s.outcome.return_pct):null}))
     .sort((a,b)=>{ if(a.ret==null&&b.ret==null) return 0; if(a.ret==null) return 1; if(b.ret==null) return -1; return b.ret-a.ret; });
@@ -874,6 +761,125 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
   });
   if(LEVEL===null){ showChooser(true); paintBtns(); }
   else { showChooser(false); window.__paintRows(); }
+
+  /* قسم الختم بيتحرك لآخر السلسلة: كان بيوقف رسم الجدول لحد ما يخلص تحميل ملفات الإثبات لكل جلسة،
+     فالصفحة كانت تفضل «بنقرا ملف السجل…» ٢٠-٣٠ ثانية. الجدول بيتعرض الأول، والختم بيتملي بعده. */
+  /* جملتين منفصلتين: وقت الختم اللي مكتوب جوه السجل، ووقت الإثبات اللي الإثبات نفسه بيقوله.
+     الاتنين بيتكتبوا، والصفحة مش بتقول إن الإثبات بيثبت وقت الختم. */
+  let curProofTime=null, curProofOk=null, curProofState="";
+  /* سطر التوقيت بقى قايمة لكل جلسة، وكل سطر بيتقرا من ledger/<session>.proof.json.
+     مفيش رقم بلوك مكتوب بإيد هنا، ومفيش رجوع لخريطة قديمة. */
+  /* حالة الإثبات لكل جلسة: كل سطر بيتقرا من ledger/<session>.proof.json بس.
+     لو الملف مش موجود، السطر بيقول معلّق — ومفيش رقم بلوك مكتوب بإيد هنا. */
+  /* نفس sessList اللي فوق: الجلسات الموجودة في السجل، مرتبة. */
+  const pLines=[];
+  /* مصدر أسعار كل جلسة بيتجمع هنا، وسطر الإفصاح بيتكتب منه بعد ما اللوب يخلص. */
+  const PSRC={};
+  for(const s of sessList){
+    let st=null, psrc=null, ok=null;
+    try{
+      const r=await fetch("ledger/"+s+".proof.json?t="+Date.now(),{cache:"no-store"});
+      if(r.ok){ const p=await r.json(); if(p&&typeof p.state==="string") st=p; }
+    }catch(e){}
+    /* هل الإثبات اللي جنب السجل هو نفسه اللي الملف المنشور بيغطيه؟
+       بنقارن بصمة السجل اللي في ملف .sha256 ببصمة السجل اللي في الإثبات،
+       وبصمة ملف .ots اللي جنبنا بالبصمة اللي الإثبات بيقولها. */
+    if(st){
+      try{
+        const rs=await fetch("ledger/"+s+".sha256?t="+Date.now(),{cache:"no-store"});
+        const ro=await fetch("ledger/"+s+".json.ots?t="+Date.now(),{cache:"no-store"});
+        if(rs.ok&&ro.ok){
+          const declared=String(await rs.text()).trim().split(/\s+/)[0];
+          const buf=await ro.arrayBuffer();
+          const dig=await crypto.subtle.digest("SHA-256",buf);
+          const otsHex=Array.prototype.map.call(new Uint8Array(dig),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");
+          ok=(!st.file_sha256||declared===st.file_sha256)&&(!st.proof_sha256||otsHex===st.proof_sha256);
+        }
+      }catch(e){}
+    }
+    /* مصدر أسعار الجلسة: بيتقرا من price_source في سجل الجلسة نفسها.
+       لو المصدر مش second_source مفيش سطر خالص، ولو الحقل مش موجود مفيش سطر ومفيش خطأ. */
+    try{
+      const r2=await fetch("ledger/"+s+".json?t="+Date.now(),{cache:"no-store"});
+      if(r2.ok){ const L2=await r2.json(); if(L2&&L2.price_source&&typeof L2.price_source==="object") psrc=L2.price_source; }
+    }catch(e){}
+    if(psrc) PSRC[s]=psrc;
+    const bl=st&&st.state==="anchored"?((st.block_heights||st.blocks||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
+    let line;
+    let earliest=null;
+    if(st&&st.state==="anchored"&&bl.length){
+      const times=(await Promise.all(bl.map(function(h){ return blockTime(h); }))).filter(Boolean).sort();
+      earliest=times.length?times[0]:null;
+      line='بصمة السجل متثبتة في بلوكات بيتكوين '+bl.join(' و')+(earliest?' — وأول بلوك فيهم اتعدّن '+earliest:'')+'.';
+    } else if(st&&st.state==="anchored"){
+      line='الإثبات متثبت، بس ملف الإثبات مش مكتوب فيه رقم البلوك.';
+    } else if(st&&st.state==="pending"){
+      line='الإثبات متسلّم ولسه معلّق؛ مفيش بلوك بيتكوين أكّده لسه.';
+    } else {
+      line='مفيش ملف إثبات منشور للجلسة دي، فالحالة معلّق — ومش بنكتب رقم من غير ملف.';
+    }
+
+    if(ok===false){
+      line+=' والنسخة اللي جنب السجل هنا مش هي اللي الإثبات المنشور بيغطيها (البصمة مختلفة)، فإحنا مش بنعرضها كإثبات.';
+    }
+    if(s===day(led.session)){ curProofTime=earliest; curProofOk=ok; curProofState=st?String(st.state||""):""; }
+    pLines.push('<p><b>'+iso(s)+'</b> — '+line+'</p>');
+    /* نسخة التصحيح ليها ختمها المستقل: بيتقرا من ملفها هي، وبيتعرض جنب سطر الجلسة
+       عشان القارئ يشوف إن الاتنين مختومين، كل واحد بملفه. */
+    try{
+      /* أعلى نسخة تصحيح منشورة، زي الجدول والملاحظة: لو فيه c2، سطر الإثبات
+         لازم يتكلم عن ختم c2، مش عن ختم c1 اللي بقى أقدم. */
+      let rc=null, cp=null;
+      for(const cn of [3,2,1]){
+        try{
+          const r=await fetch("ledger/"+s+".c"+cn+".proof.json?t="+Date.now(),{cache:"no-store"});
+          if(r.ok){ rc=r; cp=await r.json(); break; }
+        }catch(e){}
+      }
+      if(rc){
+        if(CORR){ CORR.proof=true; CORR.proofPending=!!(cp&&cp.state==="pending"); }
+        const cbl=cp&&cp.state==="anchored"?((cp.block_heights||[]).map(Number).filter(n=>n>0).sort((a,b)=>a-b)):[];
+        let cline;
+        if(cbl.length){
+          const ctimes=(await Promise.all(cbl.map(function(h){ return blockTime(h); }))).filter(Boolean).sort();
+          cline='نسخة التصحيح ليها ختمها المستقل: بصمتها متثبتة في بلوكات بيتكوين '+cbl.join(' و')+(ctimes.length?' — وأول بلوك فيهم اتعدّن '+ctimes[0]:'')+'.';
+        } else if(cp&&cp.state==="pending"){
+          cline='نسخة التصحيح ليها ختمها المستقل، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه.';
+        } else {
+          cline='نسخة التصحيح ليها ملف إثبات منشور، وحالته مش مكتوبة فيه.';
+        }
+        pLines.push('<p><b>'+iso(s)+'</b> — '+cline+'</p>');
+      }
+    }catch(e){}
+
+    if(psrc&&psrc.source==="second_source"){
+      const det=String(psrc.detail||"").replace(/[<>&]/g,"");
+      pLines.push('<p><b>'+iso(s)+'</b> — مصدر الأسعار: '+(det||"الأسعار جت من مزوّد تاني، وتقرير البورصة للجلسة دي لسه ماتنشرش.")+'</p>');
+    }
+  }
+  const head1=CORR
+    ? '<p>الصفوف اللي تحت جاية من ملف التصحيح <span class="ltr">'+CORR.file+'</span>، واتختم في <b class="ltr">'+String(led.sealed_at||led.generated_at||"").replace(/[<>&]/g,"")+'</b> (يوم '+iso(day(led.sealed_at||led.generated_at))+'): ده الوقت المسجّل جوه ملف التصحيح نفسه. الأصل <span class="ltr">'+CORR.file.replace(/\.c\d+\.json$/,".json")+'</span> اتختم في <b class="ltr">'+CORR.origSealed.replace(/[<>&]/g,"")+'</b> وسايبه زي ما هو، والوقت المسجّل فوق بتاع الأصل. الجلسة '+iso(led.session)+'.</p>'
+    : '<p>السجل ده مكتوب جواه إنه اتختم في <b class="ltr">'+String(led.generated_at||led.sealed_at||"").replace(/[<>&]/g,"")+'</b> — وده الوقت المسجّل جوه الملف نفسه (يوم '+iso(sealed)+')، مش وقت الإثبات. والجلسة اللي جواه '+iso(led.session)+'؛ يعني السجل مضمون من يوم الختم ورايح، وأي إشارة قبل كده اتعملت إعادة بناء واتختمت بتاريخ الختم اللي فوق، مش بتاريخ الجلسة.</p>';
+  const head2=CORR
+    ? '<p>الوقت اللي فوق بتاع الأصل. '
+      +(curProofTime
+        ? 'الإثبات بيّن إن الأصل كان موجود قبل '+curProofTime+'، وده وقت البلوك اللي فيه إثبات الأصل. '
+        : (curProofState==="pending"
+          ? 'الأصل عنده ملف إثبات منشور، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه، فمفيش وقت بلوك نذكره للأصل. '
+          : 'مفيش ملف إثبات منشور للأصل لحد دلوقتي، فمفيش وقت بلوك نذكره للأصل. '))
+      +(CORR.proof
+        ? (CORR.proofPending
+          ? 'والتصحيح اللي الصفوف جاية منه له ملف إثبات منشور جنبه <span class="ltr">'+CORR.file.replace(/\.json$/,".proof.json")+'</span>، ولسه معلّق: مفيش بلوك بيتكوين أكّده لسه. '
+          : 'والتصحيح اللي الصفوف جاية منه له ملف إثبات جنبه <span class="ltr">'+CORR.file.replace(/\.json$/,".proof.json")+'</span>، ووقته هو اللي يتحسب للصفوف دي. ')
+        : 'والتصحيح اللي الصفوف جاية منه مفيش ملف إثبات منشور جنبه لحد دلوقتي، فمفيش وقت بلوك ننسبه للصفوف دي. ')
+      +'الاتنين بيتقروا لوحدهم ومش بنخلطهم.</p>'
+    : (curProofTime
+      ? '<p>الإثبات بيّن إن الملف كان موجود قبل '+curProofTime+' — ده وقت البلوك اللي فيه الإثبات، وممكن يكون بعد وقت الختم المسجّل، وإحنا بنقول الاتنين ومش بنخلطهم.</p>'
+      : '<p>مفيش بلوك بيتكوين فيه الإثبات لسه، فمش بنقول إن الإثبات بيثبت وقت الختم.</p>');
+  const head3='<p>الختم بيثبت إن الملف كان موجود قبل وقت الإثبات، ومش بيثبت إننا صادقين. البصمة بتثبت إن المحتوى ماتغيّرش بعد كده.</p>';
+  /* الإفصاح بيتكتب دلوقتي من اللي الملفات قالته، مش قبل كده. */
+  fillSourceNote(sessList,PSRC);
+  proof.innerHTML=head1+head2+head3+'<p>حالة التوقيت لكل جلسة موجودة في السجل، وكل سطر متقرا من ملف الإثبات اللي جنب جلسته (ledger/&lt;session&gt;.proof.json):</p>'+pLines.join('');
 }).catch(e=>{
   $("counts").innerHTML='<div class="stat" style="grid-column:1/-1"><b style="font-size:24px;line-height:1.4">مفيش</b><span>ملف السجل مش راضي يتحمّل</span></div>';
   $("rows").innerHTML='<div class="note">جرّب تحديث الصفحة.</div>';
@@ -946,6 +952,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+
 
 
 
