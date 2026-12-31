@@ -404,6 +404,13 @@ def cmp_cells(rel):
     return cell(rel["stock"]) + cell(rel["index"]) + cell(rel["diff"])
 
 
+def px(v):
+    """سعر بخانتين عشريتين، وثلاث تحت الجنيه — عشان المعادلة المطبوعة تتوصل للنتيجة."""
+    if v is None:
+        return "—"
+    return n2(v) if abs(v) >= 1 else f"{v:.3f}"
+
+
 def period_window(series, days):
     """نافذة بالتقويم: من الجلسة اللي عند أو قبل (آخر جلسة − days) لآخر جلسة.
     دي النافذة الوحيدة على الصفحة: الجدول والشارت الاتنين بيقروا منها، فالتاريخ
@@ -738,14 +745,14 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 {extra_ld}
 </head>
 <body data-lvl="beginner">
-<script>try{{var v=localStorage.getItem("lvl");if(v==="intermediate")document.body.setAttribute("data-lvl",v);else if(v==="beginner")document.body.setAttribute("data-lvl",v)}}catch(e){{}}</script>
+<script>try{{var v=localStorage.getItem("lvl");if(v==="intermediate"||v==="expert"||v==="beginner")document.body.setAttribute("data-lvl",v)}}catch(e){{}}</script>
 <header class="top">
   <a class="brand" href="{('../' if depth else '')}index.html">رادار البورصة</a>
   <nav>
     <a href="{('../' if depth else '')}stocks.html">الأسهم</a><span class="nsep" aria-hidden="true">·</span>
     <a href="{('../' if depth else '')}record.html">السجل</a><span class="nsep" aria-hidden="true">·</span>
     <a href="{('../' if depth else '')}index.html#learnCard">تعلّم</a>
-    <span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button></span>
+    <span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>
   </nav>
 </header>
 <script>(function(){{var b=document.body;function set(v){{b.setAttribute("data-lvl",v);try{{localStorage.setItem("lvl",v)}}catch(e){{}}}}document.querySelectorAll("[data-set-lvl]").forEach(function(el){{el.addEventListener("click",function(){{set(el.getAttribute("data-set-lvl"))}})}})}})();</script>
@@ -1011,7 +1018,7 @@ def stock_page(D, sym):
     if price is not None and not no_price:
         # سهم سعره أقل من جنيه: خانتان عشريتان بتضيّع الفرق، فالمعادلة المطبوعة
         # ما بتوصلش للنسبة المطبوعة. بنكتب ثلاث خانات تحت الجنيه.
-        _px = lambda v: n2(v) if abs(v) >= 1 else f"{v:.3f}"
+        _px = px
         _chg_txt0 = (n2(change) if abs(change or 0) >= 0.01
                      else f"{change:.3f}".rstrip("0").rstrip("."))
         def _b(*paras):
@@ -1078,6 +1085,61 @@ def stock_page(D, sym):
             "آخر ٢٠٠، ووجودهما يبيّن الاتجاه بدل تقلبات الجلسة الواحدة.",
             "الأعمدة الرمادية حجم التداول، والخط المتقطع آخر إغلاق منشور.",
             "وإذا انقطع الخط، فالسبب جلسات غير موجودة في ملفنا، ولا نوصل بين نقطتين لا نعرف ما بينهما.")
+    # ---- مستوى خبير: أرقام فقط، لا نصوص. ما يراه القارئ هنا لا يراه في متوسط. ----
+    _EXP = {}
+    if price is not None and not no_price:
+        # ١) متوسطات ٥٠ و٢٠٠ كأرقام، وتواريخها
+        if ma50 and ma200:
+            _m50d, _m50v = ma50[-1]
+            _m200d, _m200v = ma200[-1]
+            _EXP["ma"] = (f'<div class="exp"><dl class="facts">'
+                          f'<div><dt>متوسط ٥٠ جلسة</dt><dd class="num">{px(_m50v)} {cw}</dd>'
+                          f'<span class="when">{ar_date(_m50d)}</span></div>'
+                          f'<div><dt>متوسط ٢٠٠ جلسة</dt><dd class="num">{px(_m200v)} {cw}</dd>'
+                          f'<span class="when">{ar_date(_m200d)}</span></div>'
+                          f'<div><dt>الإغلاق ÷ متوسط ٥٠</dt><dd class="num">'
+                          f'{(price / _m50v):.3f}×</dd></div>'
+                          f'<div><dt>الإغلاق ÷ متوسط ٢٠٠</dt><dd class="num">'
+                          f'{(price / _m200v):.3f}×</dd></div>'
+                          f'</dl></div>')
+        # ٢) سلسلة الجلسات كاملة كجدول
+        _srows = []
+        for _i, (_d, _c) in enumerate(chart_series):
+            _pv = chart_series[_i - 1][1] if _i else None
+            _ch = f"{(_c / _pv - 1) * 100:+.2f}%" if _pv else "—"
+            _srows.append(f'<tr><td class="num">{esc(str(_d)[:10])}</td>'
+                          f'<td class="num">{px(_c)}</td><td class="num">{_ch}</td></tr>')
+        _EXP["series"] = ('<div class="exp"><details><summary>سلسلة الجلسات كاملة '
+                          f'({n0(len(chart_series))} جلسة)</summary>'
+                          '<div class="serieswrap"><table class="t"><thead><tr>'
+                          '<th>الجلسة</th><th>الإغلاق</th><th>التغيّر</th></tr></thead><tbody>'
+                          + "".join(_srows) + '</tbody></table></div></details></div>')
+        # ٣) الحجم مع عدد الجلسات وراء كل متوسط
+        _vrows = []
+        for _lbl, _avg, _n in (("٣٠ جلسة", pb.get("vol_avg_30"), pb.get("vol_bars_30")),
+                               ("٩٠ جلسة", pb.get("vol_avg_90"), pb.get("vol_bars_90"))):
+            _vrows.append(f'<tr><td>{_lbl}</td><td class="num">{n0(_avg) if _avg else "—"}</td>'
+                          f'<td class="num">{n0(_n) if _n else "—"}</td></tr>')
+        _EXP["vol"] = ('<div class="exp"><table class="t"><caption>متوسط الحجم وعدد الجلسات '
+                       'التي حُسب عليها</caption><thead><tr><th>المدة</th><th>متوسط الحجم</th>'
+                       '<th>جلسات فيها حجم</th></tr></thead><tbody>'
+                       + "".join(_vrows) + '</tbody></table></div>')
+        # ٤) سجل الإشارات كامل
+        if sigs:
+            _grows = []
+            for _sg in reversed(sigs):
+                _oc = _sg.get("outcome") or {}
+                _grows.append(f'<tr><td class="num">{esc(str(_sg.get("session") or _sg.get("date") or "")[:10])}</td>'
+                              f'<td>{esc(str(_sg.get("decision") or ""))}</td>'
+                              f'<td class="num">{n2(_sg.get("price")) if _sg.get("price") else "—"}</td>'
+                              f'<td>{esc(str(_oc.get("state") or ""))}</td></tr>')
+            _EXP["sigs"] = ('<div class="exp"><table class="t"><caption>سجل الإشارات كامل '
+                            f'({n0(len(sigs))} إشارة)</caption><thead><tr><th>الجلسة</th>'
+                            '<th>القرار</th><th>السعر</th><th>النتيجة</th></tr></thead><tbody>'
+                            + "".join(_grows) + '</tbody></table></div>')
+    for _k in ("ma", "series", "vol", "sigs"):
+        _EXP.setdefault(_k, "")
+
     for _k in ("price", "change", "return", "index", "hilo", "ranges", "chart"):
         _BEG.setdefault(_k, "")
 
@@ -1114,14 +1176,18 @@ def stock_page(D, sym):
         <div class="hintbar">الشارت من {esc(hist_source)} — كل ما لدينا لهذا السهم، وليس تاريخه كله. {chart_note}</div>
         {f'<p class="src">{flat_note}</p>' if flat_note else ''}
     {cmp_table}
+    {_EXP["ma"]}
+    {_EXP["vol"]}
     {_BEG["return"]}
     {_BEG["index"]}
     {_BEG["hilo"]}
+    {_EXP["sigs"]}
     <p class="hintbar">المتوسطات: متوسط إغلاق آخر ٥٠ وآخر ٢٠٠ جلسة على السلسلة نفسها. والمقارنة: الجلسات المشتركة نفسها بين السهم والمؤشر، لا تاريخان مختلفان.</p>
     <p class="hintbar">اسحب الشارت بإصبعك أو بالفأرة، وقرّب بإصبعين أو بعجلة الفأرة.</p>
     {_BEG["chart"]}
   </div>
   <p class="src">الشارت من إغلاقات الجلسات الموجودة في الملفات (آخر جلسة {ar_date(series[-1][0])}). الأخبار والأرقام تتأخر جلسة أو أكثر، وذلك مكتوب في السجل.</p>
+  {_EXP["series"]}
   <script type="application/json" id="series-{esc(tick)}">{series_json}</script>
 </section>
 """)
@@ -1822,6 +1888,12 @@ h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .ranges button{flex:1 1 0;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;font-family:inherit;cursor:pointer}
 .ranges button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 /* شرح المبتدئين: يظهر في مستوى «مبتدئ» ويختفي في «متوسط» و«خبير». شرح فقط: لا يغيّر رقمًا ولا ترتيبًا. */
+.exp{display:none}
+body[data-lvl="expert"] .exp{display:block}
+.exp{margin:16px 0 0}
+.exp table.t{margin-top:6px}
+.exp details summary{font-size:12.5px;color:var(--muted);cursor:pointer;margin:6px 0}
+.exp .serieswrap{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:3px}
 .beg{display:none}
 body[data-lvl="beginner"] .beg{display:block}
 .beg{margin:14px 0 0;padding:0 14px 0 0;border-right:2px solid var(--line);font-size:15px;line-height:1.95}
