@@ -992,10 +992,11 @@ def stock_page(D, sym):
         _r = period_row(chart_series, idx_series, _days)
         if not _r:
             continue
-        _prows.append(f'<tr><td>{_lbl}</td><td class="num">{esc(ar_date(_r["from"]))}</td>'
+        _prows.append(f'<tr><td class="per"><span class="pl">{_lbl}</span>'
+                      f'<span class="pf">من {esc(ar_date(_r["from"]))}</span></td>'
                       f'{cmp_cells(_r)}</tr>')
     cmp_table = "" if (no_price or not _prows) else f"""<table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — نفس النافذة للاتنين، ومن إغلاق آخر جلسة عندنا</caption>
-      <thead><tr><th>المدة</th><th>من</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
+      <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
       <tbody>
         {''.join(_prows)}
       </tbody>
