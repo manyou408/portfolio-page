@@ -117,10 +117,25 @@ def display_name(ar, fallback=""):
     """اسم للعرض: من غير الأقواس و«-مصر» الزيادة. الاسم الرسمي بيفضل في الصفحة.
     لو مفيش اسم عربي في الملف، بنستخدم الإنجليزي زي ما هو — مش بنخترع اسم."""
     raw = str(ar or "").strip() or str(fallback or "").strip()
-    s = re.sub(r"\s*\([^)]*\)\s*", " ", raw)
-    s = re.sub(r"\s*-\s*مصر\s*", " ", s)
+    # القوس اللي جوه اسم الشركة غالبًا هو الاسم اللي الناس بتعرفها بيه: (نايل سات)،
+    # (فوديكو)، (سبينالكس). كان بيتشال، فالاسم التجاري ماكانش بيوصل للعنوان خالص.
+    # بنسيب القوس، وبنشيل بس اللاحقة الإدارية «- مصر».
+    s = re.sub(r"\s*-\s*مصر\s*", " ", raw)
     s = re.sub(r"\s{2,}", " ", s).strip(" -،.")
     return s or raw
+
+
+CURRENCY = {"FAITA.CA": "USD"}
+CURRENCY_WORD = {"EGP": "جنيه", "USD": "دولار"}
+
+
+def currency_of(sym):
+    """عملة السهم. الافتراضي جنيه، والاستثناءات مكتوبة هنا صريحة."""
+    return CURRENCY.get(str(sym), "EGP")
+
+
+def currency_word(sym):
+    return CURRENCY_WORD.get(currency_of(sym), "جنيه")
 
 
 def sector_label(sec):
@@ -636,11 +651,11 @@ def make_share_images(D, built):
         pb = D.price_block(sym)
         series = D.series(sym)
         if pb:
-            price_txt = n2(pb["price"]) + " جنيه"
+            price_txt = n2(pb["price"]) + " " + cw
             pct_txt = pct(pb.get("pct"))
             sub = f"{tk} · إغلاق {ar_date(pb.get('date'))}"
         elif series:
-            price_txt = n2(series[-1][1]) + " جنيه"
+            price_txt = n2(series[-1][1]) + " " + cw
             pct_txt = None
             sub = f"{tk} · آخر إغلاق عندنا {ar_date(series[-1][0])}"
         else:
@@ -736,6 +751,8 @@ def stock_page(D, sym):
     pb = D.price_block(sym)
     st = window_stats(series)
     url = f"{SITE}stock/{tick}.html"
+    # عملة السهم: الرقم والكلمة لازم يتفقوا. FAITA بالدولار واسمه بيقول كده.
+    cw = currency_word(sym)
 
     # ---- الأرقام الأساسية ----
     # السعر المعلن والتغيّر بيتحسبوا من نفس السلسلة اللي الشارت والتحليل بيقروا منها،
@@ -791,7 +808,7 @@ def stock_page(D, sym):
     # مفيش «اليوم» في العنوان: الرقم آخر إغلاق عندنا، وممكن يكون جلسة قديمة.
     title = f"سعر سهم {name} ({tick}) — آخر إغلاق وتحليله | رادار البورصة"
     if price is not None:
-        desc = (f"سعر سهم {name} ({tick}) — آخر إغلاق عندنا {n2(price)} جنيه، والتغيّر {pct(chg_pct)} عن آخر إغلاق. "
+        desc = (f"سعر سهم {name} ({tick}) — آخر إغلاق عندنا {n2(price)} {cw}، والتغيّر {pct(chg_pct)} عن آخر إغلاق. "
                 f"آخر إشارة منشورة على السهم بتاريخها ونتيجتها، ومعلومات عن القطاع والتداول.")
     else:
         desc = f"سعر سهم {name} ({tick}) في البورصة المصرية، وآخر إشارة منشورة على السهم ونتيجتها."
@@ -868,8 +885,8 @@ def stock_page(D, sym):
     ])
 
     if price is not None:
-        og_title = f"{name} ({tick}) — {n2(price)} جنيه"
-        og_desc = (f"{name} أغلق عند {n2(price)} جنيه في جلسة {ar_date(price_date)}"
+        og_title = f"{name} ({tick}) — {n2(price)} {cw}"
+        og_desc = (f"{name} أغلق عند {n2(price)} {cw} في جلسة {ar_date(price_date)}"
                    + (f"، والتغيّر {pct(chg_pct)} عن الجلسة اللي قبلها" if chg_pct is not None else "")
                    + ". آخر إشارة منشورة على السهم ونتيجتها، ومعلومات التداول.")
     else:
@@ -893,9 +910,12 @@ def stock_page(D, sym):
                        f"{n2(chart_series[-1][1])} جنيه — الجلسة دي لسه مش في ملف الأسعار "
                        f"اللي الرقم اللي فوق جاي منه، فمتحسبهمش رقم واحد.")
     if pb is None:
+        # السبب الحقيقي بيتكتب زي ما هو متسجل في ملف الأسعار. ممنوع الصفحة تقول
+        # «مالوش صف مقبول في تقرير البورصة» — ده اتهام للبورصة بغلط، والغلط عندنا
+        # في الفحص. اللي القارئ محتاجه هو سبب الفحص نفسه، مش رأي في التقرير.
         why = (D.prices.get("unavailable") or {}).get(sym) or {}
-        asof = ar_date(D.prices.get("asof"))
-        reason = ("السهم مالوش صف مقبول في تقرير جلسة " + asof) if why else ("مفيش إغلاق للسهم في ملف الأسعار الأخير")
+        stored = str(why.get("reason") or "").strip()
+        reason = stored or "مفيش إغلاق للسهم في ملف الأسعار الأخير"
         price_note = (f"آخر إغلاق عندنا للسهم من جلسة {ar_date(price_date)}. {reason}، "
                       f"فالرقم فوق أقدم من آخر جلسة عندنا ومش سعر لحظي. مش بنحط رقم مش موجود في الملف.")
     if price is not None:
@@ -904,11 +924,11 @@ def stock_page(D, sym):
             chg_html = '<div class="chg"><span class="small">التغيّر مش معروف — مفيش إغلاق سابق للسهم في ملف الأسعار</span></div>'
         else:
             chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
-                        '<span class="small">(' + ('+' if (change or 0) > 0 else '') + n2(change) + ' جنيه)</span></div>')
+                        '<span class="small">(' + ('+' if (change or 0) > 0 else '') + n2(change) + ' ' + cw + ')</span></div>')
         out.append(f"""<section class="card">
   <h2>آخر إغلاق عندنا — جلسة {esc(ar_date(price_date))}</h2>
   <div class="pricerow">
-    <div class="big {cls}"><span class="num">{n2(price)}</span> <span class="cur">جنيه</span></div>
+    <div class="big {cls}"><span class="num">{n2(price)}</span> <span class="cur">{cw}</span></div>
     {chg_html}
   </div>
   <p class="src">{price_note}</p>
