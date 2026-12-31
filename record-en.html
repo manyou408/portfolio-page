@@ -204,6 +204,9 @@ const LEVELS=["beginner","mid","expert"];
 /* No silent default: a first-time visitor chooses before seeing a number. The choice is remembered. */
 let LEVEL=null;
 try{ const v=localStorage.getItem("egx_level"); if(LEVELS.indexOf(v)>=0) LEVEL=v; }catch(e){}
+/* Apply the gate before any number renders: a first-time visitor must not see the figures appear
+   and then vanish when the ledger finishes loading. */
+showChooser(LEVEL===null);
 function paintBtns(){
   LEVELS.forEach(function(k){ const b=document.getElementById("lv_"+k); if(b) b.className="lvbtn"+(k===LEVEL?" on":""); });
 }
@@ -919,6 +922,7 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
 </script>
 </body>
 </html>
+
 
 
 
