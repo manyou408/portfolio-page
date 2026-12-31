@@ -97,14 +97,12 @@ def arrow(p):
 
 
 def pct(v, sign=True):
-    # علامة النسبة بتتقلب في النص العربي لو سبناها خام: "-1.50%" بتتقرا "1.50%-".
-    # العزل (LRI/PDI) بيخلي الرقم بعلامته يتقرا من الشمال لليمين زي ما هو.
     if v is None:
         return "—"
     s = f"{abs(v):,.2f}%"
     if not sign:
-        return "\u2066" + s + "\u2069"
-    return "\u2066" + ("+" if v > 0 else ("-" if v < 0 else "")) + s + "\u2069"
+        return s
+    return ("+" if v > 0 else ("-" if v < 0 else "")) + s
 
 
 def ar_date(iso):
@@ -283,27 +281,6 @@ class Data:
             if prev is None or str(r.get("built_at") or "") >= str(prev.get("built_at") or ""):
                 by_id[k] = r
         rows = list(by_id.values())
-        # إشارة أحدث من اللي في السجل المختوم (الـpipeline بينشرها في signals_public.json
-        # قبل ما يبني ملف السجل): بنعرضها هي، عشان الصفحة والرئيسية يقولوا نفس الرقم.
-        for s in (self.signals_public.get("signals") or []):
-            if str(s.get("symbol")) != sym:
-                continue
-            day = str(s.get("issue_date") or s.get("issued") or s.get("date") or "")[:10]
-            if not day:
-                continue
-            newest = max((str(r.get("session") or "")[:10] for r in rows), default="")
-            if day > newest:
-                rows.append({
-                    "id": f"{day}-{sym}-published", "symbol": sym, "session": day,
-                    "action": s.get("action"),
-                    "price": s.get("issue_price") or s.get("price"),
-                    "issue_price": s.get("issue_price") or s.get("price"),
-                    "entry_low": s.get("entry_low"), "entry_high": s.get("entry_high"),
-                    "target1": s.get("target1"), "target2": s.get("target2"),
-                    "stop_low": s.get("stop_low"), "stop_high": s.get("stop_high"),
-                    "score": s.get("score"), "rank": s.get("rank"),
-                    "built_at": day, "source": "signals_public",
-                })
         rows.sort(key=lambda r: str(r.get("session") or ""))
         return rows
 
@@ -723,7 +700,7 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 
 
 def foot():
-    return f"""</main>
+    return """</main>
 <footer class="foot">
   <p>الأرقام من ملفات الموقع نفسه: إغلاقات الجلسات، وقرارات السجل المختوم، وأسماء الشركات من قائمة البورصة.
   مفيش رقم هنا متحسوب بالتقدير.</p>
@@ -757,16 +734,8 @@ def stock_page(D, sym):
     isin = nm.get("isin") or ""
     series = D.series(sym)
     pb = D.price_block(sym)
+    st = window_stats(series)
     url = f"{SITE}stock/{tick}.html"
-    # السلسلة الطويلة: ملف السهم لو نزل (خمس سنين)، وإلا history.json. بنحسبها الأول
-    # لأن كل رقم على الصفحة — السعر، التغيّر، أعلى وأقل سنة، العوائد — بيتحسب من نفس
-    # السلسلة اللي الشارت بيرسمها. رقمين لنفس الفترة مرفوضين.
-    long_series, hist_source = D.long_history(sym)
-    _merged = dict(long_series)
-    for d, c in series:                     # السجل والأسعار دول أحدث حاجة عندنا دايمًا
-        _merged[d] = c
-    chart_series = sorted(_merged.items())
-    st = window_stats(chart_series)
 
     # ---- الأرقام الأساسية ----
     # السعر المعلن والتغيّر بيتحسبوا من نفس السلسلة اللي الشارت والتحليل بيقروا منها،
@@ -827,6 +796,12 @@ def stock_page(D, sym):
     else:
         desc = f"سعر سهم {name} ({tick}) في البورصة المصرية، وآخر إشارة منشورة على السهم ونتيجتها."
 
+    # السلسلة الطويلة: ملف السهم لو نزل (خمس سنين)، وإلا history.json.
+    long_series, hist_source = D.long_history(sym)
+    merged = dict(long_series)
+    for d, c in series:                     # السجل والأسعار دول أحدث حاجة عندنا دايمًا
+        merged[d] = c
+    chart_series = sorted(merged.items())
     calendar = _cal_index(D)
     chart_segments, chart_missing = split_segments(chart_series, calendar)
     chart_sessions = len(chart_series)
@@ -835,6 +810,8 @@ def stock_page(D, sym):
     idx_series = [(str(d)[:10], float(c)) for d, c in zip((D.idx or {}).get("dates") or [],
                                                           (D.idx or {}).get("closes") or [])
                   if isinstance(c, (int, float))]
+    rel_1y = rel_performance(chart_series, idx_series, 250)
+    rel_3m = rel_performance(chart_series, idx_series, 63)
     chart_overlays = [{"points": ma50, "colour": "#8a6d1f"}, {"points": ma200, "colour": "#5b5b8a"}]
     chart_volumes = (getattr(D, "_volumes_cache", {}) or {}).get(sym) or {}
     chart_spans = (getattr(D, "_spans_cache", {}) or {}).get(sym) or []
@@ -850,90 +827,30 @@ def stock_page(D, sym):
                      f"{_longest}من {ar_date(_ls[0])} لـ {ar_date(_ls[1])} ({n0(_ls[2])} جلسة)."
                      + (f'<details class="rulebox"><summary>تعريف الفترة اللي مظللة (من ملف البيانات)</summary>'
                         f'<span class="rule" dir="ltr">{esc(_rule)}</span></details>' if _rule else ""))
-    # ---- الشارت التفاعلي ----
-    # الشارت اللي بيتسحب بالإصبع. البيانات بتتحفظ في الصفحة نفسها وقت البناء، من ملف السهم
-    # (history/<TICKER>.json) + أحدث إغلاقات من السجل والأسعار — نفس السلسلة اللي الشارت
-    # الثابت بيرسمها، مش سلسلة تانية. مفيش طلب شبكة زيادة، والصفحة بتشتغل من غير نت بعد ما توصل.
-    # الرسم في assets/chart.js على canvas، وهو كود المستودع نفسه: مفيش مكتبة بره ولا ترخيص.
-    # الـSVG الثابت اللي تحت بيفضل في الصفحة، وبيظهر لو الجافاسكريبت ماشتغلش.
-    PERIODS = [("1m", 30, "شهر"), ("3m", 91, "٣ شهور"), ("6m", 182, "٦ شهور"),
-               ("1y", 365, "سنة"), ("3y", 1095, "٣ سنين"), ("all", None, "الكل")]
-    DEFAULT_PERIOD, DEFAULT_DAYS = "1y", 365
-
-    def window_points(days):
-        """آخر (days) يوم تقويمي من السلسلة، مش عدد جلسات: الشهر يبقى شهر عند القارئ."""
-        if not days:
-            return chart_series
-        cut = (date.fromisoformat(chart_series[-1][0]) - timedelta(days=days)).isoformat()
-        pts = [p for p in chart_series if p[0] >= cut]
-        return pts if len(pts) >= 2 else chart_series[-2:]
-
-    def window_readout(pts):
-        return (f"{ar_date(pts[0][0])} ← {ar_date(pts[-1][0])} · {n0(len(pts))} جلسة · "
-                f"بين {n2(min(c for _, c in pts))} و{n2(max(c for _, c in pts))} جنيه · "
-                f"آخر إغلاق <b>{n2(pts[-1][1])}</b>")
-
-    _def_pts = window_points(DEFAULT_DAYS)
-    chart_fallback = svg_chart(chart_series, label=name, segments=split_segments(_def_pts, calendar)[0],
-                               overlays=chart_overlays, volumes=chart_volumes, nontraded=chart_spans)
-    assert chart_fallback.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}: الشارت الاحتياطي مش SVG"
-    assert chart_fallback.count("<polyline") >= 1, f"{sym}: الشارت الاحتياطي من غير خط"
-    if chart_volumes:
-        assert chart_fallback.count("<rect") >= 1, f"{sym}: فيه أحجام ومفيش أعمدة"
-    if chart_spans and any(str(_b) >= _def_pts[0][0] for _a, _b, _n in chart_spans):
-        # التظليل بيتفحص بس لو الفترة غير المتداولة واقعة جوه النافذة الافتراضية.
-        assert 'fill="#e8e0d0"' in chart_fallback, f"{sym}: الملف فيه فترات غير متداولة ومفيش تظليل"
-
-    _pos = {d: i for i, (d, _) in enumerate(chart_series)}
-    # نقاط قطع الخط: بداية كل مقطع بعد الأول. الخط مش بيعبر فجوة، لا في الصفحة ولا في الشارت.
-    _breaks = [_pos[seg[0][0]] for seg in chart_segments[1:] if seg and seg[0][0] in _pos]
-    _ma = {str(_w): [[_pos[d], round(v, 2)] for d, v in pts if d in _pos]
-           for _w, pts in ((50, ma50), (200, ma200))}
-    chart_data = {
-        "d": [d for d, _ in chart_series],
-        "c": [round(c, 2) for _, c in chart_series],
-        "v": [int(chart_volumes.get(d) or 0) for d, _ in chart_series],
-        "ma": _ma, "br": _breaks, "g": [[a, b] for a, b, _ in chart_spans],
-    }
-    chart_json = json.dumps(chart_data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    assert len(chart_json) < 120000, f"{sym}: بيانات الشارت كبيرة"
-    # ---- تعريف واحد لكل فترة، ومستخدم في كل حاجة على الصفحة ----
-    # الفترة = من أول جلسة في آخر (days) يوم تقويمي لحد آخر جلسة عندنا. نفس التعريف
-    # في أزرار الشارت، وفي خلايا العائد، وفي جدول العائد، وفي مقارنة المؤشر — فمفيش
-    # رقمين لنفس الكلمة، وتاريخ البداية مكتوب جنب كل رقم عشان القارئ يشوف المقاس.
-    def first_idx(days):
-        if not days:
-            return 0
-        cut = (date.fromisoformat(chart_series[-1][0]) - timedelta(days=days)).isoformat()
-        i = 0
-        while i < len(chart_series) and chart_series[i][0] < cut:
-            i += 1
-        return min(max(i, 0), len(chart_series) - 2)
-
-    def period_return(days):
-        base = chart_series[first_idx(days)][1]
-        return (chart_series[-1][1] / base - 1) * 100 if base else None
-
-    def index_period_return(days):
-        if not idx_s:
-            return None
-        start_d = chart_series[first_idx(days)][0]
-        base = value_at_or_before(idx_s, start_d)
-        end = value_at_or_before(idx_s, chart_series[-1][0])
-        if not base or not end or not base[1]:
-            return None
-        return (end[1] / base[1] - 1) * 100
-
-    periods_html = "".join(
-        f'<button type="button" class="pr" data-days="{_days or 0}"'
-        f' aria-pressed="{"true" if _k == DEFAULT_PERIOD else "false"}">'
-        f'<span class="pl">{_lbl}</span>'
-        f'<span class="pv {("up" if (period_return(_days) or 0) > 0 else ("down" if (period_return(_days) or 0) < 0 else ""))}">'
-        f'{pct(period_return(_days))}</span></button>'
-        for _k, _days, _lbl in PERIODS)
-    chart_aria = (f"شارت سعر {name} من {ar_date(chart_series[0][0])} لـ {ar_date(chart_series[-1][0])}، "
-                  f"من {n2(min(c for _, c in chart_series))} لـ {n2(max(c for _, c in chart_series))} جنيه، "
-                  f"{n0(len(chart_series))} جلسة. بيتسحب بالإصبع، وبيتكبّر بإصبعين أو بعجلة الماوس.")
+    RANGES = [("1m", 20, "شهر"), ("3m", 63, "٣ شهور"), ("1y", 250, "سنة"), ("all", None, "الكل")]
+    rng_inputs, rng_labels, rng_bodies = [], [], []
+    for _k, _n, _lbl in RANGES:
+        _pts = chart_series[-_n:] if _n else chart_series
+        _segs = split_segments(_pts, calendar)[0]
+        _svg = svg_chart(chart_series, label=name, segments=_segs,
+                         overlays=chart_overlays, volumes=chart_volumes, nontraded=chart_spans)
+        # فحص كل شارت على حدة، مش أول واحد بس.
+        assert _svg.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}/{_k}: عرض الـviewBox غلط"
+        assert ('height="188"' if chart_volumes else 'height="140"') in _svg, f"{sym}/{_k}: ارتفاع الشارت مش متوقع"
+        assert _svg.count("<polyline") >= 1, f"{sym}/{_k}: الشارت من غير خط"
+        if chart_volumes:
+            assert _svg.count("<rect") >= 1, f"{sym}/{_k}: فيه أحجام ومفيش أعمدة"
+        if chart_spans and _k == "all":
+            assert 'fill="#e8e0d0"' in _svg, f"{sym}/{_k}: الملف فيه فترات غير متداولة ومفيش تظليل"
+        _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
+                    f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} جنيه · "
+                    f"آخر إغلاق <b>{n2(_pts[-1][1])}</b>")
+        rng_inputs.append(f'<input class="rngi" type="radio" name="rng" id="rng-{_k}"'
+                          + (' checked' if _k == "1y" else '') + '>')
+        rng_labels.append(f'<label for="rng-{_k}">{_lbl}</label>')
+        rng_bodies.append(f'<div class="cv cv-{_k}" data-cv="{_k}">{_svg}'
+                          f'<div class="readout">{_readout}</div></div>')
+    chart_svg = "".join(rng_bodies)
     chart_note = ""
     if chart_missing:
         share = chart_missing / max(1, chart_sessions + chart_missing)
@@ -941,15 +858,8 @@ def stock_page(D, sym):
                       if share < 0.05 else
                       f"الملف ناقص فيه {n0(chart_missing)} جلسة من أصل {n0(chart_sessions + chart_missing)} — "
                       f"الخط مقطوع في أماكن كتير، فمتقراهوش كسلسلة متصلة.")
-    # المصدر لازم يوصف اللي الشارت اترسم منه فعلًا: الملف الطويل + إغلاقات السجل والأسعار،
-    # وآخر نقطة هي إغلاق الجلسة المنشور، مش جلسة كاملة من سلسلة البورصة.
-    chart_src = (f"الشارت مبني على {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه — "
-                 f"ومضاف عليه إغلاقات الجلسات اللي في السجل وملف الأسعار.")
-    if chart_series and price_date and str(chart_series[-1][0])[:10] == str(price_date)[:10]:
-        chart_src += (f" آخر نقطة فيه هي إغلاق جلسة {ar_date(price_date)} المنشور "
-                      f"({n2(chart_series[-1][1])} جنيه) من ملف الأسعار، مش جلسة كاملة من سلسلة البورصة.")
-    chart_src += f" {chart_note}"
-
+    series_json = json.dumps({"dates": [d for d, _ in series], "closes": [c for _, c in series]},
+                             ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
     ld = breadcrumb_ld([
         ("الرئيسية", SITE),
@@ -967,93 +877,60 @@ def stock_page(D, sym):
         og_desc = desc
     out = [head(title, desc, url, ld, og_title=og_title, og_desc=og_desc,
                 og_image=f"{SITE}share/{tick}.png")]
-    # العنوان بسطر واحد: أول جزء من الاسم (قبل أول « - »)، والاسم الرسمي كامل
-    # بيفضل مكتوب في «الاسم الرسمي» جوه الأرقام، والرمز جنبه بيقطع أي لبس.
-    h1_name = name.split(" - ")[0].strip() or name
     out.append(f"""<nav class="crumbs" aria-label="مسار الصفحة">
   <a href="../index.html">الرئيسية</a> › <a href="../sector/{sector_slug}.html">{esc(sector_ar)}</a> › <span>{esc(name)}</span>
 </nav>
-<h1>سعر سهم {esc(h1_name)} <span class="tk">({esc(tick)})</span></h1>
-<p class="sub">في البورصة المصرية · آخر جلسة عندنا {esc(ar_date(price_date))}</p>
+<h1>سعر سهم {esc(name)} ({esc(tick)}) في البورصة المصرية</h1>
 """)
 
-    # 1) السعر، وبعده ستة أرقام، وبعدهم الشارت — كله فوق الطية. الكلام بعد الأرقام.
-    price_note = f"إغلاق جلسة {ar_date(price_date)} · مش سعر لحظي"
+    # 1) السعر
+    price_note = f"إغلاق جلسة {ar_date(price_date)}. ده إغلاق آخر جلسة عندنا، مش سعر لحظي."
     if series and price_date and str(series[-1][0])[:10] < str(price_date)[:10]:
-        price_note += (f" · الشارت والتحليل تحت آخر جلسة فيهم {ar_date(series[-1][0])}، "
+        price_note += (f" الشارت والتحليل تحت آخر جلسة فيهم {ar_date(series[-1][0])}، "
                        f"فمتقارنهمش بالسعر اللي فوق.")
     if chart_series and price_date and str(chart_series[-1][0])[:10] > str(price_date)[:10]:
-        price_note += (f" · الشارت فيه جلسة أحدث: {ar_date(chart_series[-1][0])} بإغلاق "
-                       f"{n2(chart_series[-1][1])} جنيه، لسه مش في ملف الأسعار اللي الرقم اللي فوق جاي منه.")
+        price_note += (f" الشارت فيه جلسة أحدث: {ar_date(chart_series[-1][0])} بإغلاق "
+                       f"{n2(chart_series[-1][1])} جنيه — الجلسة دي لسه مش في ملف الأسعار "
+                       f"اللي الرقم اللي فوق جاي منه، فمتحسبهمش رقم واحد.")
     if pb is None:
         why = (D.prices.get("unavailable") or {}).get(sym) or {}
         asof = ar_date(D.prices.get("asof"))
         reason = ("السهم مالوش صف مقبول في تقرير جلسة " + asof) if why else ("مفيش إغلاق للسهم في ملف الأسعار الأخير")
-        price_note = (f"آخر إغلاق عندنا للسهم من جلسة {ar_date(price_date)} · {reason}، "
+        price_note = (f"آخر إغلاق عندنا للسهم من جلسة {ar_date(price_date)}. {reason}، "
                       f"فالرقم فوق أقدم من آخر جلسة عندنا ومش سعر لحظي. مش بنحط رقم مش موجود في الملف.")
-
-    hi_d, hi_c = st["hi"] if st else (None, None)
-    lo_d, lo_c = st["lo"] if st else (None, None)
-
-    def scls(v):
-        return "up" if (v or 0) > 0 else ("down" if (v or 0) < 0 else "")
-
-    def cell(label, value, sub="", cls=""):
-        return (f'<div><dt>{esc(label)}</dt><dd class="num {cls}">{value}</dd>'
-                + (f'<span class="when">{esc(sub)}</span>' if sub else "") + "</div>")
-
-    _r30, _r91, _r365 = period_return(30), period_return(91), period_return(365)
-    _ix365 = index_period_return(365)
-    _vs = (_r365 - _ix365) if (_r365 is not None and _ix365 is not None) else None
-    stats6 = "".join([
-        cell("العائد — شهر", pct(_r30), "من " + ar_date(chart_series[first_idx(30)][0]), scls(_r30)),
-        cell("العائد — ٣ شهور", pct(_r91), "من " + ar_date(chart_series[first_idx(91)][0]), scls(_r91)),
-        cell("العائد — سنة", pct(_r365), "من " + ar_date(chart_series[first_idx(365)][0]), scls(_r365)),
-        cell("أعلى ٥٢ أسبوع", n2(hi_c) if hi_c else "—", ar_date(hi_d) if hi_d else ""),
-        cell("أقل ٥٢ أسبوع", n2(lo_c) if lo_c else "—", ar_date(lo_d) if lo_d else ""),
-        cell("الفارق عن EGX30", pct(_vs) if _vs is not None else "—",
-             (f"سنة · المؤشر {pct(_ix365)}" if _ix365 is not None else ""), scls(_vs)),
-    ])
-    _ma50_last = ma50[-1][1] if ma50 else None
-    _ma200_last = ma200[-1][1] if ma200 else None
-    _from_hi = (st["last"] / hi_c - 1) * 100 if (st and hi_c) else None
-    _vol_last = (chart_volumes or {}).get(chart_series[-1][0]) if chart_series else None
-    stats_more = "".join([
-        cell("متوسط ٥٠ جلسة", n2(_ma50_last) if _ma50_last else "—", "آخر ٥٠ جلسة"),
-        cell("متوسط ٢٠٠ جلسة", n2(_ma200_last) if _ma200_last else "—", "آخر ٢٠٠ جلسة"),
-        cell("البعد عن أعلى ٥٢ أسبوع", (pct(_from_hi, sign=False) if _from_hi is not None else "—"),
-             "أقل من أعلى سعر في السنة", scls(_from_hi)),
-        cell("حجم آخر جلسة", n0(_vol_last) if _vol_last else "—", ar_date(chart_series[-1][0])),
-    ])
-
     if price is not None:
-        cls = scls(chg_pct)
+        cls = "up" if (chg_pct or 0) > 0 else ("down" if (chg_pct or 0) < 0 else "")
         if chg_pct is None:
             chg_html = '<div class="chg"><span class="small">التغيّر مش معروف — مفيش إغلاق سابق للسهم في ملف الأسعار</span></div>'
         else:
-            chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span> '
-                        '<span class="small">· <span dir="ltr">' + ('+' if (change or 0) > 0 else '') + n2(change) + '</span> جنيه</span></div>')
-        out.append(f"""<noscript><style>.periods{{display:none}}</style></noscript>
-<section class="card quote">
+            chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
+                        '<span class="small">(' + ('+' if (change or 0) > 0 else '') + n2(change) + ' جنيه)</span></div>')
+        out.append(f"""<section class="card">
+  <h2>آخر إغلاق عندنا — جلسة {esc(ar_date(price_date))}</h2>
   <div class="pricerow">
     <div class="big {cls}"><span class="num">{n2(price)}</span> <span class="cur">جنيه</span></div>
     {chg_html}
   </div>
   <p class="src">{price_note}</p>
-  <dl class="stats">{stats6}</dl>
-  <div class="chartbox" data-stockchart="ch-{esc(tick)}" data-days="{DEFAULT_DAYS}">
-    <div class="periods" role="group" aria-label="مدى الشارت">{periods_html}</div>
-    <div class="cv-static">{chart_fallback}</div>
-    <canvas class="cchart" role="img" aria-label="{esc(chart_aria)}" tabindex="0" hidden></canvas>
-    <div class="readout">{window_readout(_def_pts)}</div>
-    <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span><span class="ma200">متوسط ٢٠٠ جلسة</span><span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
-    <p class="hintbar">اسحب الشارت بإصبعك تحرّكه، وقرّب بإصبعين أو بعجلة الماوس. دوس على أي نقطة تشوف تاريخها وسعرها.</p>
-    <p class="hintbar">{chart_src}</p>
-    {f'<p class="src">{flat_note}</p>' if flat_note else ''}
+  <div class="chartbox">
+    {''.join(rng_inputs)}
+    <div class="ranges" role="group" aria-label="مدى الشارت">{''.join(rng_labels)}</div>
+    {chart_svg}
+    <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
+        <div class="hintbar">الشارت من {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه. {chart_note}</div>
+        {f'<p class="src">{flat_note}</p>' if flat_note else ''}
+    <table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — من نفس الجلسات المشتركة</caption>
+      <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
+      <tbody>
+        <tr><td>٣ شهور</td>{cmp_cells(rel_3m)}</tr>
+        <tr><td>سنة</td>{cmp_cells(rel_1y)}</tr>
+      </tbody>
+    </table>
+    <p class="hintbar">المتوسطات: متوسط إغلاق آخر ٥٠ وآخر ٢٠٠ جلسة على نفس السلسلة. المقارنة: نفس الجلسات المشتركة بين السهم والمؤشر، مش تاريخين مختلفين.</p>
+    <p class="hintbar">اسحب الشارت بإصبعك أو بالماوس، وقرّب بإصبعين أو بعجلة الماوس.</p>
   </div>
-  <dl class="stats stats2">{stats_more}</dl>
-  <p class="hintbar">الشارت من إغلاقات الجلسات اللي في الملفات (آخر جلسة {ar_date(series[-1][0])}). الأخبار والأرقام بتتأخر جلسة أو أكتر، وده مكتوب في السجل.</p>
-  <script type="application/json" id="ch-{esc(tick)}">{chart_json}</script>
+  <p class="src">الشارت من إغلاقات الجلسات اللي في الملفات (آخر جلسة {ar_date(series[-1][0])}). الأخبار والأرقام بتتأخر جلسة أو أكتر، وده مكتوب في السجل.</p>
+  <script type="application/json" id="series-{esc(tick)}">{series_json}</script>
 </section>
 """)
 
@@ -1071,13 +948,11 @@ def stock_page(D, sym):
             sentences.append(
                 f"يعني السهم دلوقتي نازل عن أعلى حاجة وصلها بـ{pct(from_hi, sign=False)}، "
                 f"وطالع عن أقل حاجة وصلها بـ{pct(from_lo, sign=False)}.")
-        _ry, _ixy = period_return(365), index_period_return(365)
-        if _ry is not None:
-            s = (f"لو كنت شاري السهم من {ar_date(chart_series[first_idx(365)][0])} ولحد آخر جلسة، "
-                 f"كان {pct(_ry)}.")
-            if _ixy is not None:
-                diff = _ry - _ixy
-                s += (f" ونفس الفلوس في مؤشر EGX30 كانت {pct(_ixy)}، "
+        if r1y is not None:
+            s = f"لو كنت شاري السهم من سنة ولحد آخر جلسة، كان {pct(r1y)}."
+            if i1y is not None:
+                diff = r1y - i1y
+                s += (f" ونفس الفلوس في مؤشر EGX30 كانت {pct(i1y)}، "
                       f"يعني السهم {'فرق فوق' if diff > 0 else 'فرق تحت'} المؤشر بـ{pct(abs(diff), sign=False)}.")
             sentences.append(s)
 
@@ -1097,25 +972,16 @@ def stock_page(D, sym):
         if gaps:
             rows5_html += ('<tr><td colspan="3" class="src">الشرطة معناها إن بين الجلستين جلسات '
                            'مش موجودة في ملف الإغلاقات عندنا، فمش بنحسب تغيّر بينهم.</td></tr>')
-        def cmp_row(label, days):
-            _r, _ix = period_return(days), index_period_return(days)
-            _d = (_r - _ix) if (_r is not None and _ix is not None) else None
-            return (f'<tr><td>{label}</td><td class="num">{ar_date(chart_series[first_idx(days)][0])}</td>'
-                    f'<td class="num {scls(_r)}">{pct(_r)}</td>'
-                    f'<td class="num {scls(_ix)}">{pct(_ix)}</td>'
-                    f'<td class="num {scls(_d)}">{pct(_d)}</td></tr>')
-
         out.append(f"""<section class="card">
-  <h2>الأرقام والتحليل — {esc(name)}</h2>
+  <h2>تحليل سهم {esc(name)}</h2>
+  <p>{' '.join(esc(x) for x in sentences)}</p>
   <table class="t">
-    <caption>العائد في الفترات — من إغلاق أول جلسة في الفترة لنفس اليوم، مش تقدير</caption>
-    <thead><tr><th>الفترة</th><th>من</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
+    <caption>العائد في الفترات — من إغلاقات الجلسات، مش تقدير</caption>
+    <thead><tr><th>الفترة</th><th>السهم</th><th>مؤشر EGX30</th></tr></thead>
     <tbody>
-      {cmp_row("شهر", 30)}
-      {cmp_row("٣ شهور", 91)}
-      {cmp_row("٦ شهور", 182)}
-      {cmp_row("سنة", 365)}
-      {cmp_row("٣ سنين", 1095)}
+      <tr><td>شهر</td><td class="num">{pct(r1m)}</td><td class="num">{pct(index_ret_pct(idx_s, st['last_date'], 30))}</td></tr>
+      <tr><td>٣ شهور</td><td class="num">{pct(r3m)}</td><td class="num">{pct(i3m)}</td></tr>
+      <tr><td>سنة</td><td class="num">{pct(r1y)}</td><td class="num">{pct(i1y)}</td></tr>
     </tbody>
   </table>
   <table class="t">
@@ -1132,7 +998,6 @@ def stock_page(D, sym):
     <div><dt>الاسم الرسمي</dt><dd>{esc(official)}</dd></div>
     {vol_rows}
   </dl>
-  <p>{' '.join(esc(x) for x in sentences)}</p>
 </section>
 """)
 
@@ -1188,7 +1053,7 @@ def stock_page(D, sym):
                 oo = s.get("outcome") or {}
                 act = {"BUY": "شراء", "SELL": "بيع", "WAIT": "انتظار", "HOLD": "إمساك"}.get(str(s.get("action")).upper(), s.get("action"))
                 if oo.get("state") == "closed":
-                    res = f"اتقفلت · {ar_date(oo.get('date'))} · {pct(oo.get('return_pct'))}"
+                    res = f"{pct(oo.get('return_pct'))} · {ar_date(oo.get('date'))}"
                 elif oo.get("state") == "open":
                     res = "مفتوحة"
                 else:
@@ -1338,9 +1203,10 @@ h2{font-size:23px;line-height:1.5;margin:0 0 10px}
 .key{border-inline-start:3px solid var(--ink);padding:2px 12px;margin:14px 0 10px;font-weight:700;font-size:18px;line-height:1.8}
 .callout{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0;background:var(--card);font-size:16.5px;line-height:1.85}
 .callout b{display:block;margin:0 0 4px;font-size:15px}
-.src{font-size:13.5px;color:var(--mut);margin:10px 0 0;line-height:1.9}
-.see{font-size:16px;margin:12px 0 0;line-height:1.9}
-.see a{color:inherit;border-bottom:1px solid var(--line);text-decoration:none}
+.src{font-size:13.5px;color:var(--mut);margin:12px 0 0;line-height:1.8}
+.src p{margin:0 0 2px}
+.src ul{margin:0;padding-inline-start:18px}
+.src li{margin:0 0 3px}
 .src a{color:var(--mut);border-bottom:1px solid var(--line)}
 .gaps{border-top:1px solid var(--line);margin:26px 0 0;padding-top:16px}
 .gaps ul{margin:8px 0 0;padding-inline-start:22px;font-size:16.5px;line-height:1.9}
@@ -1381,16 +1247,14 @@ def track_html(D):
             co = l.get("callout") or {}
             call = (f'<div class="callout"><b>{esc(co.get("title"))}</b>'
                     f'{fix_range_html(esc(co.get("text")))}</div>') if co else ""
-            srcs = " · ".join(
-                f'<a href="{esc(x.get("href"))}">{esc(x.get("label"))}</a>' for x in (l.get("sources") or []))
-            src = f'<p class="src">المصدر: {srcs}</p>' if srcs else ""
-            sees = " · ".join(
-                f'<a href="#{esc(x.get("to"))}">{esc(x.get("text"))}</a>' for x in (l.get("see") or []))
-            see = f'<p class="see">الشرح الكامل في: {sees}</p>' if sees else ""
+            srcs = "".join(
+                f'<li><a href="{esc(x.get("href"))}">{esc(x.get("label"))}</a></li>'
+                for x in (l.get("sources") or []))
+            src = f'<div class="src"><p>المصادر</p><ul>{srcs}</ul></div>' if srcs else ""
             blocks.append(
                 f'<section class="lesson" id="track-{esc(l.get("id"))}">'
                 f'<p class="k">{esc(part.get("label"))} · الدرس {bd(str(n))} من {bd(str(len(lessons)))}</p>'
-                f'<h2>{esc(l.get("title"))}</h2>{body}{key}{call}{see}{src}</section>')
+                f'<h2>{esc(l.get("title"))}</h2>{body}{key}{call}{src}</section>')
     gaps = tr.get("gaps") or []
     if gaps:
         items = "".join(f"<li>{esc(g)}</li>" for g in gaps)
@@ -1461,7 +1325,7 @@ def learn_page(D):
 {LEARN_CSS}
 </style></head><body><div class="wrap">
 <nav class="crumbs" aria-label="مسار الصفحة"><a href="index.html">الرئيسية</a> › <span>تعلّم</span></nav>
-<h1>تعلّم من الأول، مصطلح ورا مصطلح</h1>
+<h1>تعلّم البورصة من الصفر</h1>
 <p class="lead">مفيش نصايح هنا. لو عمرك ماشتريت سهم، ابدأ من المسار الصفري: من فتح حساب عند وسيط لحد البيع.
 وبعده دروس الأرقام: كل درس بيشرح حاجة واحدة، وكل مصطلح في الموقع مشروح في مكانه كمان.</p>
 {example}
@@ -1498,18 +1362,7 @@ def hub_page(D, built):
             cls = "up" if (pb.get("pct") or 0) > 0 else ("down" if (pb.get("pct") or 0) < 0 else "")
             date_s = ar_date(pb["date"])
         else:
-            price, chg, cls = "—", "—", ""
-            _sess = str(D.prices.get("asof") or "")[:10]
-            _nis = (D.prices.get("not_in_session") or {}).get(sym)
-            _una = (D.prices.get("unavailable") or {}).get(sym) or {}
-            if _nis:
-                date_s = "ماتداولش · آخر صف " + ar_date(str(_nis)[:10])
-            elif sym in (D.prices.get("missing") or []):
-                date_s = "مش في تقرير " + ar_date(_sess)
-            elif _una.get("reason"):
-                date_s = "السعر ثابت · مفيش سلسلة"
-            else:
-                date_s = "مفيش سعر في الملف"
+            price, chg, cls, date_s = "—", "—", "", "—"
         if tick in built:
             nm_html = f'<a href="stock/{tick}.html">{esc(name)}</a>'
         else:
@@ -1536,16 +1389,15 @@ def hub_page(D, built):
         sd = sum(1 for pb in members if (pb.get("pct") or 0) < 0)
         cls = "up" if avg > 0 else ("down" if avg < 0 else "")
         slug = SECTOR_SLUG.get(sec, "other")
-        sec_total = sum(1 for s2 in D.names if (D.names[s2] or {}).get("sector") == sec)
         sec_rows.append(f'<tr><td><a href="sector/{slug}.html">{esc(sector_label(sec))}</a></td>'
-                        f'<td class="num">{n0(len(members))} من {n0(sec_total)}</td>'
+                        f'<td class="num">{n0(len(members))}</td>'
                         f'<td class="num up">{n0(su)}</td><td class="num down">{n0(sd)}</td>'
                         f'<td class="num {cls}">{arrow(avg)} {pct(avg)}</td></tr>')
     sec_rows.sort(key=lambda r: 0)
     sector_note = ('<p class="src">متوسط القطاع = متوسط تغيّر أعضائه اللي عندهم سعر في نفس الجلسة، '
                    'مش مرجّح بحجم ولا قيمة. السهم اللي مالوش سعر النهاردة مش داخل في المتوسط.</p>')
     sector_table = ('<table class="t"><caption>القطاعات — متوسط حركة أعضائها في نفس الجلسة</caption>'
-                    '<thead><tr><th>القطاع</th><th>عندهم سعر</th><th>طالعة</th><th>نازلة</th><th>متوسط الحركة</th></tr></thead>'
+                    '<thead><tr><th>القطاع</th><th>أسهم</th><th>طالعة</th><th>نازلة</th><th>متوسط الحركة</th></tr></thead>'
                     f'<tbody>{"".join(sec_rows)}</tbody></table>')
 
     # الرقم لازم يطابق اللي في الجدول: القايمة كلها، والصفحات اللي ليها صفحة سعر.
@@ -1577,7 +1429,7 @@ def hub_page(D, built):
 {sector_table}
 <table class="t wide">
   <caption>{esc(plural(total, 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} — الاسم، الرمز، آخر سعر، التغيّر. {len(built)} منهم ليهم صفحة سعر، والباقي في الجدول بأرقامه من غير صفحة.</caption>
-  <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th><th>الجلسة / السبب</th></tr></thead>
+  <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th><th>الجلسة</th></tr></thead>
   <tbody>{''.join(rows)}</tbody>
 </table>{FIND_SCRIPT}
 <h2>الأسهم بالقطاع</h2>
@@ -1586,7 +1438,7 @@ def hub_page(D, built):
 {''.join(f'<li><a href="sector/{SECTOR_SLUG.get(sec, "other")}.html">{esc(sector_label(sec))}</a> <span class="small">({sum(1 for s2 in D.names if D.names[s2].get("sector") == sec)} سهم)</span></li>' for sec in sorted({D.names[s].get("sector") for s in D.names if D.names[s].get("sector")}, key=lambda x: sector_label(x)))}
 </ul>
 """
-            + foot().replace('href="../', 'href="').replace('src="../', 'src="'))
+            + foot().replace('href="../', 'href="'))
 
 
 def sector_index(D, members, min_members=3):
@@ -1634,20 +1486,7 @@ def sector_page(D, sector, built):
         tick = nm.get("ticker") or sym.replace(".CA", "")
         name = display_name(nm.get("ar"), nm.get("second_name") or nm.get("en") or tick)
         pb = D.price_block(sym)
-        if pb:
-            price = n2(pb["price"])
-        else:
-            _nis = (D.prices.get("not_in_session") or {}).get(sym)
-            _una = (D.prices.get("unavailable") or {}).get(sym) or {}
-            if _nis:
-                _why = "ماتداولش · آخر صف " + ar_date(str(_nis)[:10])
-            elif sym in (D.prices.get("missing") or []):
-                _why = "مش في تقرير " + ar_date(str(D.prices.get("asof") or "")[:10])
-            elif _una.get("reason"):
-                _why = "السعر ثابت · مفيش سلسلة"
-            else:
-                _why = "مفيش سعر في الملف"
-            price = f"—<div class='small'>{_why}</div>"
+        price = n2(pb["price"]) if pb else "—"
         chg = pct(pb.get("pct")) if pb else "—"
         cls = "up" if pb and (pb.get("pct") or 0) > 0 else ("down" if pb and (pb.get("pct") or 0) < 0 else "")
         nm_html = f'<a href="../stock/{tick}.html">{esc(name)}</a>' if tick in built else esc(name)
@@ -1743,25 +1582,13 @@ a:hover{border-bottom-color:var(--ink)}
 .top nav a{color:var(--muted);border:0}
 .crumbs{font-size:13px;color:var(--muted);margin:14px 0 4px;border:0}
 .crumbs a{color:var(--muted);border:0}
-h1{font-size:25px;line-height:1.4;margin:6px 0 2px}
-h1 .tk{color:var(--muted);font-weight:400;font-size:17px;white-space:nowrap}
-.sub{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+h1{font-size:29px;line-height:1.45;margin:6px 0 10px}
 h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .card{background:none;border:0;border-radius:0;padding:0;margin:0 0 44px}
 .card+.card{border-top:1px solid var(--line);padding-top:26px}
 .lead{color:var(--muted);font-size:15px;margin:0 0 18px}
 .pricerow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 4px}
-.big{font-size:44px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
-/* شبكة الأرقام: تسمية ١٢ رمادي فوق، رقم كبير تحتها بأرقام ثابتة العرض، وتاريخ تحت الرقم. */
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin:16px 0 0;padding:0}
-.stats>div{background:var(--bg);padding:9px 10px 10px;min-width:0}
-.stats dt{font-size:12px;color:var(--muted);margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stats dd{margin:0;font-size:22px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;
-  direction:ltr;text-align:right;unicode-bidi:isolate;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stats dd.up{color:var(--good)} .stats dd.down{color:var(--bad)}
-.stats .when{display:block;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stats2{margin:14px 0 0;grid-template-columns:repeat(4,1fr)}
-.stats2 dd{font-size:19px}
+.big{font-size:48px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
 .cur{font-size:15px;color:var(--muted);font-weight:400}
 .chg{font-size:17px;font-weight:700}
 .chg .small{font-size:12.5px;font-weight:400;color:var(--muted)}
@@ -1773,30 +1600,19 @@ h2{font-size:22px;line-height:1.5;margin:0 0 8px}
 .rulebox{margin-top:6px}
 .rulebox summary{font-size:11.5px;color:var(--muted);cursor:pointer}
 .src .rule{display:block;margin-top:4px;font-size:10.5px;color:var(--muted);opacity:0.85;font-family:ui-monospace,monospace;direction:ltr;text-align:left}
-.chartbox{background:none;border:0;border-radius:0;padding:0;margin:12px 0;position:relative}
+.chartbox{background:none;border:0;border-radius:0;padding:0;margin:12px 0}
 .chartbox .chart{background:none;margin:0}
-.chartbox svg{display:block;width:100%}
-/* الشارت التفاعلي: canvas بعرض الصفحة. touch-action:pan-y معناها إن السحب الرأسي
-   بيسكرول الصفحة زي العادي، والسحب الأفقي بس هو اللي بيتحرك بيه الشارت. */
-.chartbox canvas.cchart{display:block;width:100%;height:248px;touch-action:pan-y;cursor:crosshair;
-  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;outline:none}
-.chartbox canvas.cchart[hidden]{display:none}
-.chartbox canvas.cchart:focus-visible{outline:1px solid var(--line);outline-offset:3px}
-.periods{display:flex;gap:6px;margin:0 0 8px;overflow-x:auto;scrollbar-width:none}
-.periods::-webkit-scrollbar{display:none}
-.periods button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;
-  background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;
-  padding:6px 2px;font:inherit;font-size:12.5px;line-height:1.4;cursor:pointer;white-space:nowrap}
-.periods .pl{font-size:12px;line-height:1.5}
-.periods .pv{font-size:10px;line-height:1.45;opacity:.85;font-variant-numeric:tabular-nums;direction:ltr}
-.periods .pv.up{color:var(--good)} .periods .pv.down{color:var(--bad)}
-.periods button[aria-pressed="true"] .pv.up,.periods button[aria-pressed="true"] .pv.down{color:var(--bg);opacity:.95}
-.periods button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.chartbox .ctip{position:absolute;z-index:3;pointer-events:none;background:var(--ink);color:var(--bg);
-  border-radius:2px;padding:5px 9px;font-size:11.5px;line-height:1.6;font-variant-numeric:tabular-nums;
-  white-space:nowrap;box-shadow:0 1px 4px rgba(20,17,13,0.18);transform:translate(-50%,-100%)}
-.chartbox .ctip b{font-weight:700}
-@media(min-width:720px){.chartbox canvas.cchart{height:300px}}
+.chartbox svg{touch-action:pan-y;cursor:grab;display:block;width:100%}
+.chartbox.live svg{cursor:grab}
+.chartbox svg:active{cursor:grabbing}
+.rngi{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.ranges{display:flex;gap:6px;margin-bottom:8px}
+.ranges label{flex:1 1 0;text-align:center;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;cursor:pointer}
+.chartbox .cv{display:none}
+#rng-1m:checked ~ .cv-1m,#rng-3m:checked ~ .cv-3m,#rng-1y:checked ~ .cv-1y,#rng-all:checked ~ .cv-all{display:block}
+#rng-1m:checked ~ .ranges label[for="rng-1m"],#rng-3m:checked ~ .ranges label[for="rng-3m"],#rng-1y:checked ~ .ranges label[for="rng-1y"],#rng-all:checked ~ .ranges label[for="rng-all"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.ranges button{flex:1 1 0;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:6px 4px;font-size:12.5px;font-family:inherit;cursor:pointer}
+.ranges button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .malegend{font-size:12px;color:var(--muted);margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap}
 .malegend span::before{content:"";display:inline-block;width:14px;height:2px;vertical-align:middle;margin-inline-end:6px;background:currentColor}
 .malegend .ma50{color:#8a6d1f} .malegend .ma200{color:#5b5b8a} .malegend .maclose{color:var(--ink)}
@@ -1828,14 +1644,9 @@ table.wide td,table.wide th{font-size:14px}
 .findrow{display:flex;gap:8px}
 .find input{flex:1;min-width:0;font:inherit;font-size:17px;padding:11px 13px;border:1px solid var(--line);border-radius:2px;background:#fffdf9;color:var(--ink)}
 .find button{font:inherit;font-size:15px;padding:0 18px;border:1px solid var(--line);border-radius:2px;background:var(--ink);color:var(--bg);cursor:pointer}
-@media (max-width:430px){
-  .stats dd{font-size:20px}
-  .stats2{grid-template-columns:repeat(2,1fr)}
-  .stats2 dd{font-size:18px}
-}
 @media (max-width:420px){
   body{font-size:18px}
-  h1{font-size:22px}
+  h1{font-size:24px}
   h2{font-size:19px}
   .big{font-size:38px}
   table.t td,table.t th{padding:7px 3px;font-size:13.5px}
@@ -2095,8 +1906,7 @@ def write_sitemap(D=None):
             (SITE + "stocks.html", "0.9", "stocks.html", True),
             (SITE + "record.html", "0.9", "record.html", False),
             (SITE + "record-en.html", "0.8", "record-en.html", False),
-            (SITE + "learn.html", "0.7", "learn.html", False),
-            (SITE + "sim.html", "0.6", "sim.html", False)]
+            (SITE + "learn.html", "0.7", "learn.html", False)]
     urls += [(f"{SITE}stock/{f}", "0.8", f"stock/{f}", True) for f in stock_files]
     urls += [(f"{SITE}sector/{f}", "0.6", f"sector/{f}", True) for f in sector_files]
     seen, out, dates = set(), [], {}
@@ -2182,13 +1992,10 @@ def main():
             skipped.append(tk or sym)
             continue
         page, tick = stock_page(D, sym)
-        # الفحص على اللي القارئ بيشوفه: شارت تفاعلي واحد، ٦ أزرار مدة، وبياناته جوه الصفحة.
-        assert page.count('data-stockchart="') == 1, f"{tick}: مفيش شارت تفاعلي"
-        assert page.count('class="pr"') == 6, f"{tick}: أزرار المدة مش ٦"
-        assert page.count('class="cchart"') == 1, f"{tick}: مفيش canvas"
-        assert f'id="ch-{tick}"' in page, f"{tick}: بيانات الشارت مش في الصفحة"
-        assert 'aria-pressed="true"' in page, f"{tick}: مفيش مدة افتراضية"
-        assert 'class="cv-static"' in page, f"{tick}: مفيش شارت احتياطي من غير جافاسكريبت"
+        # الفحص على اللي القارئ بيشوفه: أربع أزرار مدى وأربع شارتات في كل صفحة.
+        assert page.count('data-cv="') == 4, f"{tick}: عدد الشارتات مش ٤"
+        assert page.count('for="rng-') == 4, f"{tick}: عدد أزرار المدى مش ٤"
+        assert 'id="rng-1y" checked' in page, f"{tick}: مفيش مدى افتراضي"
         with open(os.path.join(ROOT, "stock", f"{tick}.html"), "w", encoding="utf-8") as f:
             f.write(page)
         built.add(tick)
