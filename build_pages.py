@@ -13,7 +13,7 @@ import subprocess
                      history.json لسه ماحدّثهاش، فبنكمّل بيه آخر الأيام.
   index_history.json إغلاقات مؤشر EGX30 للمقارنة
   names.json         الاسم العربي والإنجليزي والقطاع والكود الموحد
-  signals_public.json كروت الجلسة (فيها الهدف التاني لما يكون موجود)
+  signals_public.json كروت الجلسة (فيها الهدف الثاني لما يكون موجود)
 
 الاستخدام:
   python3 build_pages.py --only COMI      # صفحة واحدة
@@ -473,7 +473,7 @@ def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, over
     first_d, last_d = flat[0][0], flat[-1][0]
     if no_numbers:
         aria = (f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)} — "
-                f"مفيش سعر منشور للسهم ده")
+                f"لا يوجد سعر منشور لهذا السهم")
     else:
         aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} {cur}"
     last_y = y_of(flat[-1][1])
@@ -723,8 +723,8 @@ def foot():
     return """</main>
 <footer class="foot">
   <p>الأرقام من ملفات الموقع نفسه: إغلاقات الجلسات، وقرارات السجل المختوم، وأسماء الشركات من قائمة البورصة.
-  مفيش رقم هنا متحسوب بالتقدير.</p>
-  <p>الصفحة دي بتوصف وبتسجل، ومش توصية بشراء ولا بيع. القرار قرارك، والسوق ممكن ينزل زي ما ممكن يطلع.</p>
+  لا يوجد رقم هنا محسوب بالتقدير.</p>
+  <p>هذه الصفحة تصف وتسجّل، وليست توصية بشراء أو بيع. والقرار قرارك، والسوق قد ينزل كما قد يطلع.</p>
   <p><a href="../index.html">الرئيسية</a> · <a href="../stocks.html">كل الأسهم</a> · <a href="../record.html">السجل</a> ·
   <a href="{TG_URL}" rel="noopener">القناة على تيليجرام</a></p>
 </footer>
@@ -823,7 +823,7 @@ def stock_page(D, sym):
     title = (f"سعر سهم {name} ({tick}) | رادار البورصة" if no_price
              else f"سعر سهم {name} ({tick}) — آخر إغلاق وتحليله | رادار البورصة")
     if no_price:
-        desc = (f"سعر سهم {name} ({tick}) في البورصة المصرية — مفيش سعر منشور للسهم ده: "
+        desc = (f"سعر سهم {name} ({tick}) في البورصة المصرية — لا يوجد سعر منشور لهذا السهم: "
                 f"{no_price_reason}. معلومات عن القطاع والتداول، وآخر إشارة منشورة على السهم ونتيجتها.")
     elif price is not None:
         desc = (f"سعر سهم {name} ({tick}) — آخر إغلاق عندنا {n2(price)} {cw}، والتغيّر {pct(chg_pct)} عن آخر إغلاق. "
@@ -852,15 +852,15 @@ def stock_page(D, sym):
     chart_spans = (getattr(D, "_spans_cache", {}) or {}).get(sym) or []
     flat_note = ""
     if chart_spans:
-        _count = ("المنطقة المظللة دي فترة مفيش فيها تداول" if len(chart_spans) == 1 else
-                  f"المناطق المظللة ({n0(len(chart_spans))} فترات) فترات مفيش فيها تداول")
+        _count = ("هذه المنطقة المظللة فترة بلا تداول" if len(chart_spans) == 1 else
+                  f"المناطق المظللة ({n0(len(chart_spans))} فترات) فترات بلا تداول")
         _longest = ("" if len(chart_spans) == 1 else "أطولها ")
         _ls = max(chart_spans, key=lambda s: s[2])
         _rule = (getattr(D, "_rule_cache", {}) or {}).get(sym) or ""
-        flat_note = (f"{_count} — السعر واقف عند نفس الإغلاق والحجم أقل من عُشر المعتاد، "
-                     f"فالسعر المتكرر ده مش سعر اتداول. "
+        flat_note = (f"{_count} — السعر ثابت عند الإغلاق نفسه والحجم أقل من عُشر المعتاد، "
+                     f"فالسعر المتكرر ليس سعرًا جرى التداول عليه. "
                      f"{_longest}من {ar_date(_ls[0])} لـ {ar_date(_ls[1])} ({n0(_ls[2])} جلسة)."
-                     + (f'<details class="rulebox"><summary>تعريف الفترة اللي مظللة (من ملف البيانات)</summary>'
+                     + (f'<details class="rulebox"><summary>تعريف الفترة المظللة (من ملف البيانات)</summary>'
                         f'<span class="rule" dir="ltr">{esc(_rule)}</span></details>' if _rule else ""))
     RANGES = [("1m", 20, "شهر"), ("3m", 63, "٣ شهور"), ("1y", 250, "سنة"), ("all", None, "الكل")]
     rng_inputs, rng_labels, rng_bodies = [], [], []
@@ -880,7 +880,7 @@ def stock_page(D, sym):
             assert 'fill="#e8e0d0"' in _svg, f"{sym}/{_k}: الملف فيه فترات غير متداولة ومفيش تظليل"
         if no_price:
             _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
-                        f"مفيش سعر منشور للسهم ده")
+                        f"لا يوجد سعر منشور لهذا السهم")
         else:
             _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
                         f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} {cw} · "
@@ -909,7 +909,7 @@ def stock_page(D, sym):
 
     if no_price:
         og_title = f"{name} ({tick})"
-        og_desc = f"{name} — مفيش سعر منشور للسهم ده. {no_price_reason}."
+        og_desc = f"{name} — لا يوجد سعر منشور لهذا السهم. {no_price_reason}."
     elif price is not None:
         og_title = f"{name} ({tick}) — {n2(price)} {cw}"
         og_desc = (f"{name} أغلق عند {n2(price)} {cw} في جلسة {ar_date(price_date)}"
@@ -962,14 +962,14 @@ def stock_page(D, sym):
             _why = (D.prices.get("unavailable") or {}).get(sym) or {}
             _reason = str(_why.get("reason") or "").strip() or "مفيش إغلاق للسهم في ملف الأسعار الأخير"
             chg_html = ('<div class="chg"><span class="small">' + esc(_reason) +
-                        ' — مفيش رقم بيتحط مكانه، لأن رقم ثابت تحت تاريخ جلسة بيبان سعر وهو مش سعر.</span></div>')
+                        ' — ولا نضع رقمًا مكانه، لأن رقمًا ثابتًا تحت تاريخ جلسة يبدو سعرًا وليس سعرًا.</span></div>')
         elif chg_pct is None:
-            chg_html = '<div class="chg"><span class="small">التغيّر مش معروف — مفيش إغلاق سابق للسهم في ملف الأسعار</span></div>'
+            chg_html = '<div class="chg"><span class="small">التغيّر غير معروف — لا يوجد إغلاق سابق للسهم في ملف الأسعار</span></div>'
         else:
             chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
                         '<span class="small">(' + ('+' if (change or 0) > 0 else '') + n2(change) + ' ' + cw + ')</span></div>')
         out.append(f"""<section class="card">
-  {('<h2>مفيش سعر منشور للسهم ده</h2>' if no_price else '<h2>آخر إغلاق عندنا — جلسة ' + esc(ar_date(price_date)) + '</h2>')}
+  {('<h2>لا يوجد سعر منشور لهذا السهم</h2>' if no_price else '<h2>آخر إغلاق لدينا — جلسة ' + esc(ar_date(price_date)) + '</h2>')}
   <div class="pricerow">
     <div class="big {cls}"><span class="num">{'—' if no_price else n2(price)}</span> <span class="cur">{'' if no_price else cw}</span></div>
     {chg_html}
@@ -980,13 +980,13 @@ def stock_page(D, sym):
     <div class="ranges" role="group" aria-label="مدى الشارت">{''.join(rng_labels)}</div>
     {chart_svg}
     <div class="malegend"><span class="ma50">متوسط ٥٠ جلسة</span> <span class="ma200">متوسط ٢٠٠ جلسة</span> <span class="maclose">الإغلاق</span>{'<span class="mavol">الحجم</span>' if chart_volumes else ''}</div>
-        <div class="hintbar">الشارت من {esc(hist_source)} — كل اللي عندنا لهذا السهم، مش كل تاريخه. {chart_note}</div>
+        <div class="hintbar">الشارت من {esc(hist_source)} — كل ما لدينا لهذا السهم، وليس تاريخه كله. {chart_note}</div>
         {f'<p class="src">{flat_note}</p>' if flat_note else ''}
     {cmp_table}
-    <p class="hintbar">المتوسطات: متوسط إغلاق آخر ٥٠ وآخر ٢٠٠ جلسة على نفس السلسلة. المقارنة: نفس الجلسات المشتركة بين السهم والمؤشر، مش تاريخين مختلفين.</p>
-    <p class="hintbar">اسحب الشارت بإصبعك أو بالماوس، وقرّب بإصبعين أو بعجلة الماوس.</p>
+    <p class="hintbar">المتوسطات: متوسط إغلاق آخر ٥٠ وآخر ٢٠٠ جلسة على السلسلة نفسها. والمقارنة: الجلسات المشتركة نفسها بين السهم والمؤشر، لا تاريخان مختلفان.</p>
+    <p class="hintbar">اسحب الشارت بإصبعك أو بالفأرة، وقرّب بإصبعين أو بعجلة الفأرة.</p>
   </div>
-  <p class="src">الشارت من إغلاقات الجلسات اللي في الملفات (آخر جلسة {ar_date(series[-1][0])}). الأخبار والأرقام بتتأخر جلسة أو أكتر، وده مكتوب في السجل.</p>
+  <p class="src">الشارت من إغلاقات الجلسات الموجودة في الملفات (آخر جلسة {ar_date(series[-1][0])}). الأخبار والأرقام تتأخر جلسة أو أكثر، وذلك مكتوب في السجل.</p>
   <script type="application/json" id="series-{esc(tick)}">{series_json}</script>
 </section>
 """)
@@ -999,18 +999,18 @@ def stock_page(D, sym):
         from_lo = (st["last"] / lo_c - 1) * 100 if lo_c else None
         sentences = []
         sentences.append(
-            f"آخر سعر عندنا {n2(st['last'])} {cw} في جلسة {ar_date(st['last_date'])}. "
+            f"آخر سعر لدينا {n2(st['last'])} {cw} في جلسة {ar_date(st['last_date'])}. "
             f"أعلى سعر في آخر سنة كان {n2(hi_c)} {cw} ({ar_date(hi_d)})، وأقل سعر كان {n2(lo_c)} {cw} ({ar_date(lo_d)}).")
         if from_hi is not None and from_lo is not None:
             sentences.append(
-                f"يعني السهم دلوقتي نازل عن أعلى حاجة وصلها بـ{pct(from_hi, sign=False)}، "
-                f"وطالع عن أقل حاجة وصلها بـ{pct(from_lo, sign=False)}.")
+                f"أي أن السهم الآن نازل عن أعلى سعر بلغه بـ{pct(from_hi, sign=False)}، "
+                f"وصاعد عن أقل سعر بلغه بـ{pct(from_lo, sign=False)}.")
         if r1y is not None:
-            s = f"لو كنت شاري السهم من سنة ولحد آخر جلسة، كان {pct(r1y)}."
+            s = f"ولو كنت شاريًا للسهم من سنة إلى آخر جلسة، لكان {pct(r1y)}."
             if i1y is not None:
                 diff = r1y - i1y
-                s += (f" ونفس الفلوس في مؤشر EGX30 كانت {pct(i1y)}، "
-                      f"يعني السهم {'فرق فوق' if diff > 0 else 'فرق تحت'} المؤشر بـ{pct(abs(diff), sign=False)}.")
+                s += (f" والأموال نفسها في مؤشر EGX30 كانت {pct(i1y)}، "
+                      f"أي أن السهم {'فرق فوق' if diff > 0 else 'فرق تحت'} المؤشر بـ{pct(abs(diff), sign=False)}.")
             sentences.append(s)
 
         rows5 = []
@@ -1029,10 +1029,10 @@ def stock_page(D, sym):
         if gaps:
             rows5_html += ('<tr><td colspan="3" class="src">الشرطة معناها إن بين الجلستين جلسات '
                            'مش موجودة في ملف الإغلاقات عندنا، فمش بنحسب تغيّر بينهم.</td></tr>')
-        _lead = (f"مفيش سعر منشور للسهم ده — {no_price_reason}. فمفيش تحليل سعري نبنيه على رقم واقف، "
-                 f"ومفيش عائد نحسبه على إغلاق مش سعر." if no_price else ' '.join(esc(x) for x in sentences))
+        _lead = (f"لا يوجد سعر منشور لهذا السهم — {no_price_reason}. فلا تحليل سعري نبنيه على رقم ثابت، "
+                 f"ولا عائد نحسبه على إغلاق ليس سعرًا." if no_price else ' '.join(esc(x) for x in sentences))
         _tables = "" if no_price else f"""<table class="t">
-    <caption>العائد في الفترات — من إغلاقات الجلسات، مش تقدير</caption>
+    <caption>العائد في الفترات — من إغلاقات الجلسات، لا تقدير</caption>
     <thead><tr><th>الفترة</th><th>السهم</th><th>مؤشر EGX30</th></tr></thead>
     <tbody>
       <tr><td>شهر</td><td class="num">{pct(r1m)}</td><td class="num">{pct(index_ret_pct(idx_s, st['last_date'], 30))}</td></tr>
@@ -1070,7 +1070,7 @@ def stock_page(D, sym):
             ("الهدف الأول", n2(last_sig["target1"]) if last_sig.get("target1") else "—"),
         ]
         if t2:
-            levels.append(("الهدف التاني", n2(t2)))
+            levels.append(("الهدف الثاني", n2(t2)))
         _card = D.card_levels.get(sym) or {}
         # منطقة الوقف من الكارت نفسه — نفس اللي الصفحة الرئيسية بتعرضه.
         # سطر السجل بيقول مستوى الإبطال الواحد؛ لو مفيش كارت بنرجعله.
@@ -1091,7 +1091,7 @@ def stock_page(D, sym):
                          f"والنتيجة {pct(o.get('return_pct'))}"
                          + (f" ({esc(o.get('reason'))})" if o.get("reason") else "") + ".")
         elif o.get("state") == "open":
-            state_txt = f"لسه مفتوحة. آخر متابعة في السجل كانت على إغلاق {ar_date(last_sig.get('session'))}."
+            state_txt = f"لم تُغلق بعد. آخر متابعة في السجل كانت على إغلاق {ar_date(last_sig.get('session'))}."
         else:
             state_txt = "النتيجة لسه مش واضحة في السجل."
 
@@ -1103,8 +1103,8 @@ def stock_page(D, sym):
     <div><dt>سعر الجلسة</dt><dd class="num">{n2(last_sig.get('price')) if last_sig.get('price') else '—'}</dd></div>
   </dl>
   <p><b>النتيجة:</b> {state_txt}</p>
-  <p class="src">الإشارة من السجل المختوم، بتاريخها زي ما نزلت. مفيش إشارة بتتعدل بعد النشر، والنتيجة بتتضاف عليها.</p>
-  <p><a href="../record.html">شوف السجل كامل، وإزاي بيتختم</a></p>
+  <p class="src">الإشارة من السجل المختوم، بتاريخها كما نزلت. لا تُعدَّل إشارة بعد النشر، والنتيجة تُضاف إليها.</p>
+  <p><a href="../record.html">اطّلع على السجل كاملًا، وكيف يُختم</a></p>
 </section>
 """)
         if len(sigs) > 1:
@@ -1123,8 +1123,8 @@ def stock_page(D, sym):
                             f"<td>{esc(res)}</td></tr>")
             out.append(f"""<section class="card">
   <h2>كل إشارات السهم في السجل</h2>
-  <p>السهم ده ظهر في السجل {esc(plural(len(sigs), 'مرة واحدة', 'مرتين', '{n} مرات', '{n} مرة'))}،
-  منهم {len(closed)} اتقفلت و{len(sigs) - len(closed)} لسه مفتوحة.</p>
+  <p>ظهر هذا السهم في السجل {esc(plural(len(sigs), 'مرة واحدة', 'مرتين', '{n} مرات', '{n} مرة'))}،
+  منها {len(closed)} أُغلقت و{len(sigs) - len(closed)} لم تُغلق بعد.</p>
   <table class="t">
     <caption>كل سطر بتاريخه ونتيجته</caption>
     <thead><tr><th>الجلسة</th><th>القرار</th><th>السعر</th><th>النتيجة</th></tr></thead>
@@ -1135,29 +1135,29 @@ def stock_page(D, sym):
     else:
         out.append("""<section class="card sig">
   <h2>آخر إشارة على السهم</h2>
-  <p><b>مفيش إشارة منشورة على السهم ده لحد دلوقتي.</b></p>
-  <p class="src">ده مش معناه إن السهم وحش ولا كويس — معناه إن قواعدنا مااختارتوش في الجلسات اللي فاتت. السجل بيسجل اللي اتنشر بس.</p>
+  <p><b>لا توجد إشارة منشورة لهذا السهم حتى الآن.</b></p>
+  <p class="src">هذا لا يعني أن السهم سيئ ولا جيد — بل يعني أن قواعدنا لم تختره في الجلسات الماضية. والسجل يسجّل ما نُشر فقط.</p>
 </section>
 """)
 
     # 4) إزاي تشتري
     if price is not None:
         for10 = price * 10
-        cost_line = ('مفيش سعر منشور للسهم ده نحسب عليه تكلفة. السعر اللي هتلاقيه على منصة وسيطك '
-                     'هو اللي هتحسب بيه، والعمولة بتختلف من وسيط لوسيط.'
+        cost_line = ('لا يوجد سعر منشور لهذا السهم نحسب عليه تكلفة. والسعر الذي تجده على منصة وسيطك '
+                     'هو ما تحسب به، والعمولة تختلف من وسيط إلى وسيط.'
                      if no_price else
-                     f'سهم واحد بسعر آخر جلسة ({n2(price)} {cw}) من غير عمولة. عشرة أسهم = '
+                     f'سهم واحد بسعر آخر جلسة ({n2(price)} {cw}) دون عمولة. عشرة أسهم = '
                      f'<span class="num">{n2(for10)}</span> {cw} + عمولة الوسيط. '
-                     f'العمولة بتختلف من وسيط لوسيط، فاسأل وسيطك عليها.')
+                     f'والعمولة تختلف من وسيط إلى وسيط، فاسأل وسيطك عنها.')
         out.append(f"""<section class="card">
-  <h2>إزاي تشتري سهم {esc(name)}</h2>
+  <h2>كيف تشتري سهم {esc(name)}</h2>
   <ol class="steps">
-    <li><b>حساب عند وسيط مرخّص.</b> أي بنك أو شركة سمسرة مرخّصة من الهيئة العامة للرقابة المالية بتفتحلك حساب تداول. الموقع ده مش وسيط، ومفيش عليه تسجيل ولا فلوس بتتبعت.</li>
-    <li><b>الكود الموحد للسهم {esc(isin)}.</b> ده رقم ثابت بيميّز الشركة في أي وسيط، وأدق من الاسم لأن أسماء كتير بتتشابه.</li>
-    <li><b>الرمز على منصة الوسيط {esc(tick)}.</b> بتدوّر بيه أو باسم الشركة جوه تطبيق الوسيط بتاعك.</li>
+    <li><b>حساب عند وسيط مرخّص.</b> أي بنك أو شركة سمسرة مرخّصة من الهيئة العامة للرقابة المالية تفتح لك حساب تداول. وهذا الموقع ليس وسيطًا، ولا تسجيل عليه ولا أموال تُرسل.</li>
+    <li><b>الكود الموحد للسهم {esc(isin)}.</b> هذا رقم ثابت يميّز الشركة عند أي وسيط، وهو أدق من الاسم لأن أسماء كثيرة تتشابه.</li>
+    <li><b>الرمز على منصة الوسيط {esc(tick)}.</b> تبحث به أو باسم الشركة داخل تطبيق الوسيط لديك.</li>
     <li><b>حساب التكلفة.</b> {cost_line}</li>
   </ol>
-  <p class="src">الأسعار إغلاق جلسة، مش سعر تنفيذ. السعر اللي هتشتري بيه هو اللي هتلاقيه على منصة وسيطك وقت الأمر.</p>
+  <p class="src">الأسعار إغلاق جلسة، لا سعر تنفيذ. والسعر الذي ستشتري به هو ما تجده على منصة وسيطك وقت الأمر.</p>
 </section>
 """)
 
@@ -1481,7 +1481,7 @@ def hub_page(D, built):
     # والتفصيل (قد إيه شركة، قد إيه ليهم صفحة، قد إيه عندهم سعر) مكانه جسم الصفحة.
     title = "أسهم البورصة المصرية — الأسعار والتغيّر | رادار البورصة"
     desc = (f"جدول أسهم البورصة المصرية بآخر سعر وتغيّره، بأسمائها العربية، من إغلاق جلسة "
-            f"{ar_date(D.prices.get('asof'))}: {total} شركة، {len(built)} منهم ليهم صفحة سعر، "
+            f"{ar_date(D.prices.get('asof'))}: {total} شركة، {len(built)} منها لها صفحة سعر، "
             f"و{len(priced)} عندهم سعر من الجلسة.")
     ld = breadcrumb_ld([("الرئيسية", SITE), ("كل الأسهم", SITE + "stocks.html")])
     return (head(title, desc, SITE + "stocks.html", ld, css="assets/site.css", depth=0,
@@ -1494,13 +1494,13 @@ def hub_page(D, built):
 </form>
 <p id="findnote" class="lead" hidden></p>
 <h1>أسهم البورصة المصرية</h1>
-<p class="lead">قايمتنا فيها {esc(str(total))} شركة، {esc(str(len(built)))} منهم ليهم صفحة، و{esc(str(len(priced)))} عندهم سعر من جلسة {esc(ar_date(D.prices.get('asof')))}.
+<p class="lead">قايمتنا فيها {esc(str(total))} شركة، {esc(str(len(built)))} منها لها صفحة، و{esc(str(len(priced)))} عندهم سعر من جلسة {esc(ar_date(D.prices.get('asof')))}.
 الجدول ده HTML عادي، بيفتح على أي موبايل ضعيف ومن غير جافاسكريبت.</p>
 {breadth}
 {sector_note}
 {sector_table}
 <table class="t wide">
-  <caption>{esc(plural(total, 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} — الاسم، الرمز، آخر سعر، التغيّر. {len(built)} منهم ليهم صفحة سعر، والباقي في الجدول بأرقامه من غير صفحة.</caption>
+  <caption>{esc(plural(total, 'سهم واحد', 'سهمين', '{n} أسهم', '{n} سهم'))} — الاسم، الرمز، آخر سعر، التغيّر. {len(built)} منها لها صفحة سعر، والباقي في الجدول بأرقامه دون صفحة.</caption>
   <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th><th>الجلسة</th></tr></thead>
   <tbody>{''.join(rows)}</tbody>
 </table>{FIND_SCRIPT}
