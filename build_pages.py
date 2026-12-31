@@ -748,6 +748,7 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
     <span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button></span>
   </nav>
 </header>
+<script>(function(){{var b=document.body;function set(v){{b.setAttribute("data-lvl",v);try{{localStorage.setItem("lvl",v)}}catch(e){{}}}}document.querySelectorAll("[data-set-lvl]").forEach(function(el){{el.addEventListener("click",function(){{set(el.getAttribute("data-set-lvl"))}})}})}})();</script>
 <main>
 """
 
@@ -1537,7 +1538,6 @@ def learn_page(D):
   <h2>بعد ما تقرا</h2>
   <p><a href="stocks.html">قايمة الأسهم</a> · <a href="record.html">السجل المفتوح</a> · <a href="index.html">الصفحة الرئيسية</a></p>
 </section>
-<script>(function(){{var b=document.body;function set(v){{b.setAttribute("data-lvl",v);try{{localStorage.setItem("lvl",v)}}catch(e){{}}}}document.querySelectorAll("[data-set-lvl]").forEach(function(el){{el.addEventListener("click",function(){{set(el.getAttribute("data-set-lvl"))}})}})}})();</script>
 <footer>
   رادار البورصة مجاني وبلا إعلانات.<br>
   <b>لا توصية بشراء أو بيع، والقرار قرارك.</b><br>
