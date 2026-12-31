@@ -690,8 +690,8 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 <header class="top">
   <a class="brand" href="{('../' if depth else '')}index.html">رادار البورصة</a>
   <nav>
-    <a href="{('../' if depth else '')}stocks.html">الأسهم</a>
-    <a href="{('../' if depth else '')}record.html">السجل</a>
+    <a href="{('../' if depth else '')}stocks.html">الأسهم</a><span class="nsep" aria-hidden="true">·</span>
+    <a href="{('../' if depth else '')}record.html">السجل</a><span class="nsep" aria-hidden="true">·</span>
     <a href="{('../' if depth else '')}index.html#learnCard">اتعلم</a>
   </nav>
 </header>
@@ -1581,6 +1581,8 @@ a:hover{border-bottom-color:var(--ink)}
 .brand{font-weight:700;font-size:22px;color:var(--ink)}
 .top nav{display:flex;gap:16px;font-size:14px;color:var(--muted)}
 .top nav a{color:var(--muted);border:0}
+/* فاصل بين روابط الناف: من غير الفاصل التلاتة بيتقروا جملة واحدة على الموبايل. */
+nav .nsep{color:var(--muted);opacity:.55}
 .crumbs{font-size:13px;color:var(--muted);margin:14px 0 4px;border:0}
 .crumbs a{color:var(--muted);border:0}
 h1{font-size:29px;line-height:1.45;margin:6px 0 10px}
