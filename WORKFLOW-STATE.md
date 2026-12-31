@@ -33,3 +33,24 @@ Actions ← build-pages. لو مكتوب **Disabled**، يبقى مفيش حاج
 Commits (2026-12-31, record.html and record-en.html, messages starting 'counts explain their own labels' and 'the closed count is marked provisional') describe changes that are not in them: the web uploader committed the previous blob. The content described is in the commit that follows them. The log is left unrewritten on purpose.
 
 الرفع من صفحة الويب مش طريق كتابة لأي حاجة مهمة: استخدم الـAPI واتحقق من الـblob بنفسك.
+
+
+## فخاخ في التحقق — اقرأها قبل ما تصدّق صورة
+
+**رندر الموبايل يعني viewport بعرض 390، مش صندوق بعرض 390 جوّه شاشة 1492.**
+أول مرة: صفحة اتظبط عرضها 390 بالجافاسكريبت جوّه viewport عريض — الصفحة اتظبطت
+ضيّقة بس الـmedia queries بتاعة الموبايل ماشتغلتش خالص، فاللي اتشاف كان CSS
+الديسكتوب في عمود ضيّق. النتيجة: صور «390» بتقول حاجات مش حقيقية.
+
+**الصورة دليل بس لو مكتوب فيها الـviewport اللي طلّعها.** قبل أي صورة تقول
+«شكلها كده على الموبايل»، اكتب: العرض بكام، وإزاي اتعمل الرندر (headless
+بـ--window-size، ولا متصفح حقيقي، ولا PDF). الصورة من غير الـviewport بتاعها
+مش دليل.
+
+**النشر على Pages بيتأخر.** بعد الكوميت، الملف المسوّى ممكن يفضل يرجّع النسخة
+القديمة دقيقة أو أكتر. شوف تاني قبل ما تستنتج إن الكوميت فشل — حصلت مع
+record-en.html: 64,534 بايت (قديم) وبعد دقيقة 64,318 (جديد).
+
+**الرفع من صفحة الويب بيرفع على جذر الريبو بس.** مش بينفع تحدد مسار زي
+assets/site.css؛ الملفات جوه مجلدات بتتعدل من محرر الملف نفسه، وبعدها اتحقق
+من البايتات.
