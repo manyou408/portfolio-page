@@ -474,7 +474,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
   </div>
   <p class="trustnote">من {bd(REC['issued'])} قرار نشرناهم من {ar_date(REC['from'])} لـ {ar_date(REC['to'])}: {bd(REC['closed'])} اتقفلوا — {bd(REC['hits'])} كسبوا و{bd(LOSSES)} خسروا. بنكتب الاتنين في نفس السطر، ومفيش قرار بنشيله بعد ما ينشر. المستقبل مش مضمون.</p>
   <a class="cta" href="learn.html">ابدأ من هنا: إزاي تشتري أول سهم خطوة بخطوة ←</a>
-  <p class="ctanote">{f"{bd(len(LESSONS))} درس قصير، من غير كلام فاضي، من فتح الحساب لحد البيع." if LESSONS else "دروس قصيرة من غير كلام فاضي."}</p>
+  <p class="ctanote">{f"{bd(len(LESSONS))} درس قصير، بلا حشو، من فتح الحساب إلى البيع." if LESSONS else "دروس قصيرة بلا حشو."}</p>
 </section>
 
 <!-- البحث: تحت أول شاشة -->
