@@ -755,7 +755,7 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
     <span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>
   </nav>
 </header>
-<script>(function(){{var b=document.body;function set(v){{b.setAttribute("data-lvl",v);try{{localStorage.setItem("lvl",v)}}catch(e){{}}}}document.querySelectorAll("[data-set-lvl]").forEach(function(el){{el.addEventListener("click",function(){{set(el.getAttribute("data-set-lvl"))}})}})}})();</script>
+<script>document.addEventListener("click",function(e){{var b=e.target.closest&&e.target.closest("[data-set-lvl]");if(!b)return;var v=b.getAttribute("data-set-lvl");document.body.setAttribute("data-lvl",v);try{{localStorage.setItem("lvl",v)}}catch(x){{}}}});</script>
 <main>
 """
 
@@ -769,6 +769,12 @@ def foot():
   <p><a href="../index.html">الرئيسية</a> · <a href="../stocks.html">كل الأسهم</a> · <a href="../record.html">السجل</a> ·
   <a href="{TG_URL}" rel="noopener">القناة على تيليجرام</a></p>
 </footer>
+<nav class="tabbar" aria-label="تنقل سريع">
+  <a href="../stocks.html">الأسهم</a>
+  <a href="../record.html">السجل</a>
+  <a href="../learn.html">تعلّم</a>
+  <span class="tb-lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>
+</nav>
 <script src="../assets/chart.js" defer></script>
 </body>
 </html>
@@ -1909,6 +1915,19 @@ body[data-lvl="beginner"] .beg{display:block}
 .beg p:last-child{margin:0}
 .beg b{font-weight:700}
 .beg .eq{display:block;direction:ltr;text-align:right;font-variant-numeric:tabular-nums;margin:4px 0 9px;color:var(--ink)}
+/* شريط سفلي على الموبايل: أربع وجهات. بيتزح كحت المحتوى بـpadding على body
+   عشان ما يغطّيش آخر سطر في جدول. */
+.tabbar{display:none}
+@media (max-width:720px){
+  .tabbar{display:flex;position:fixed;inset-inline:0;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:6px;align-items:center;justify-content:space-between}
+  .tabbar a{flex:1 1 0;text-align:center;font-size:13px;color:var(--ink);text-decoration:none;padding:6px 2px}
+  .tb-lvl{display:inline-flex;gap:2px}
+  .tb-lvl button{font:inherit;font-size:11px;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:4px 6px}
+  body[data-lvl="beginner"] .tb-lvl button[data-set-lvl="beginner"],
+  body[data-lvl="intermediate"] .tb-lvl button[data-set-lvl="intermediate"],
+  body[data-lvl="expert"] .tb-lvl button[data-set-lvl="expert"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+  body{padding-bottom:64px}
+}
 .lvl{display:inline-flex;gap:2px;margin-inline-start:10px;vertical-align:middle}
 .lvl button{font:inherit;font-size:11.5px;background:none;border:1px solid var(--line);color:var(--muted);border-radius:2px;padding:2px 6px;cursor:pointer}
 body[data-lvl="beginner"] .lvl button[data-set-lvl="beginner"],
