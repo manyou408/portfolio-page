@@ -1,0 +1,54 @@
+name: no upload-renamed files
+
+# GitHub's upload page does not overwrite: when the path already exists it silently
+# saves the new file as "name (2).ext". That has already put a stale workflow next to
+# the real one and a pending proof next to an anchored proof, both of which looked
+# like normal files to every reader.
+#
+# It used to only fail the run, which reported the problem after the duplicate was
+# already live. A guard that reports after the push is a log, not a guard. This one
+# deletes every renamed path and commits the deletion itself, in the same run.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: no-upload-renames
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: delete upload-renamed paths
+        run: |
+          set -eu
+          bad=$(git ls-files | grep -E '\([0-9]+\)\.' || true)
+          if [ -z "$bad" ]; then
+            echo "مفيش أسماء مكرّرة."
+            exit 0
+          fi
+          echo "::warning::ملفات بأسماء مكرّرة من رفع GitHub — بتتشال في نفس التشغيل ده:"
+          printf '%s\n' "$bad" | sed 's/^/  /'
+          printf '%s\n' "$bad" | while IFS= read -r f; do
+            if [ -n "$f" ]; then git rm -q -- "$f" || true; fi
+          done
+          git config user.name "radar-pages-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          n=$(git diff --cached --name-only | wc -l)
+          git commit -m "guard: remove upload-renamed duplicates ($n files)"
+          for i in 1 2 3; do
+            if git pull --rebase --autostash origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "could not push the deletion" >&2
+          exit 1
