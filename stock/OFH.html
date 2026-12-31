@@ -33,7 +33,7 @@
     <span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>
   </nav>
 </header>
-<script>(function(){var b=document.body;function set(v){b.setAttribute("data-lvl",v);try{localStorage.setItem("lvl",v)}catch(e){}}document.querySelectorAll("[data-set-lvl]").forEach(function(el){el.addEventListener("click",function(){set(el.getAttribute("data-set-lvl"))})})})();</script>
+<script>document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-set-lvl]");if(!b)return;var v=b.getAttribute("data-set-lvl");document.body.setAttribute("data-lvl",v);try{localStorage.setItem("lvl",v)}catch(x){}});</script>
 <main>
 <nav class="crumbs" aria-label="مسار الصفحة">
   <a href="../index.html">الرئيسية</a><span class="sep">›</span><a href="../sector/financial-services.html">خدمات مالية غير مصرفية</a><span class="sep">›</span><span>او بي المالية القابضة</span>
@@ -125,6 +125,12 @@
   <p><a href="../index.html">الرئيسية</a> · <a href="../stocks.html">كل الأسهم</a> · <a href="../record.html">السجل</a> ·
   <a href="{TG_URL}" rel="noopener">القناة على تيليجرام</a></p>
 </footer>
+<nav class="tabbar" aria-label="تنقل سريع">
+  <a href="../stocks.html">الأسهم</a>
+  <a href="../record.html">السجل</a>
+  <a href="../learn.html">تعلّم</a>
+  <span class="tb-lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>
+</nav>
 <script src="../assets/chart.js" defer></script>
 </body>
 </html>
