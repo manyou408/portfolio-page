@@ -19,8 +19,17 @@
      مش ترجمة وقت البناء. الافتراضي هو كلام القناة زي ما هو بالحرف. */
   const SITE = (typeof process !== "undefined" && process.argv ? process.argv.indexOf("--site") !== -1 : false);
   const W = SITE
-    ? { wins: "فوق سعر الدخول", rate: "نسبة الإشارات المقفولة اللي قفلت فوق سعر الدخول: " }
-    : { wins: "في المكسب", rate: "نسبة الإشارات المقفولة اللي كسبت: " };
+    ? {
+      wins: "فوق سعر الدخول",
+      rate: "نسبة الإشارات المقفولة اللي قفلت فوق سعر الدخول: ",
+      /* القفلات اللي كلها بأفق الجلسات: بنقول اللي حصل بدل ما نعرض صفرين. */
+      horizonClause: function (n) { return "كلها قفلت بأفق " + n + " جلسات، ولم يمس أي منها الهدف أو الوقف"; }
+    }
+    : {
+      wins: "في المكسب",
+      rate: "نسبة الإشارات المقفولة اللي كسبت: ",
+      horizonClause: function (n) { return "كلهم قفلوا بأفق " + n + " جلسات، ولا واحد لمس الهدف ولا الوقف"; }
+    };
 
   /* أقل من 20 إشارة مقفولة من نفس النوع: مفيش نسبة، بنقول العدد وبس. */
   const MIN_CLOSED = 20;
@@ -776,7 +785,12 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       if (num(rec.issued) !== null && buys.length > num(rec.issued)) {
         return { err: "--week: إشارات الأسبوع (" + buys.length + ") أكتر من رقم السجل المنشور (" + num(rec.issued) + ")", code: 4 };
       }
+      /* سطر المؤشر جزء من البوست، مش زينة. لو الملف مش جنب الإشارات، البوست
+         بيطلع ناقص من غير ما حد ياخد باله — فبنوقف بدل ما ننشر نص أسبوع. */
       const ih = local("index_history.json");
+      if (!ih || !ih.dates || !ih.closes) {
+        return { err: "--week: مفيش index_history.json جنب ملف الإشارات (" + path.join(base, "index_history.json") + ") — سطر المؤشر جزء من البوست", code: 7 };
+      }
       let idxLine = null;
       if (ih && ih.dates && ih.closes) {
         let a = null, b = null;
@@ -787,6 +801,9 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
           if (d < from) { a = { d: d, c: c }; continue; }
           if (!inRange(d)) continue;
           b = { d: d, c: c };
+        }
+        if (!(a && b && a.d !== b.d && a.c !== null && b.c !== null)) {
+          return { err: "--week: index_history.json مفيهوش إغلاقين بين " + from + " و " + to + " — مفيش سطر مؤشر ننشره", code: 8 };
         }
         if (a && b && a.d !== b.d && a.c !== null && b.c !== null) {
           const ch = b.c - a.c;
@@ -807,9 +824,20 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       lines.push("");
       /* نفس شكل سطر السجل اللي الكارت بيطبعه، بما فيه القفلات والمكسب. */
       const recClosed = num(rec.closed), recHits = num(rec.hits);
+      /* السجل بيعدّ القفلة كسب لو قفلت فوق سعر الدخول، ومابيعدّهاش ضربة هدف ولا
+         وقف. لما كل القفلات بأفق الجلسات، "0 وصلوا الهدف · 0 وقفوا" بتتقري كإن
+         حاجة بايظة — فبنقول اللي حصل: أفق كام، ومفيش هدف ولا وقف اتلمس. */
+      const closedAll = all.filter(function (s) { const o = s.outcome || {}; return o.state && o.state !== "open"; });
+      const horizons = Array.from(new Set(closedAll.map(function (s) { return (s.outcome || {}).horizon; }).filter(Boolean)));
+      const allAtHorizon = num(rec.hit_target) === 0 && num(rec.hit_stop) === 0 && horizons.length === 1;
+      const horizonN = allAtHorizon ? String(horizons[0]).replace(/[^0-9]/g, "") : null;
       lines.push("السجل (BUY) من " + String(rec.from || "") + " لـ " + String(rec.to || "") + ": " + num(rec.issued) + " إشارة · " +
-        (recClosed === null ? "" : recClosed + " قفلت (" + (recHits === null ? 0 : recHits) + " " + SC.wording.wins + ") · ") +
-        num(rec.hit_target) + " وصلوا الهدف · " + num(rec.hit_stop) + " وقفوا · " + num(rec.open) + " لسه مفتوحة");
+        (recClosed === null ? "" : recClosed + " قفلت (" + (recHits === null ? 0 : recHits) + " " + SC.wording.wins + ")" +
+          (allAtHorizon
+            ? " — " + SC.wording.horizonClause(horizonN)
+            : " · " + num(rec.hit_target) + " وصلوا الهدف · " + num(rec.hit_stop) + " وقفوا") +
+          " · ") +
+        num(rec.open) + " لسه مفتوحة");
       const closedForNote = recClosed === null ? num(rec.hit_target) + num(rec.hit_stop) : recClosed;
       if (closedForNote < SC.MIN_CLOSED) {
         lines.push("العدد لسه صغير (" + closedForNote + " مقفولة) — مش كفاية نحكم عليه، ومفيش نسبة بنحسبها.");
