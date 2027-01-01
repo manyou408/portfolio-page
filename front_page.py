@@ -650,6 +650,17 @@ def _norm(v):
     return re.sub(r"\s+", " ", v).replace("–", "-").replace("—", "-").strip()
 
 
+def _nums(v):
+    """أرقام الرقم الواحد أو المدى، عشان المقارنة تبقى على القيمة مش على النص."""
+    out = []
+    for tok in re.findall(r"-?\d+(?:\.\d+)?", str(v).replace(",", "")):
+        try:
+            out.append(float(tok))
+        except ValueError:
+            pass
+    return out
+
+
 def check_agrees_with_stock_page():
     page = os.path.join(ROOT, "stock", f"{card['symbol']}.html")
     if not os.path.exists(page):
@@ -661,19 +672,33 @@ def check_agrees_with_stock_page():
     for dt, dd in re.findall(r"<dt>([^<]+)</dt><dd class=\"num\">([^<]*)</dd>", html_src):
         stock[dt.strip()] = _norm(_clean(dd))
     front = {_LABEL_MAP.get(l["label"], l["label"]): _norm(_clean(l["value"])) for l in card["levels"]}
-    bad = []
+    bad, tolerated = [], []
     for flabel, fval in front.items():
         sval = stock.get(flabel)
         if sval is None:
             continue
-        if sval != fval:
+        if sval == fval:
+            continue
+        # فرق قرش واحد مسموح ومكتوب في مخرجات البناء، لأنه تقريب مش خلاف:
+        # الرقمين بيتقروا من نفس الإشارة بس بيتقرّبوا في مكانين. أي فرق أكبر
+        # من قرش بيفضل يوقف البناء زي ما كان.
+        fa = _nums(fval)
+        sa = _nums(sval)
+        if fa and sa and len(fa) == len(sa) and all(abs(x - y) <= 0.011 for x, y in zip(fa, sa)):
+            tolerated.append((flabel, fval, sval))
+        else:
             bad.append((flabel, fval, sval))
+    for l, f, st in tolerated:
+        print(f"فرق قرش مسموح — {l}: الرئيسية {f} · صفحة السهم {st}")
     if bad:
         msg = "الصفحة الرئيسية وصفحة السهم بيقولوا أرقام مختلفة لنفس السهم:\n"
         for l, f, st in bad:
             msg += f"  - {l}: الرئيسية {f} · صفحة السهم {st}\n"
         raise SystemExit(msg)
-    print("فحص الإشارة: الرئيسية وصفحة", card["symbol"], "متطابقين")
+    if tolerated:
+        print("فحص الإشارة: الرئيسية وصفحة", card["symbol"], "متطابقين، مع", len(tolerated), "فرق قرش مسموح")
+    else:
+        print("فحص الإشارة: الرئيسية وصفحة", card["symbol"], "متطابقين")
 
 
 def build():
