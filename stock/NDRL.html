@@ -20,6 +20,20 @@
 <meta name="twitter:description" content="الحفر الوطنية — لا يوجد سعر منشور لهذا السهم. السعر ثابت في كل شموع السنة — مفيش سلسلة سعر.">
 <meta name="twitter:image" content="https://manyou408.github.io/portfolio-page/share/NDRL.png">
 <link rel="stylesheet" href="../assets/site.css">
+<style>
+/* ستة أرقام فوق الطية: شبكة واحدة، عمودان، كل خانة بنفس الشكل، والأرقام بخط جدولي
+   عشان الأعمدة تتحاذى. الخانة الأولى (آخر إغلاق) بخط أكبر، والباقي بنفس الحجم. */
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:12px 0 8px}
+.qcell{background:var(--bg);padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.qk{font-size:12px;color:var(--muted);line-height:1.5}
+.qv{font-size:19px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.qv.big{font-size:27px;line-height:1.2}
+.qv.up{color:var(--good)}
+.qv.down{color:var(--bad)}
+.qu{font-size:12px;font-weight:400;color:var(--muted)}
+@media (max-width:420px){.qv{font-size:18px}.qv.big{font-size:25px}.qcell{padding:9px 10px}}
+</style>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type": "ListItem", "position": 1, "name": "الرئيسية", "item": "https://manyou408.github.io/portfolio-page/"},{"@type": "ListItem", "position": 2, "name": "طاقة وخدمات مساندة", "item": "https://manyou408.github.io/portfolio-page/sector/energy.html"},{"@type": "ListItem", "position": 3, "name": "الحفر الوطنية", "item": "https://manyou408.github.io/portfolio-page/stock/NDRL.html"}]}</script>
 </head>
 <body data-lvl="beginner">
@@ -41,10 +55,7 @@
 <h1>سعر سهم الحفر الوطنية (NDRL) في البورصة المصرية</h1>
 <section class="card">
   <h2>لا يوجد سعر منشور لهذا السهم</h2>
-  <div class="pricerow">
-    <div class="big "><span class="num">—</span> <span class="cur"></span></div>
-    <div class="chg"><span class="small">السعر ثابت في كل شموع السنة — مفيش سلسلة سعر — ولا نضع رقمًا مكانه، لأن رقمًا ثابتًا تحت تاريخ جلسة يبدو سعرًا وليس سعرًا.</span></div>
-  </div>
+  <div class="qgrid"><div class="qcell"><span class="qk">آخر إغلاق</span><span class="qv big ">—</span></div><div class="qcell"><span class="qk">التغيّر</span><span class="qv ">0<span class="qu"> جنيه</span></span></div><div class="qcell"><span class="qk">التغيّر ٪</span><span class="qv ">0.00%</span></div><div class="qcell"><span class="qk">أعلى إغلاق في سنة</span><span class="qv ">4.69<span class="qu"> جنيه</span></span></div><div class="qcell"><span class="qk">أدنى إغلاق في سنة</span><span class="qv ">4.69<span class="qu"> جنيه</span></span></div><div class="qcell"><span class="qk">حجم آخر جلسة مسجّلة</span><span class="qv ">—</span></div></div>
   <p class="src"></p>
   
   
