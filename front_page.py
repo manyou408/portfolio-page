@@ -581,7 +581,7 @@ footer{{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);
       <div>
         <p class="k" style="margin-bottom:2px">من {bd(REC['closed'])} إشارة قفلت · قفلوا فوق سعر الدخول</p>
         <div class="bignum up">{bd(REC['hits'])}</div>
-        <p class="mut" style="margin:0">ولا واحدة من الـ{bd(REC['closed'])} لمست هدف أو وقف ({bd(REC['hit_target'])} هدف · {bd(REC['hit_stop'])} وقف). الإشارة بتتقفل بعد ٥ جلسات على سعر السوق، مش لما توصل هدف.</p>
+        <p class="mut" style="margin:0">ولا واحدة من الـ{bd(REC['closed'])} لمست هدف أو وقف ({bd(REC['hit_target'])} هدف · {bd(REC['hit_stop'])} وقف). الإشارة بتتقفل بسعر السوق لما أفقها يخلص، مش لما توصل هدف: ٥ جلسات في كل اللي اتنشر لحد دلوقتي، و٢٠ جلسة من جلسة يناير.</p>
       </div>
     </div>
   </div>
