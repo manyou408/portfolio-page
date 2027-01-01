@@ -271,22 +271,29 @@ def _news_when(iso):
     return f"{d} {AR_MONTH[m]} {y}"
 
 
-def _news_row(t):
+def _news_row(t, header_day):
     when = str(t.get("published_at") or "")
     day = _news_when(when) if when else ""
     clock = when[11:16] if len(when) >= 16 else ""
-    stamp = (f"{day} · {clock}" if str(when)[:10] != ASOF else clock)
+    # التاريخ بيتكتب على السطر لما يومه يختلف عن اليوم اللي في العنوان.
+    # قبل كده كان بيقارن بيوم الجلسة: صح طول ما الأخبار من يوم الجلسة، وملخبط أول ما
+    # يجي خبر من يوم تاني (زي يوم البورصة مقفولة) فتبقى سطور من غيره بتشيل وقت بس.
+    stamp = (f"{day} · {clock}" if str(when)[:10] != header_day else clock)
     return (f'<li><a href="{html.escape(t["source_url"])}"><div class="h">{html.escape(t["text"])}</div>'
             f'<div class="m">{html.escape(t["source_name"])} · {stamp}</div></a></li>')
 
 
 news_items = sorted(news if isinstance(news, list) else (news.get("items") or []),
                     key=lambda t: str(t.get("published_at") or ""), reverse=True)[:4]
-news_rows = "".join(_news_row(t) for t in news_items)
+# اليوم اللي في العنوان هو يوم أحدث خبر؛ سطور نفس اليوم بتشيل الوقت بس، وغيره بيشيل تاريخه.
+_NEWS_DAY = str(news_items[0].get("published_at") or "")[:10] if news_items else str(ASOF)
+news_rows = "".join(_news_row(t, _NEWS_DAY) for t in news_items)
 NEWS_WHEN = _news_when(news_items[0]["published_at"]) if news_items and news_items[0].get("published_at") else SESS
 # لو آخر خبر أقدم من جلسة الأرقام، بنقولها في العنوان بدل ما القارئ يفترض إنه خبر الجلسة.
-_last_news_day = str((news_items[0].get("published_at") if news_items else "") or "")[:10]
-NEWS_LAG = (f" · أقدم من جلسة {SESS}" if _last_news_day and _last_news_day != str(ASOF)[:10] else "")
+# ولو أحدث منها (خبر نزل في يوم البورصة مقفولة)، مفيش لازمة للسطر: الخبر أحدث من الجلسة مش أقدم،
+# وكل سطر خبر بيشيل تاريخه لو مش من يوم الجلسة.
+_last_news_day = _NEWS_DAY
+NEWS_LAG = (f" · أقدم من جلسة {SESS}" if _last_news_day and _last_news_day < str(ASOF)[:10] else "")
 
 def _mover_row(s, v):
     return (f'<tr><td class="nm">{html.escape(disp_name(s))} <span class="tk">{ticker(s)}</span></td>'
