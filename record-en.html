@@ -907,6 +907,9 @@ fetch("signals_public.json?t="+Date.now()).then(r=>r.json()).catch(()=>null).the
             +(skip!==null? '<b class="ltr">'+num(skip)+'</b> signals were left unbought':'')
             +'.</div>'
           : '')
+        +((cap!==null&&cap<8)
+          ? '<div class="src">The cap fell from 8 open positions to <b class="ltr">'+num(cap)+'</b>: in a five-year test over 172 symbols, taking concurrent positions from 8 down to 4 cut the maximum drawdown from 23.9% to 8.2% on identical trades, and every stop rule tried - fifteen of them - raised the average loss instead of lowering it. Sessions before the change were scored under 8 and are left as they were; the record does not rewrite itself.</div>'
+          : '')
         +'<div class="src">The portfolio closes a position on its target or its stop only, while the record above closes a call when its horizon ends - the two counts measure different things. '
         +(((wins||0)+(losses||0))===0
           ? 'Nothing has closed on target or stop yet, so the portfolio shows 0 won and 0 lost.'
