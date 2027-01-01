@@ -201,8 +201,8 @@ const rng=(a,b)=>(a===b||b===undefined||b===null)?num(a):num(a)+" – "+num(b);
 
 /* Three levels over one set of numbers. Remembered per visitor; a stranger lands on Beginner. */
 const LEVELS=["beginner","mid","expert"];
-/* No silent default: a first-time visitor chooses before seeing a number. The choice is remembered. */
-let LEVEL=null;
+/* A new visitor starts on beginner: the page explains before it shows a number, and nobody lands on an empty screen. The choice is remembered, and a returning reader gets their own level back. */
+let LEVEL="beginner";
 try{ const v=localStorage.getItem("egx_level"); if(LEVELS.indexOf(v)>=0) LEVEL=v; }catch(e){}
 /* Apply the gate before any number renders: a first-time visitor must not see the figures appear
    and then vanish when the ledger finishes loading. */
