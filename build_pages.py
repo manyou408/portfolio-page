@@ -745,8 +745,13 @@ def make_share_images(D, built):
 
 
 def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
-         og_title=None, og_desc=None, og_image=None):
+         og_title=None, og_desc=None, og_image=None, levels=True):
     og_image = og_image or (SITE + "share/home.png")
+    # مفتاح المستوى بيتعرض بس على الصفحات اللي فيها محتوى بيتغيّر بالمستوى.
+    # learn.html مافيهاش ولا عنصر متعلّم بمستوى، فزرار مش بيعمل حاجة على
+    # الصفحة اللي هو فيها بيبان كأنه بايظ. الإعداد نفسه محفوظ من صفحات الأسهم.
+    lvl_ui = ('<span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>') if levels else ''
+    lvl_js = ('<script>document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-set-lvl]");if(!b)return;var v=b.getAttribute("data-set-lvl");document.body.setAttribute("data-lvl",v);try{localStorage.setItem("lvl",v)}catch(x){}});</script>') if levels else ''
     return f"""<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -779,10 +784,10 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
     <a href="{('../' if depth else '')}stocks.html">الأسهم</a><span class="nsep" aria-hidden="true">·</span>
     <a href="{('../' if depth else '')}record.html">السجل</a><span class="nsep" aria-hidden="true">·</span>
     <a href="{('../' if depth else '')}index.html#learnCard">تعلّم</a>
-    <span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>
+    {lvl_ui}
   </nav>
 </header>
-<script>document.addEventListener("click",function(e){{var b=e.target.closest&&e.target.closest("[data-set-lvl]");if(!b)return;var v=b.getAttribute("data-set-lvl");document.body.setAttribute("data-lvl",v);try{{localStorage.setItem("lvl",v)}}catch(x){{}}}});</script>
+{lvl_js}
 <main>
 """
 
@@ -1664,7 +1669,7 @@ def learn_page(D):
     ld = breadcrumb_ld([("الرئيسية", SITE), ("تعلّم", SITE + "learn.html")])
     example = (f'<p class="mut">الأمثلة الرقمية على سهم {esc(ex_name)} ({esc(ex_tick)}) '
                f'آخر سعر له {bd(n2(ex_price))} جنيه في جلسة {esc(sess)}.</p>') if ex_sym else ""
-    return (head(title, desc, SITE + "learn.html", ld, css="", depth=0,
+    return (head(title, desc, SITE + "learn.html", ld, css="", depth=0, levels=False,
                  og_title="تعلم البورصة من البداية — رادار البورصة", og_desc=desc,
                  og_image=SITE + "share/home.png")
             + f"""<style>
