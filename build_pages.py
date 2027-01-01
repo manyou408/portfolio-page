@@ -744,8 +744,24 @@ def make_share_images(D, built):
     return made
 
 
+STOCK_GRID_CSS = """<style>
+/* ستة أرقام فوق الطية: شبكة واحدة، عمودان، كل خانة بنفس الشكل، والأرقام بخط جدولي
+   عشان الأعمدة تتحاذى. الخانة الأولى (آخر إغلاق) بخط أكبر، والباقي بنفس الحجم. */
+.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);
+  border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:12px 0 8px}
+.qcell{background:var(--bg);padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.qk{font-size:12px;color:var(--muted);line-height:1.5}
+.qv{font-size:19px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.qv.big{font-size:27px;line-height:1.2}
+.qv.up{color:var(--good)}
+.qv.down{color:var(--bad)}
+.qu{font-size:12px;font-weight:400;color:var(--muted)}
+@media (max-width:420px){.qv{font-size:18px}.qv.big{font-size:25px}.qcell{padding:9px 10px}}
+</style>"""
+
+
 def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
-         og_title=None, og_desc=None, og_image=None, levels=True):
+         og_title=None, og_desc=None, og_image=None, levels=True, style_block=""):
     og_image = og_image or (SITE + "share/home.png")
     # مفتاح المستوى بيتعرض بس على الصفحات اللي فيها محتوى بيتغيّر بالمستوى.
     # learn.html مافيهاش ولا عنصر متعلّم بمستوى، فزرار مش بيعمل حاجة على
@@ -773,7 +789,7 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 <meta name="twitter:title" content="{esc(og_title or title)}">
 <meta name="twitter:description" content="{esc(og_desc or desc)}">
 <meta name="twitter:image" content="{esc(og_image)}">
-{('<link rel="stylesheet" href="' + css + '">') if css else ''}
+{('<link rel="stylesheet" href="' + css + '">') if css else ''}{((chr(10) + style_block) if style_block else '')}
 {extra_ld}
 </head>
 <body data-lvl="beginner">
@@ -1008,7 +1024,7 @@ def stock_page(D, sym):
         og_title = f"{name} ({tick})"
         og_desc = desc
     out = [head(title, desc, url, ld, og_title=og_title, og_desc=og_desc,
-                og_image=f"{SITE}share/{tick}.png")]
+                og_image=f"{SITE}share/{tick}.png", style_block=STOCK_GRID_CSS)]
     out.append(f"""<nav class="crumbs" aria-label="مسار الصفحة">
   <a href="../index.html">الرئيسية</a><span class="sep">›</span><a href="../sector/{sector_slug}.html">{esc(sector_ar)}</a><span class="sep">›</span><span>{esc(name)}</span>
 </nav>
@@ -1247,12 +1263,38 @@ def stock_page(D, sym):
             _chg_txt = _chg_txt0
             chg_html = ('<div class="chg ' + cls + '"><span class="num">' + pct(chg_pct) + '</span>'
                         '<span class="small">· <span class="num">' + ('+' if (change or 0) > 0 else '') + _chg_txt + '</span> ' + cw + '</span></div>')
+        # ستة أرقام فوق الطية في شبكة واحدة. كل رقم منها من ملف الصفحة نفسها:
+        # الإغلاق والتغيّر من السلسلة، وأعلى/أدنى إغلاق في السنة من window_stats،
+        # وحجم آخر جلسة من ملف السهم. مفيش رقم محسوب من مصدر جديد.
+        _chg_abs = ("—" if change is None else (n2(change) if abs(change or 0) >= 0.01
+                    else f"{change:.3f}".rstrip("0").rstrip(".")))
+        _chg_signed = ("—" if change is None else (("+" if change > 0 else "") + _chg_abs))
+        # الحجم: آخر جلسة عندها حجم مسجّل في ملف السهم. آخر جلسة بتيجي من ملف
+        # الأسعار اللي مفيهوش حجم، فبنكتب الجلسة اللي الحجم بتاعها موجود ونقول تاريخها.
+        _vol_last = None
+        _vol_date = ""
+        for _d, _c in reversed(chart_series or []):
+            _v = (chart_volumes or {}).get(str(_d)[:10])
+            if _v:
+                _vol_last = _v
+                _vol_date = str(_d)[:10]
+                break
+        _q_cells = [
+            ("آخر إغلاق", ("—" if no_price else n2(price)), ("" if no_price else cw), ("big " + cls)),
+            ("التغيّر", _chg_signed, cw, cls),
+            ("التغيّر ٪", ("—" if chg_pct is None else pct(chg_pct)), "", cls),
+            ("أعلى إغلاق في سنة", (n2(st["hi"][1]) if st else "—"), (cw if st else ""), ""),
+            ("أدنى إغلاق في سنة", (n2(st["lo"][1]) if st else "—"), (cw if st else ""), ""),
+            ("حجم آخر جلسة مسجّلة", (n0(_vol_last) if _vol_last else "—"),
+             (ar_date(_vol_date) if _vol_date else ""), ""),
+        ]
+        _qgrid = ('<div class="qgrid">' + "".join(
+            '<div class="qcell"><span class="qk">' + _k + '</span><span class="qv ' + _c + '">' + _v +
+            ('<span class="qu"> ' + _u + '</span>' if _u else '') + '</span></div>'
+            for _k, _v, _u, _c in _q_cells) + '</div>')
         out.append(f"""<section class="card">
   {('<h2>لا يوجد سعر منشور لهذا السهم</h2>' if no_price else '<h2>آخر إغلاق لدينا — جلسة ' + esc(ar_date(price_date)) + '</h2>')}
-  <div class="pricerow">
-    <div class="big {cls}"><span class="num">{'—' if no_price else n2(price)}</span> <span class="cur">{'' if no_price else cw}</span></div>
-    {chg_html}
-  </div>
+  {_qgrid}
   <p class="src">{price_note}</p>
   {_BEG["price"]}
   {_BEG["change"]}
