@@ -29,6 +29,11 @@ NOTE_ANCHORED = (
     "الختم ده اتعمل وقت النشر على الصفحة، وبصمته بتطابق بصمة الملف المنشور. "
     "الإثبات اتثبت في بلوك بيتكوين {heights}، وإثبات الوركفلو منفصل وموجود في الريبو."
 )
+NOTE_ANCHORED_EN = (
+    "Stamped on the page; the .ots sits beside this file and is checked against "
+    "the file's digest. The attestation is anchored in Bitcoin block {heights}; "
+    "the workflow's own proof for the same bytes is separate."
+)
 
 
 def sha256_file(path: Path) -> str:
@@ -71,6 +76,11 @@ def block_time(height: int):
         return None
 
 
+def base_session(name: str) -> str:
+    """الجلسة اللي النسخة بتخصها: 2026-12-29.c1 و 2026-12-29.gap → 2026-12-29."""
+    return re.sub(r"\.(c\d+|gap|superseded)$", "", name)
+
+
 def upgrade(session: str) -> str:
     ledger_path = LEDGER / f"{session}.json"
     proof_path = LEDGER / f"{session}.proof.json"
@@ -99,20 +109,23 @@ def upgrade(session: str) -> str:
             and doc.get("proof_sha256") == proof_digest):
         return "unchanged"
     anchored_at = doc.get("anchored_at") or block_time(heights[0])
-    note = NOTE_ANCHORED.format(
-        heights=" و".join(str(h) for h in heights) if len(heights) > 1 else str(heights[0])
+    text_heights = (
+        " و".join(str(h) for h in heights) if len(heights) > 1 else str(heights[0])
     )
-    out = {
-        "session": session,
-        "state": "anchored",
-        "block_heights": heights,
-        "file_sha256": digest,
-        "proof_sha256": proof_digest,
-        "stamper": doc.get("stamper") or "page-side (ots 0.7.2)",
-        "stamped_at": doc.get("stamped_at"),
-        "anchored_at": anchored_at,
-        "note": note,
-    }
+    # الدمج مش إعادة كتابة: كل مفتاح موجود في الملف بيفضل زي ما هو، وبنغيّر
+    # بس اللي الترقية بتغيّره. session و correction_of و correction_reason
+    # و stamper و stamped_at مابنلمسهمش — نسخة التصحيح بتفضل تقول إنها تصحيح
+    # وأنها لمين، والإثبات مابيوّرش حقول حد.
+    out = dict(doc)
+    out.setdefault("session", base_session(session))
+    out["state"] = "anchored"
+    out["block_heights"] = heights
+    out["file_sha256"] = digest
+    out["proof_sha256"] = proof_digest
+    out["anchored_at"] = anchored_at
+    out["note"] = NOTE_ANCHORED.format(heights=text_heights)
+    if "note_en" in doc:
+        out["note_en"] = NOTE_ANCHORED_EN.format(heights=", ".join(str(h) for h in heights))
     proof_path.write_text(
         json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
     )
@@ -126,6 +139,11 @@ def main() -> int:
         for path in LEDGER.glob("*.json.ots")
         if not path.name.endswith(".bak")
     )
+    # ots upgrade بيعمل .bak جنب الملف؛ لو الـ.bak موجود من مرة فاتت
+    # الترقية بتفشل ("Could not backup timestamp")، فبنشيله الأول.
+    for stale in LEDGER.glob("*.ots.bak"):
+        stale.unlink()
+        print(f"  شيلت {stale.name}")
     counts = {"anchored": 0, "pending": 0, "unchanged": 0, "skip": 0, "mismatch": 0}
     for session in sessions:
         print(f"{session}:")
