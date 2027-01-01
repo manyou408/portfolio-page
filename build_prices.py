@@ -203,12 +203,19 @@ def report_price(sym, session, reports):
         return None, "التقرير مفيهوش صف للسهم"
     close = float(row["close"])
     prevs = [s for s in sorted(reports) if s < session]
-    if not prevs:
-        return None, "مفيش جلسة تقرير سابقة للمقارنة"
-    prev_row = (reports[prevs[-1]]["rows"] or {}).get(ticker)
-    if not prev_row or not prev_row.get("close"):
-        return None, "مفيش صف للسهم في الجلسة السابقة"
-    prev = float(prev_row["close"])
+    prev = None
+    if prevs:
+        prev_row = (reports[prevs[-1]]["rows"] or {}).get(ticker)
+        if prev_row and prev_row.get("close"):
+            prev = float(prev_row["close"])
+    # لو مفيش ملف تقرير لجلسة أقدم في المستودع، بنقارن بالإغلاق السابق اللي
+    # الصف نفسه بيحمله — وهو من نفس تقرير البورصة، مش رقم مكتوب بإيد. نفس
+    # الفحص بالظبط (لازم يكون فيه إغلاق سابق، والمسافة أقل من ٦٠٪)، عشان
+    # السطر يفضل متحقَّق ضده حاجة، مش مقبول على الثقة.
+    if prev is None and row.get("prev"):
+        prev = float(row["prev"])
+    if prev is None:
+        return None, "مفيش إغلاق سابق للمقارنة (لا جلسة تقرير أقدم ولا prev في الصف)"
     if prev <= 0 or abs(close / prev - 1) > 0.60:
         return None, "الصف مش متسق مع الجلسة السابقة"
     return {"price": round(close, 2), "prev": round(prev, 2),
@@ -242,26 +249,40 @@ def main():
     # وبنحتفظ بيه للتشغيل اللي بعده بدل ما نخلط جلسة كاملة بيوم نصّه.
     priced = len(prices)
     covered = [d for d in dates if len(by_date[d]) >= 0.95 * priced]
-    if not covered:
-        print("مفيش جلسة مغطّية — مش بنكتب prices.json: " + split)
+    # الجلسة اللي بنبنيها مش بالضرورة جلسة المصدر التاني: التقرير الرسمي ممكن
+    # يكون فيه جلسة أحدث من آخر شمعة عند المصدر. بناخد الأحدث من الاتنين،
+    # وبعدها كل سهم بياخد شمعته بس لو تاريخها هو تاريخ الجلسة دي.
+    reports = report_rows()
+    report_sessions = sorted(d for d in reports if d)
+    candidates_days = ([covered[-1]] if covered else []) + report_sessions
+    if not candidates_days:
+        print("مفيش جلسة مغطّية ولا ملف تقرير — مش بنكتب prices.json: " + split)
         sys.exit(1)
-    session = covered[-1]
-    session_rows = {s: prices[s] for s in by_date[session]}
+    session = max(candidates_days)
+    if not covered:
+        print("مفيش جلسة مغطّية من المصدر التاني؛ بنبني %s من التقرير: %s" % (session, split))
+    session_rows = {s: prices[s] for s in by_date.get(session, [])}
     later = {s: prices[s]["date"] for s, v in prices.items() if v["date"] > session}
 
     # سهم سلسلته في المصدر التاني ميتيمة (سعر ثابت طول السنة) بياخد رقمه من
     # تقرير البورصة للجلسة نفسها، لو الصف موجود ومتحقَّق ضد الجلسة اللي قبلها.
     # اللي مفيش له صف بيفضل في unavailable بسببه الحقيقي. وبنطبع العدد، عشان
     # يبقى واضح كل يوم قد إيه من الأرقام دي مصدرها البورصة مش المصدر التاني.
-    reports = report_rows()
     from_report = []
-    for sym in list(FLAT):
+    # المصدر التاني بيفوز بس لما يكون عنده شمعة بتاريخ الجلسة اللي بنبنيها.
+    # شمعة من يوم أقدم مش «عندنا سعر» — دي رقم جلسة تانية، وتقرير البورصة
+    # للجلسة دي أدق منها. فالتقرير بيدخل على أي سهم شمعته أقدم من الجلسة،
+    # بنفس الفحصين اللي في report_price: جلسة تقرير سابقة، ومسافة أقل من ٦٠٪.
+    stale = [s for s, v in prices.items() if str(v.get("date")) < session]
+    candidates = list(FLAT) + [s for s in stale if s not in FLAT]
+    for sym in candidates:
         got, why_not = report_price(sym, session, reports)
         if got:
             session_rows[sym] = got
-            del FLAT[sym]
+            if sym in FLAT:
+                del FLAT[sym]
             from_report.append(sym)
-        else:
+        elif sym in FLAT:
             FLAT[sym]["report_fallback"] = why_not
 
     # شرط النشر: إغلاق المؤشر بتاع الجلسة دي بالذات، من ملف في المستودع.

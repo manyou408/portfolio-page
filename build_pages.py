@@ -55,6 +55,33 @@ SECTOR_SLUG = {
     "Non-Energy Minerals": "minerals",
 }
 
+def sector_groups(names):
+    """القطاعات مجمّعة بالـslug، مش بالاسم.
+
+    أكتر من اسم قطاع ممكن يشاور على نفس الصفحة: «اتصالات و اعلام و تكنولوجيا
+    المعلومات» و«Communications» الاتنين بيتحولوا لـtelecom. قبل كده اللوب كان
+    بيكتب صفحة أول اسم ويتخطى التاني، فسبعة أسهم حقيقية (ETEL وEFIH وEGSA
+    وFWRY وMPRC وOIH وRACC) مكانش لهم صفحة قطاع خالص. دلوقتي الصفحة الواحدة
+    بتجمع أعضاء كل الأسماء اللي بتشاور عليها.
+    """
+    groups = {}
+    for sym, nm in (names or {}).items():
+        sec = (nm or {}).get("sector")
+        if not sec:
+            continue
+        groups.setdefault(SECTOR_SLUG.get(sec, "other"), set()).add(sec)
+    return {slug: sorted(labels) for slug, labels in groups.items()}
+
+
+def sector_display(labels):
+    """اسم القطاع اللي يظهر للقارئ: العربي لو موجود، وإلا الأول."""
+    labels = list(labels or [])
+    for lab in labels:
+        if any("\u0600" <= ch <= "\u06ff" for ch in lab):
+            return lab
+    return labels[0] if labels else ""
+
+
 SECTOR_AR = {
     "Process Industries": "صناعات تحويلية",
     "Distribution Services": "خدمات توزيع",
@@ -1025,8 +1052,10 @@ def stock_page(D, sym):
         # سهم سعره أقل من جنيه: خانتان عشريتان بتضيّع الفرق، فالمعادلة المطبوعة
         # ما بتوصلش للنسبة المطبوعة. بنكتب ثلاث خانات تحت الجنيه.
         _px = px
+        # سهم عنده سعر ومفيش تغيّر محسوب (شمعة واحدة، أو صف مش معاه إغلاق سابق):
+        # كان الكود بيفرمت None وينفجر ويكسر البناء كله. بنكتب شرطة بدل ما نقع.
         _chg_txt0 = (n2(change) if abs(change or 0) >= 0.01
-                     else f"{change:.3f}".rstrip("0").rstrip("."))
+                     else (f"{change:.3f}".rstrip("0").rstrip(".") if change is not None else "—"))
         def _b(*paras):
             return ('<div class="beg">'
                     + ''.join(f'<p>{x}</p>' for x in paras if x) + '</div>')
@@ -1698,16 +1727,15 @@ def hub_page(D, built):
                f'<span class="down"><span class="ar">▼</span> {n0(dn_n)} نازل</span>'
                f'<span>= {n0(flat_n)} ثابت</span><span>من {n0(len(priced))} سهم عندهم سعر</span></div>')
     sec_rows = []
-    for sec in sorted({(D.names[s] or {}).get("sector") for s in order if (D.names[s] or {}).get("sector")}):
-        members = [pb for s, pb in priced if (D.names[s] or {}).get("sector") == sec]
+    for slug, labels in sorted(sector_groups(D.names).items(), key=lambda kv: sector_label(sector_display(kv[1]))):
+        members = [pb for s, pb in priced if (D.names[s] or {}).get("sector") in labels]
         if not members:
             continue
         avg = sum((pb.get("pct") or 0) for pb in members) / len(members)
         su = sum(1 for pb in members if (pb.get("pct") or 0) > 0)
         sd = sum(1 for pb in members if (pb.get("pct") or 0) < 0)
         cls = "up" if avg > 0 else ("down" if avg < 0 else "")
-        slug = SECTOR_SLUG.get(sec, "other")
-        sec_rows.append(f'<tr><td><a href="sector/{slug}.html">{esc(sector_label(sec))}</a></td>'
+        sec_rows.append(f'<tr><td><a href="sector/{slug}.html">{esc(sector_label(sector_display(labels)))}</a></td>'
                         f'<td class="num">{n0(len(members))}</td>'
                         f'<td class="num up">{n0(su)}</td><td class="num down">{n0(sd)}</td>'
                         f'<td class="num {cls}">{arrow(avg)} {pct(avg)}</td></tr>')
@@ -1753,7 +1781,7 @@ def hub_page(D, built):
 <h2>الأسهم بالقطاع</h2>
 <p class="lead">كل قطاع في البورصة المصرية وصفحته: الأسعار والتغيّر لكل سهم فيه.</p>
 <ul class="sectors">
-{''.join(f'<li><a href="sector/{SECTOR_SLUG.get(sec, "other")}.html">{esc(sector_label(sec))}</a> <span class="small">({sum(1 for s2 in D.names if D.names[s2].get("sector") == sec)} سهم)</span></li>' for sec in sorted({D.names[s].get("sector") for s in D.names if D.names[s].get("sector")}, key=lambda x: sector_label(x)))}
+{''.join(f'<li><a href="sector/{slug}.html">{esc(sector_label(sector_display(labels)))}</a> <span class="small">({sum(1 for s2 in D.names if D.names[s2].get("sector") in labels)} سهم)</span></li>' for slug, labels in sorted(sector_groups(D.names).items(), key=lambda kv: sector_label(sector_display(kv[1]))))}
 </ul>
 """
             + foot().replace('href="../', 'href="'))
@@ -1794,9 +1822,10 @@ def sector_index(D, members, min_members=3):
     return out, len(fresh), dropped, last_date
 
 
-def sector_page(D, sector, built):
-    slug = SECTOR_SLUG.get(sector, "other")
-    members = [s for s in D.names if D.names[s].get("sector") == sector]
+def sector_page(D, sectors, built):
+    sectors = [sectors] if isinstance(sectors, str) else list(sectors or [])
+    slug = SECTOR_SLUG.get(sectors[0], "other") if sectors else "other"
+    members = [s for s in D.names if D.names[s].get("sector") in sectors]
     members.sort(key=lambda s: display_name(D.names[s].get("ar"), D.names[s].get("en")))
     rows = []
     for sym in members:
@@ -1810,7 +1839,7 @@ def sector_page(D, sector, built):
         nm_html = f'<a href="../stock/{tick}.html">{esc(name)}</a>' if tick in built else esc(name)
         rows.append(f"<tr><td>{nm_html}</td><td class='num'>{esc(tick)}</td>"
                     f"<td class='num'>{price}</td><td class='num {cls}'>{chg}</td></tr>")
-    sector_ar = sector_label(sector)
+    sector_ar = sector_label(sector_display(sectors))
     # أرقام القطاع نفسه: عدد الأعضاء، متوسط الحركة، أحسن وأوحش سهم، وشارت متساوي الأوزان
     pbs = [(s, D.price_block(s)) for s in members]
     pbs = [(s, pb) for s, pb in pbs if pb]
@@ -1861,7 +1890,7 @@ def sector_page(D, sector, built):
                       + '، وده مش كفاية لمؤشر يعني حاجة. مش بنرسم خط من جلسات مختلفة لكل سهم.</p>')
     sec_block += "</section>"
 
-    sector_ar = sector_label(sector)
+    sector_ar = sector_label(sector_display(sectors))
     title = f"أسهم قطاع {sector_ar} في البورصة المصرية — الأسعار والتغيّر | رادار البورصة"
     desc = f"كل أسهم قطاع {sector_ar} في البورصة المصرية بآخر سعر وتغيّره، من إغلاق جلسة {ar_date(D.prices.get('asof'))}."
     ld = breadcrumb_ld([("الرئيسية", SITE), ("كل الأسهم", SITE + "stocks.html"), (sector_ar, f"{SITE}sector/{slug}.html")])
@@ -2328,21 +2357,16 @@ def main():
 
     if args.hubs:
         built = {f[:-5] for f in os.listdir(os.path.join(ROOT, "stock")) if f.endswith(".html")}
-        sectors = sorted({D.names[s].get("sector") for s in D.names if D.names[s].get("sector")})
+        groups = sector_groups(D.names)
         for fn in os.listdir(os.path.join(ROOT, "sector")):
-            if fn.endswith(".html") and fn[:-5] not in {SECTOR_SLUG.get(x, "other") for x in sectors}:
+            if fn.endswith(".html") and fn[:-5] not in groups:
                 os.remove(os.path.join(ROOT, "sector", fn))
-        written = set()
-        for sec in sectors:
-            slug = SECTOR_SLUG.get(sec, "other")
-            if slug in written:
-                continue
-            written.add(slug)
+        for slug, labels in sorted(groups.items()):
             with open(os.path.join(ROOT, "sector", f"{slug}.html"), "w", encoding="utf-8") as f:
-                f.write(sector_page(D, sec, built))
+                f.write(sector_page(D, labels, built))
         with open(os.path.join(ROOT, "stocks.html"), "w", encoding="utf-8") as f:
             f.write(hub_page(D, built))
-        print(f"فهارس: {len(sectors)} قطاع وstocks.html، وروابط لـ{len(built)} صفحة سهم موجودة")
+        print(f"فهارس: {len(groups)} قطاع وstocks.html، وروابط لـ{len(built)} صفحة سهم موجودة")
         return
 
     built = set()
@@ -2368,19 +2392,16 @@ def main():
         if fn.endswith(".html") and fn[:-5] not in allowed:
             os.remove(os.path.join(ROOT, "sector", fn))
     written = set()
-    for sec in sectors:
-        slug = SECTOR_SLUG.get(sec, "other")
-        if slug in written:
-            continue
-        written.add(slug)
+    groups = sector_groups(D.names)
+    for slug, labels in sorted(groups.items()):
         with open(os.path.join(ROOT, "sector", f"{slug}.html"), "w", encoding="utf-8") as f:
-            f.write(sector_page(D, sec, built))
+            f.write(sector_page(D, labels, built))
     with open(os.path.join(ROOT, "stocks.html"), "w", encoding="utf-8") as f:
         f.write(hub_page(D, built))
     with open(os.path.join(ROOT, "learn.html"), "w", encoding="utf-8") as f:
         f.write(learn_page(D))
     make_share_images(D, built)
-    print(f"كتبت {len(built)} صفحة سهم، و{len(sectors)} قطاع، وstocks.html")
+    print(f"كتبت {len(built)} صفحة سهم، و{len(groups)} قطاع، وstocks.html")
     if skipped:
         print("من غير صفحة (رمز مش محلول): " + ", ".join(skipped))
 
