@@ -552,7 +552,7 @@
       costPctOfCapital: cost / cap * 100, lossPctOfCapital: loss / cap * 100 });
   }
 
-  return { block: block, text: text, sizeBlock: sizeBlock, compact: compact, leanText: leanText, enBeginnerLines: enBeginnerLines, enEmptyDayLines: enEmptyDayLines, enExpertLines: enExpertLines, enSession: enSession, beginnerLines: beginnerLines, beginnerText: beginnerText, emptyDayLines: emptyDayLines, emptyDayText: emptyDayText, expertLines: expertLines, expertText: expertText, lossBlock: lossBlock, lossText: lossText, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
+  return { block: block, text: text, sizeBlock: sizeBlock, compact: compact, leanText: leanText, enBeginnerLines: enBeginnerLines, enEmptyDayLines: enEmptyDayLines, enExpertLines: enExpertLines, enSession: enSession, beginnerLines: beginnerLines, beginnerText: beginnerText, emptyDayLines: emptyDayLines, emptyDayText: emptyDayText, expertLines: expertLines, expertText: expertText, lossBlock: lossBlock, lossText: lossText, wording: W, MIN_CLOSED: MIN_CLOSED, cairoToday: cairoToday, dayWord: dayWord, sessionInWords: sessionInWords };
 });
 
 /* CLI: أي لغة تقدر تنادي نفس الدالة.
@@ -808,7 +808,7 @@ if (typeof require !== "undefined" && typeof module !== "undefined" && require.m
       /* نفس شكل سطر السجل اللي الكارت بيطبعه، بما فيه القفلات والمكسب. */
       const recClosed = num(rec.closed), recHits = num(rec.hits);
       lines.push("السجل (BUY) من " + String(rec.from || "") + " لـ " + String(rec.to || "") + ": " + num(rec.issued) + " إشارة · " +
-        (recClosed === null ? "" : recClosed + " قفلت (" + (recHits === null ? 0 : recHits) + " " + W.wins + ") · ") +
+        (recClosed === null ? "" : recClosed + " قفلت (" + (recHits === null ? 0 : recHits) + " " + SC.wording.wins + ") · ") +
         num(rec.hit_target) + " وصلوا الهدف · " + num(rec.hit_stop) + " وقفوا · " + num(rec.open) + " لسه مفتوحة");
       const closedForNote = recClosed === null ? num(rec.hit_target) + num(rec.hit_stop) : recClosed;
       if (closedForNote < SC.MIN_CLOSED) {
