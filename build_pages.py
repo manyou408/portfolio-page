@@ -1153,6 +1153,1160 @@ def stock_page(D, sym):
         # الشارت: الكلام لازم يوصف اللي مرسوم فعلاً. لون الخط بيتغيّر مع اتجاه المدى،
         # وأعمدة الحجم مش موجودة لكل سهم، والتظليل بيبان بس لو الملف فيه فترات بلا تداول.
         _vol_line = (" والأعمدة الفاتحة اللي تحت الخط هي حجم التداول: كمية الأسهم اللي اتداولت في "
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""build_pages.py — بيبني صفحات الأسهم والقطاعات ثابتة (HTML فيه الأرقام نفسها).
+
+القاعدة اللي الملف ده مبني عليها: الأرقام بتتكتب في الـHTML وقت البناء، مش بتتجاب
+بالجافاسكريبت. لو رقم مش موجود في ملف من ملفات المستودع، مش بيتكتب — مفيش تخمين.
+
+المصادر (كلها من المستودع، ومفيش مصدر بره):
+  prices.json        آخر إغلاق لكل سهم + تاريخه + التغيّر
+  history.json       إغلاقات يومية طويلة (لحد تاريخه، اللي هو أقدم من prices.json)
+  ledger/*.json      قرارات كل جلسة + سعر الجلسة + نتيجة الإشارة. بيغطي الجلسات اللي
+                     history.json لسه ماحدّثهاش، فبنكمّل بيه آخر الأيام.
+  index_history.json إغلاقات مؤشر EGX30 للمقارنة
+  names.json         الاسم العربي والإنجليزي والقطاع والكود الموحد
+  signals_public.json كروت الجلسة (فيها الهدف الثاني لما يكون موجود)
+
+الاستخدام:
+  python3 build_pages.py --only COMI      # صفحة واحدة
+  python3 build_pages.py --all            # كل الأسهم + الفهارس
+"""
+import json, os, re, sys, html, argparse
+from datetime import date, timedelta, datetime
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SITE = "https://manyou408.github.io/portfolio-page/"
+
+SECTOR_SLUG = {
+    "بنوك": "banks",
+    "أغذية و مشروبات و تبغ": "food",
+    "عقارات": "realestate",
+    "خدمات مالية غير مصرفية": "financial-services",
+    "رعاية صحية و ادوية": "healthcare",
+    "موارد أساسية": "basic-resources",
+    "سياحة وترفيه": "tourism",
+    "مواد البناء": "building-materials",
+    "منسوجات و سلع معمرة": "textiles",
+    "مقاولات و إنشاءات هندسية": "construction",
+    "خدمات و منتجات صناعية وسيارات": "industrial",
+    "اتصالات و اعلام و تكنولوجيا المعلومات": "telecom",
+    "تجارة و موزعون": "trading",
+    "خدمات تعليمية": "education",
+    "خدمات النقل والشحن": "transport",
+    "ورق ومواد تعبئة و تغليف": "paper",
+    "طاقة وخدمات مساندة": "energy",
+    "مرافق": "utilities",
+    "Process Industries": "process-industries",
+    "Distribution Services": "distribution",
+    "Producer Manufacturing": "producer-manufacturing",
+    "Finance": "finance",
+    "Technology Services": "technology",
+    "Industrial Services": "industrial-services",
+    "Health Technology": "health-tech",
+    "Communications": "telecom",
+    "Non-Energy Minerals": "minerals",
+}
+
+def sector_groups(names):
+    """القطاعات مجمّعة بالـslug، مش بالاسم.
+
+    أكتر من اسم قطاع ممكن يشاور على نفس الصفحة: «اتصالات و اعلام و تكنولوجيا
+    المعلومات» و«Communications» الاتنين بيتحولوا لـtelecom. قبل كده اللوب كان
+    بيكتب صفحة أول اسم ويتخطى التاني، فسبعة أسهم حقيقية (ETEL وEFIH وEGSA
+    وFWRY وMPRC وOIH وRACC) مكانش لهم صفحة قطاع خالص. دلوقتي الصفحة الواحدة
+    بتجمع أعضاء كل الأسماء اللي بتشاور عليها.
+    """
+    groups = {}
+    for sym, nm in (names or {}).items():
+        sec = (nm or {}).get("sector")
+        if not sec:
+            continue
+        groups.setdefault(SECTOR_SLUG.get(sec, "other"), set()).add(sec)
+    return {slug: sorted(labels) for slug, labels in groups.items()}
+
+
+def sector_display(labels):
+    """اسم القطاع اللي يظهر للقارئ: العربي لو موجود، وإلا الأول."""
+    labels = list(labels or [])
+    for lab in labels:
+        if any("\u0600" <= ch <= "\u06ff" for ch in lab):
+            return lab
+    return labels[0] if labels else ""
+
+
+SECTOR_AR = {
+    "Process Industries": "صناعات تحويلية",
+    "Distribution Services": "خدمات توزيع",
+    "Producer Manufacturing": "تصنيع",
+    "Finance": "تمويل",
+    "Technology Services": "خدمات تكنولوجيا",
+    "Industrial Services": "خدمات صناعية",
+    "Health Technology": "تكنولوجيا صحية",
+    "Communications": "اتصالات",
+    "Non-Energy Minerals": "معادن",
+}
+
+AR_MONTH = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+            "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+
+
+def load(name):
+    p = os.path.join(ROOT, name)
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def esc(s):
+    return html.escape(str(s if s is not None else ""), quote=True)
+
+
+def n2(v):
+    """رقم بمنزلتين، بفاصلة آلاف زي باقي الموقع."""
+    return f"{v:,.2f}"
+
+
+def n0(v):
+    return f"{v:,.0f}"
+
+
+def arrow(p):
+    return "▲" if p > 0 else ("▼" if p < 0 else "＝")
+
+
+def pct(v, sign=True):
+    if v is None:
+        return "—"
+    s = f"{abs(v):,.2f}%"
+    if not sign:
+        return s
+    return ("+" if v > 0 else ("-" if v < 0 else "")) + s
+
+
+def ar_date(iso):
+    """2026-12-28 ← 28 ديسمبر 2026"""
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", str(iso or ""))
+    if not m:
+        return str(iso or "")
+    return f"{int(m.group(3))} {AR_MONTH[int(m.group(2)) - 1]} {m.group(1)}"
+
+
+def display_name(ar, fallback=""):
+    """اسم للعرض: من غير الأقواس و«-مصر» الزيادة. الاسم الرسمي بيفضل في الصفحة.
+    لو مفيش اسم عربي في الملف، بنستخدم الإنجليزي زي ما هو — مش بنخترع اسم."""
+    raw = str(ar or "").strip() or str(fallback or "").strip()
+    # القوس اللي جوه اسم الشركة غالبًا هو الاسم اللي الناس بتعرفها بيه: (نايل سات)،
+    # (فوديكو)، (سبينالكس). كان بيتشال، فالاسم التجاري ماكانش بيوصل للعنوان خالص.
+    # بنسيب القوس، وبنشيل بس اللاحقة الإدارية «- مصر».
+    s = re.sub(r"\s*-\s*مصر\s*", " ", raw)
+    s = re.sub(r"\s{2,}", " ", s).strip(" -،.")
+    return s or raw
+
+
+CURRENCY = {"FAITA.CA": "USD"}
+CURRENCY_WORD = {"EGP": "جنيه", "USD": "دولار"}
+
+
+def currency_of(sym):
+    """عملة السهم. الافتراضي جنيه، والاستثناءات مكتوبة هنا صريحة."""
+    return CURRENCY.get(str(sym), "EGP")
+
+
+def currency_word(sym):
+    return CURRENCY_WORD.get(currency_of(sym), "جنيه")
+
+
+def sector_label(sec):
+    """القطاع بالعربي: الأسماء اللي جاية إنجليزي من المصدر بتتترجم للعرض بس."""
+    return SECTOR_AR.get(sec, sec)
+
+
+def plural(n, one, two, few, many):
+    if n == 1:
+        return one
+    if n == 2:
+        return two
+    if 3 <= n <= 10:
+        return few.format(n=n)
+    return many.format(n=n)
+
+
+class Data:
+    def __init__(self):
+        self.prices = load("prices.json") or {}
+        self.hist = load("history.json") or {}
+        self.names = (load("names.json") or {}).get("names", {})
+        self.idx = load("index_history.json") or {}
+        self.signals_public = load("signals_public.json") or {}
+        self.learn = load("learn.json") or {}
+        self.track = load("track.json") or {}
+        self.ledger_sessions, self.ledger_signals = self._ledgers()
+        self.card_targets = {}
+        self.card_levels = {}
+        for c in (self.signals_public.get("cards") or []):
+            if c.get("symbol"):
+                if c.get("target2"):
+                    self.card_targets[c["symbol"]] = c["target2"]
+                self.card_levels[c["symbol"]] = c
+
+    def _ledgers(self):
+        """كل جلسة: بنقرا نسخة التصحيح لو موجودة، زي ما صفحة السجل بتعمل."""
+        led = os.path.join(ROOT, "ledger")
+        if not os.path.isdir(led):
+            return {}, []
+        best = {}
+        for fn in os.listdir(led):
+            m = re.match(r"^(\d{4}-\d{2}-\d{2})(?:\.c(\d+))?\.json$", fn)
+            if not m:
+                continue
+            sess, corr = m.group(1), int(m.group(2) or 0)
+            if sess not in best or corr > best[sess][0]:
+                best[sess] = (corr, fn)
+        sessions, allsig = {}, []
+        for sess in sorted(best):
+            doc = load(os.path.join("ledger", best[sess][1])) or {}
+            rows = doc.get("signals") or []
+            sessions[sess] = rows
+            allsig.extend(rows)
+        return sessions, allsig
+
+    # ---------- السلسلة الزمنية ----------
+    def long_history(self, sym):
+        """إغلاقات السهم من أطول مصدر عندنا: ملف السهم لو نزل، وإلا history.json.
+        بيرجع ([(date, close)], source) — والمصدر بيتكتب على الصفحة عشان القارئ يعرف."""
+        tick = str((self.names.get(sym) or {}).get("ticker") or sym.replace(".CA", ""))
+        for cand in (os.path.join(ROOT, "history", f"{tick}.json"),
+                     os.path.join(ROOT, "history", f"{sym}.json")):
+            if not os.path.exists(cand):
+                continue
+            try:
+                raw = load(os.path.relpath(cand, ROOT))
+            except Exception:
+                continue
+            dates = raw.get("dates") or raw.get("date") or []
+            closes = raw.get("closes") or raw.get("close") or raw.get("prices") or []
+            vols = raw.get("volumes") or raw.get("volume") or []
+            pairs = []
+            if isinstance(dates, list) and isinstance(closes, list):
+                for d, c in zip(dates, closes):
+                    if isinstance(c, (int, float)) and c > 0:
+                        pairs.append((str(d)[:10], float(c)))
+            elif isinstance(raw, list):
+                for row in raw:
+                    if isinstance(row, (list, tuple)) and len(row) >= 2 and isinstance(row[1], (int, float)) and row[1] > 0:
+                        pairs.append((str(row[0])[:10], float(row[1])))
+            if len(pairs) >= 30:
+                vol_map = {}
+                if isinstance(vols, list) and len(vols) == len(dates):
+                    for d, v in zip(dates, vols):
+                        if isinstance(v, (int, float)) and v > 0:
+                            vol_map[str(d)[:10]] = float(v)
+                self._volumes_cache = getattr(self, "_volumes_cache", {})
+                self._volumes_cache[sym] = vol_map
+                # الفترات اللي مفيش فيها تداول بتيجي من الملف نفسه (non_trading_spans)
+                # بتعريف مكتوب جنبها. مفيش حساب هنا: الملف هو التعريف.
+                spans = []
+                for s in (raw.get("non_trading_spans") or []):
+                    if isinstance(s, dict) and s.get("start") and s.get("end"):
+                        spans.append((str(s["start"])[:10], str(s["end"])[:10], int(s.get("sessions") or 0)))
+                self._spans_cache = getattr(self, "_spans_cache", {})
+                self._spans_cache[sym] = spans
+                self._rule_cache = getattr(self, "_rule_cache", {})
+                self._rule_cache[sym] = str(raw.get("non_trading_rule") or "")
+                return sorted(dict(pairs).items()), os.path.relpath(cand, ROOT)
+        dates = self.hist.get("dates") or []
+        closes = (self.hist.get("symbols") or {}).get(sym) or []
+        pairs = [(str(d)[:10], float(c)) for d, c in zip(dates, closes)
+                 if isinstance(c, (int, float)) and c > 0]
+        return sorted(dict(pairs).items()), "history.json"
+
+    def series(self, sym):
+        """[(date, close)] من history.json + أسعار الجلسات من السجل، مرتبة، بلا تكرار."""
+        out = {}
+        dates = self.hist.get("dates") or []
+        closes = (self.hist.get("symbols") or {}).get(sym) or []
+        for d, c in zip(dates, closes):
+            if isinstance(c, (int, float)) and c > 0:
+                out[str(d)[:10]] = float(c)
+        for sess, rows in self.ledger_sessions.items():
+            hit = None
+            for r in rows:
+                if r.get("symbol") != sym:
+                    continue
+                if str(r.get("session") or "")[:10] == sess[:10]:
+                    hit = r          # صف الجلسة دي بالذات
+                    break
+                hit = hit or r       # احتياطي: آخر صف للسهم في الملف
+            if hit:
+                p = hit.get("price")
+                if isinstance(p, (int, float)) and p > 0:
+                    out[str(hit.get("session") or sess)[:10]] = float(p)
+        # إغلاق prices.json هو أحدث رقم عندنا دايمًا: ملف بيتكتب مع كل تحديث أسعار.
+        # بنضيفه للسلسلة (ونغلبه لو نفس التاريخ) عشان الشارت والتحليل والسعر المعلن
+        # ما يختلفوش على نفس الشاشة. لو الملف وقف عن التحديث، السلسلة بتقف عنده،
+        # والسعر المعلن بيقف معاها — مفيش رقمين متضادين في أي حالة.
+        pr = (self.prices.get("prices") or {}).get(sym) or {}
+        pv, pd = pr.get("price"), str(pr.get("date") or self.prices.get("asof") or "")[:10]
+        if isinstance(pv, (int, float)) and pv > 0 and pd:
+            out[pd] = float(pv)
+        return sorted(out.items())
+
+    def index_series(self):
+        d = self.idx.get("dates") or []
+        c = self.idx.get("closes") or []
+        return [(str(a)[:10], float(b)) for a, b in zip(d, c) if b]
+
+    def price_block(self, sym):
+        p = (self.prices.get("prices") or {}).get(sym)
+        if not p:
+            return None
+        return p
+
+    def signals_for(self, sym):
+        """إشارات السهم مرة واحدة لكل إشارة: كل ملف سجل فيه الأرشيف كله،
+        فبناخد نسخة آخر جلسة — هي اللي فيها النتيجة المحدّثة."""
+        by_id = {}
+        for r in self.ledger_signals:
+            if r.get("symbol") != sym:
+                continue
+            k = r.get("id") or f'{r.get("session")}-{sym}'
+            prev = by_id.get(k)
+            if prev is None or str(r.get("built_at") or "") >= str(prev.get("built_at") or ""):
+                by_id[k] = r
+        rows = list(by_id.values())
+        rows.sort(key=lambda r: str(r.get("session") or ""))
+        return rows
+
+
+def _gap_days(d1, d2):
+    """فرق الأيام بين تاريخين نصّيين YYYY-MM-DD."""
+    try:
+        import datetime as _dt
+        a = _dt.date.fromisoformat(str(d1)[:10]); b = _dt.date.fromisoformat(str(d2)[:10])
+        return (b - a).days
+    except Exception:
+        return 0
+
+
+def value_at_or_before(series, iso):
+    """آخر إغلاق في يوم أو قبل اليوم المطلوب."""
+    hit = None
+    for d, c in series:
+        if d <= iso:
+            hit = (d, c)
+        else:
+            break
+    return hit
+
+
+def window_stats(series, sessions=245):
+    if not series:
+        return None
+    last_d, last_c = series[-1]
+    cutoff = (date.fromisoformat(last_d) - timedelta(days=365)).isoformat()
+    win = [(d, c) for d, c in series if d >= cutoff]
+    if not win:
+        win = series[-sessions:]
+    hi = max(win, key=lambda x: x[1])
+    lo = min(win, key=lambda x: x[1])
+    return {"last_date": last_d, "last": last_c, "hi": hi, "lo": lo, "win": win}
+
+
+def ret_pct(series, days):
+    if not series:
+        return None
+    last_d, last_c = series[-1]
+    target = (date.fromisoformat(last_d) - timedelta(days=days)).isoformat()
+    base = value_at_or_before(series, target)
+    if not base or base[1] <= 0:
+        return None
+    return (last_c / base[1] - 1) * 100
+
+
+def index_ret_pct(idx_series, end_iso, days):
+    if not idx_series:
+        return None
+    upto = [(d, c) for d, c in idx_series if d <= end_iso]
+    if not upto:
+        return None
+    last_d, last_c = upto[-1]
+    target = (date.fromisoformat(last_d) - timedelta(days=days)).isoformat()
+    base = value_at_or_before(upto, target)
+    if not base or base[1] <= 0:
+        return None
+    return (last_c / base[1] - 1) * 100
+
+
+
+def _cal_index(D):
+    """تقويم الجلسات اللي عندنا: تواريخ إغلاقات المؤشر، مرتبة."""
+    dates = [str(d)[:10] for d in ((D.idx or {}).get("dates") or [])]
+    return sorted(set(dates))
+
+
+def split_segments(series, calendar, max_gap_days=7):
+    """بيقسّم السلسلة لخطوط متصلة. الخط بيتقطع لو:
+       - بين نقطتين جلسة موجودة في تقويمنا والسهم مالوش فيها إغلاق (فجوة حقيقية)، أو
+       - الفرق بين تاريخين أكبر من max_gap_days (السلسلة نفسها فيها وقفة).
+       القاعدة: خط مستقيم بيعبر شهر ناقص بيقول إن السهم ما اتحركش، وده كذب."""
+    if not series:
+        return [], 0
+    cal = set(calendar or [])
+    cal_sorted = sorted(cal)
+    pos = {d: i for i, d in enumerate(cal_sorted)}
+    segs, cur, missing = [], [series[0]], 0
+    for (d0, c0), (d1, c1) in zip(series, series[1:]):
+        brk = _gap_days(d0, d1) > max_gap_days
+        if not brk and d0 in pos and d1 in pos:
+            between = pos[d1] - pos[d0] - 1
+            if between > 0:
+                brk = True
+                missing += between
+        if brk:
+            segs.append(cur)
+            cur = [(d1, c1)]
+        else:
+            cur.append((d1, c1))
+    segs.append(cur)
+    return [s for s in segs if s], missing
+
+
+
+def cmp_cells(rel):
+    """خلايا المقارنة: السهم، المؤشر، والفرق — كل واحد بلونه وإشارته. لو مش ممكن نحسبها، شرطة."""
+    if not rel:
+        return '<td class="num">—</td><td class="num">—</td><td class="num">—</td>'
+    def cell(v):
+        cls = "up" if v > 0 else ("down" if v < 0 else "")
+        return f'<td class="num {cls}">{arrow(v)} {pct(v)}</td>'
+    return cell(rel["stock"]) + cell(rel["index"]) + cell(rel["diff"])
+
+
+def px(v):
+    """سعر بخانتين عشريتين، وثلاث تحت الجنيه — عشان المعادلة المطبوعة تتوصل للنتيجة."""
+    if v is None:
+        return "—"
+    return n2(v) if abs(v) >= 1 else f"{v:.3f}"
+
+
+def period_window(series, days):
+    """نافذة بالتقويم: من الجلسة اللي عند أو قبل (آخر جلسة − days) لآخر جلسة.
+    دي النافذة الوحيدة على الصفحة: الجدول والشارت الاتنين بيقروا منها، فالتاريخ
+    اللي الجدول بيطبعه هو نفسه اللي الشارت بيبدأ منه."""
+    if not series:
+        return None
+    rows = [(str(d)[:10], c) for d, c in series]
+    last_d, last_c = rows[-1]
+    try:
+        target = (date.fromisoformat(last_d) - timedelta(days=days)).isoformat()
+    except ValueError:
+        return None
+    base = value_at_or_before(rows, target)
+    if not base or base[1] <= 0:
+        return None
+    return {"from": base[0], "to": last_d, "base": base[1], "last": last_c,
+            "ret": (last_c / base[1] - 1) * 100}
+
+
+def period_row(series, index_series, days):
+    """صف الجدول: نفس النافذة للسهم والمؤشر، وبيطلع تاريخ البداية مع الأرقام."""
+    w = period_window(series, days)
+    if not w:
+        return None
+    iw = period_window(index_series, days)
+    if not iw:
+        return None
+    return {"from": w["from"], "to": w["to"], "stock": w["ret"], "index": iw["ret"],
+            "diff": w["ret"] - iw["ret"]}
+
+
+def moving_average(series, window):
+    """متوسط متحرك بسيط: (date, avg) — بيبدأ لما يكتمل عدد الجلسات."""
+    out = []
+    vals = [c for _, c in series]
+    run = 0.0
+    for i, (d, c) in enumerate(series):
+        run += c
+        if i >= window:
+            run -= vals[i - window]
+        if i >= window - 1:
+            out.append((d, run / window))
+    return out
+
+
+def align_pair(series, other):
+    """أقرب قيمة لكل تاريخ في السلسلة الأولى من السلسلة التانية (بالجلسات المشتركة)."""
+    m = {d: c for d, c in other}
+    common = [(d, c, m[d]) for d, c in series if d in m]
+    return common
+
+
+def rel_performance(series, index_series, sessions):
+    """أداء السهم مقابل المؤشر على نفس النافذة، ومن نفس الجلسات المشتركة."""
+    if len(series) < 2 or not index_series:
+        return None
+    tail = series[-(sessions + 1):] if sessions else series
+    common = align_pair(tail, index_series)
+    if len(common) < 2:
+        return None
+    d0, s0, i0 = common[0]
+    d1, s1, i1 = common[-1]
+    if not (s0 and i0):
+        return None
+    stock_ret = (s1 / s0 - 1) * 100
+    index_ret = (i1 / i0 - 1) * 100
+    return {"from": d0, "to": d1, "sessions": len(common),
+            "stock": stock_ret, "index": index_ret, "diff": stock_ret - index_ret}
+
+
+def svg_chart(series, w=360, h=140, sessions=None, label="", segments=None, overlays=None, volumes=None, nontraded=None, cur="جنيه", no_numbers=False):
+    """شارت SVG ثابت: بيتكتب في الـHTML، مش بيترسم بالجافاسكريبت.
+    لو المقاطع اتقطعت (فجوة في البيانات) كل مقطع بيتعرض لوحده، فمفيش خط بيعبر شهر ناقص."""
+    if segments is None:
+        pts = series[-sessions:] if sessions else list(series)
+        segments = [pts] if pts else []
+    segments = [s for s in segments if s]
+    flat = [p for seg in segments for p in seg]
+    if len(flat) < 2:
+        return ""
+    vals = [c for _, c in flat]
+    lo, hi = min(vals), max(vals)
+    if hi <= lo:
+        hi = lo + 1
+    pad_l, pad_r, pad_t, pad_b = 6, 6, 10, 20
+    iw, ih = w - pad_l - pad_r, h - pad_t - pad_b
+    n = len(flat) - 1
+    pos = {p: i for i, p in enumerate(flat)}
+    x_of = lambda p: pad_l + iw * pos[p] / n
+    y_of = lambda c: pad_t + ih * (1 - (c - lo) / (hi - lo))
+    up = vals[-1] >= vals[0]
+    col = "#0a7d32" if up else "#c0261f"
+    polylines = []
+    for seg in segments:
+        pts_s = " ".join(f"{x_of(p):.1f},{y_of(p[1]):.1f}" for p in seg)
+        polylines.append(f'<polyline points="{pts_s}" fill="none" stroke="{col}" stroke-width="2" '
+                         f'stroke-linejoin="round" stroke-linecap="round"/>')
+    first_d, last_d = flat[0][0], flat[-1][0]
+    if no_numbers:
+        aria = (f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)} — "
+                f"لا يوجد سعر منشور لهذا السهم")
+    else:
+        aria = f"شارت سعر {label} من {ar_date(first_d)} لـ {ar_date(last_d)}، من {n2(lo)} لـ {n2(hi)} {cur}"
+    last_y = y_of(flat[-1][1])
+    mid_y = pad_t + ih / 2
+    # فترات مفيش فيها تداول: بتيجي من ملف السهم (non_trading_spans) بتعريفها المكتوب جنبها.
+    # الخط بيفضل متواصل (الفجوة نفسها هي المعلومة)، والفترة بتتظلل ويتكتب عليها مرة واحدة.
+    flat_svg = []
+    for _d0, _d1, _ns in (nontraded or []):
+        sel = [k for k, (d, _) in enumerate(flat) if _d0 <= d <= _d1]
+        if not sel:
+            continue
+        x0, x1 = x_of(flat[sel[0]]), x_of(flat[sel[-1]])
+        if x1 - x0 < 1.5:
+            x1 = x0 + 1.5
+        flat_svg.append(f'<rect x="{x0:.1f}" y="{pad_t:.1f}" width="{x1-x0:.1f}" height="{ih:.1f}" fill="#e8e0d0" opacity="0.55"/>')
+        if x1 - x0 >= 54:
+            flat_svg.append(f'<text class="ax" x="{(x0+x1)/2:.1f}" y="{pad_t + 12:.1f}" text-anchor="middle">مفيش تداول</text>')
+    volume_svg = ""
+    VH, VGAP = 40, 8          # شريط الحجم تحت السعر، مش فوقه
+    total_h = h + (VH + VGAP if volumes else 0)
+    if volumes:
+        # شريط الحجم. لو الجلسات أكتر من اللي يتقري على الشاشة، بنجمع كل مجموعة جلسات
+        # في عمود واحد بجمع أحجامها — عمود أرفع من نص بكسل بيبقى نقطة مش معلومة.
+        MAXBARS = 160
+        buckets = []
+        step = max(1, len(flat) // MAXBARS)
+        for i in range(0, len(flat), step):
+            chunk = flat[i:i + step]
+            total = sum(volumes.get(p[0], 0) or 0 for p in chunk)
+            if total > 0:
+                buckets.append((x_of(chunk[0]), x_of(chunk[-1]), total))
+        vmax = max((b[2] for b in buckets), default=0)
+        if vmax > 0:
+            base = pad_t + ih + VGAP + VH     # قاع شريط الحجم
+            bars = [f'<line x1="{pad_l}" y1="{base:.1f}" x2="{pad_l+iw}" y2="{base:.1f}" stroke="#e2dbcd" stroke-width="1"/>']
+            for x0, x1, total in buckets:
+                bh = max(0.8, (total / vmax) * VH)
+                bw = max(1.0, x1 - x0)          # مش w — w دي عرض الشارت نفسه
+                bars.append(f'<rect x="{x0:.1f}" y="{base - bh:.1f}" width="{bw:.1f}" height="{bh:.1f}" fill="{col}" opacity="0.38"/>')
+            volume_svg = "".join(bars)
+    overlay_svg = []
+    pos_all = {d: i for i, (d, _) in enumerate(flat)}
+    for o in (overlays or []):
+        pts = [(pos_all[d], c) for d, c in o["points"] if d in pos_all]
+        if len(pts) < 2:
+            continue
+        s = " ".join(f"{pad_l + iw * i / n:.1f},{y_of(c):.1f}" for i, c in pts)
+        overlay_svg.append(f'<polyline points="{s}" fill="none" stroke="{o["colour"]}" stroke-width="1.5" '
+                           f'stroke-linejoin="round" stroke-linecap="round" opacity="0.9"/>')
+    return (
+        f'<svg class="chart" viewBox="0 0 {w} {total_h}" width="100%" height="{total_h}" role="img" '
+        f'aria-label="{esc(aria)}" preserveAspectRatio="none">'
+        + "".join(flat_svg) +
+        f'<line x1="{pad_l}" y1="{mid_y:.1f}" x2="{pad_l+iw}" y2="{mid_y:.1f}" stroke="#e2dbcd" stroke-width="1"/>'
+        + "".join(polylines) +
+        f'<line x1="{pad_l}" y1="{last_y:.1f}" x2="{pad_l+iw}" y2="{last_y:.1f}" '
+        f'stroke="{col}" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>'
+        f'<circle cx="{x_of(flat[-1]):.1f}" cy="{last_y:.1f}" r="3.4" fill="{col}"/>'
+        + "".join(overlay_svg) + volume_svg +
+        f"</svg>"
+    )
+
+
+
+# ---------- صور المشاركة (Open Graph) ----------
+SHARE_W, SHARE_H = 1200, 630
+BG = (15, 18, 22)
+INK = (232, 237, 243)
+MUTED = (147, 161, 177)
+GOOD = (62, 207, 142)
+BAD = (255, 107, 107)
+
+
+def _font(size, bold=False):
+    from PIL import ImageFont
+    name = "IBMPlexSansArabic-Bold.ttf" if bold else "IBMPlexSansArabic-Regular.ttf"
+    return ImageFont.truetype(os.path.join(ROOT, "fonts", name), size)
+
+
+# تاريخ إصدار القالب — بيتزود بالإيد لما الشكل أو القالب يتغيّر، وعمره ما بيتغيّر
+# مع بناء بيانات عادي. الـlastmod لكل صفحة = الأحدث من (تاريخ محتواها) و(التاريخ ده)،
+# فالريديزاين بيبعت إشارة واحدة لكل الموقع، وبناء البيانات اليومي مابيكدبش على جوجل.
+TEMPLATE_DATE = "2026-12-30"
+
+
+EN_BRAND = "Radar El Borsa"   # الاسم الإنجليزي للبراند. مش "EGX Radar" — ده اسم حد تاني.
+TG_URL = "https://t.me/radarelborsa"
+TG_HANDLE = "t.me/radarelborsa"
+
+
+def share_card(path, title, price_txt=None, pct_txt=None, sub=None, series=None,
+               foot="رادار البورصة · " + TG_HANDLE):
+    """كارت مشاركة ١٢٠٠×٦٣٠: اسم الشركة، الرمز، آخر إغلاق، التغيّر، وشارت صغير. كله من نفس الأرقام."""
+    try:
+        from PIL import Image, ImageDraw
+    except Exception as e:
+        print("PIL مش موجود — مفيش صور مشاركة:", e)
+        return False
+    img = Image.new("RGB", (SHARE_W, SHARE_H), BG)
+    d = ImageDraw.Draw(img)
+    # إطار خفيف
+    d.rounded_rectangle([24, 24, SHARE_W - 24, SHARE_H - 24], radius=28, outline=(36, 44, 54), width=2)
+    # شريط علوي
+    d.rectangle([24, 24, SHARE_W - 24, 34], fill=(76, 154, 255))
+    d.text((SHARE_W - 60, 70), "رادار البورصة", font=_font(34, True), fill=INK, anchor="ra")
+    d.text((SHARE_W - 60, 118), "البورصة المصرية بلغة تفهمها", font=_font(24), fill=MUTED, anchor="ra")
+
+    # العنوان (اسم الشركة أو عنوان الصفحة)
+    size = 62 if len(title) <= 26 else (52 if len(title) <= 34 else 44)
+    d.text((SHARE_W - 60, 200), title, font=_font(size, True), fill=INK, anchor="ra")
+
+    if price_txt:
+        d.text((SHARE_W - 60, 320), price_txt, font=_font(76, True), fill=INK, anchor="ra")
+    if pct_txt:
+        col = GOOD if pct_txt.strip().startswith("+") else (BAD if pct_txt.strip().startswith("-") else MUTED)
+        d.text((SHARE_W - 60, 430), pct_txt, font=_font(44), fill=col, anchor="ra")
+    if sub:
+        d.text((SHARE_W - 60, 505), sub, font=_font(26), fill=MUTED, anchor="ra")
+
+    # شارت صغير على الشمال
+    if series:
+        pts = series[-120:]
+        if len(pts) > 2:
+            vals = [c for _, c in pts]
+            lo, hi = min(vals), max(vals)
+            if hi <= lo:
+                hi = lo + 1
+            x0, y0, x1, y1 = 60, 300, 470, 470
+            xy = []
+            n = len(vals) - 1
+            for i, v in enumerate(vals):
+                xy.append((x0 + (x1 - x0) * i / n, y1 - (y1 - y0) * (v - lo) / (hi - lo)))
+            col = GOOD if vals[-1] >= vals[0] else BAD
+            d.line(xy, fill=col, width=4, joint="curve")
+            d.text((60, 490), f"آخر {len(vals)} جلسة", font=_font(22), fill=MUTED, anchor="la")
+
+    d.text((60, SHARE_H - 70), foot, font=_font(24), fill=MUTED, anchor="la")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path, optimize=True)
+    return True
+
+
+def share_card_en(path, title, sub=None, foot=None):
+    """نفس قالب كارت المشاركة، بالإنجليزي ومن الشمال، لصفحة السجل الإنجليزية."""
+    if foot is None:
+        foot = EN_BRAND + " · " + TG_HANDLE
+    try:
+        from PIL import Image, ImageDraw
+    except Exception as e:
+        print("PIL مش موجود — مفيش صورة إنجليزية:", e)
+        return False
+    img = Image.new("RGB", (SHARE_W, SHARE_H), BG)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([24, 24, SHARE_W - 24, SHARE_H - 24], radius=28, outline=(36, 44, 54), width=2)
+    d.rectangle([24, 24, SHARE_W - 24, 34], fill=(76, 154, 255))
+    d.text((60, 70), EN_BRAND, font=_font(34, True), fill=INK, anchor="la")
+    d.text((60, 118), "The Egyptian market, in plain words", font=_font(24), fill=MUTED, anchor="la")
+    size = 62 if len(title) <= 26 else (52 if len(title) <= 34 else 44)
+    d.text((60, 230), title, font=_font(size, True), fill=INK, anchor="la")
+    if sub:
+        d.text((60, 340), sub, font=_font(28), fill=MUTED, anchor="la")
+    d.text((60, SHARE_H - 70), foot, font=_font(24), fill=MUTED, anchor="la")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.save(path, optimize=True)
+    return True
+
+
+def make_share_images(D, built):
+    """صورة لكل صفحة سهم + واحدة للفهرس + واحدة للسجل + واحدة للرئيسية."""
+    out = os.path.join(ROOT, "share")
+    os.makedirs(out, exist_ok=True)
+    made = 0
+    for sym in sorted(D.names):
+        tk = str((D.names[sym] or {}).get("ticker") or "")
+        if tk not in built:
+            continue
+        nm = D.names[sym]
+        name = display_name(nm.get("ar"), nm.get("second_name") or nm.get("en") or tk)
+        pb = D.price_block(sym)
+        series = D.series(sym)
+        cw = currency_word(sym)
+        if pb:
+            price_txt = n2(pb["price"]) + " " + cw
+            pct_txt = pct(pb.get("pct"))
+            sub = f"{tk} · إغلاق {ar_date(pb.get('date'))}"
+        elif series:
+            price_txt = n2(series[-1][1]) + " " + cw
+            pct_txt = None
+            sub = f"{tk} · آخر إغلاق عندنا {ar_date(series[-1][0])}"
+        else:
+            price_txt, pct_txt, sub = None, None, tk
+        if share_card(os.path.join(out, f"{tk}.png"), name, price_txt, pct_txt, sub, series):
+            made += 1
+    share_card(os.path.join(out, "home.png"), "رادار البورصة",
+               None, None, "أسعار البورصة المصرية وسجل إشارات مفتوح")
+    share_card(os.path.join(out, "stocks.png"), "أسهم البورصة المصرية",
+               None, None, "الأسعار والتغيّر لكل سهم")
+    share_card(os.path.join(out, "record.png"), "السجل المفتوح",
+               None, None, "كل إشارة ونتيجتها، مفيش رقم بيتعدل")
+    share_card_en(os.path.join(out, "record-en.png"), "The open record",
+                  "Every published signal and how it ended. No number is edited.")
+    print(f"صور مشاركة: {made} لصفحات الأسهم + ٤ صفحات رئيسية")
+    return made
+
+
+def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
+         og_title=None, og_desc=None, og_image=None, levels=True):
+    og_image = og_image or (SITE + "share/home.png")
+    # مفتاح المستوى بيتعرض بس على الصفحات اللي فيها محتوى بيتغيّر بالمستوى.
+    # learn.html مافيهاش ولا عنصر متعلّم بمستوى، فزرار مش بيعمل حاجة على
+    # الصفحة اللي هو فيها بيبان كأنه بايظ. الإعداد نفسه محفوظ من صفحات الأسهم.
+    lvl_ui = ('<span class="lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>') if levels else ''
+    lvl_js = ('<script>document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-set-lvl]");if(!b)return;var v=b.getAttribute("data-set-lvl");document.body.setAttribute("data-lvl",v);try{localStorage.setItem("lvl",v)}catch(x){}});</script>') if levels else ''
+    return f"""<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(desc)}">
+<link rel="canonical" href="{esc(canonical)}">
+<meta property="og:title" content="{esc(og_title or title)}">
+<meta property="og:description" content="{esc(og_desc or desc)}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:site_name" content="رادار البورصة">
+<meta property="og:url" content="{esc(canonical)}">
+<meta property="og:image" content="{esc(og_image)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{esc(og_title or title)}">
+<meta name="twitter:description" content="{esc(og_desc or desc)}">
+<meta name="twitter:image" content="{esc(og_image)}">
+{('<link rel="stylesheet" href="' + css + '">') if css else ''}
+{extra_ld}
+</head>
+<body data-lvl="beginner">
+<script>try{{var v=localStorage.getItem("lvl");if(v==="intermediate"||v==="expert"||v==="beginner")document.body.setAttribute("data-lvl",v)}}catch(e){{}}</script>
+<header class="top">
+  <a class="brand" href="{('../' if depth else '')}index.html">رادار البورصة</a>
+  <nav>
+    <a href="{('../' if depth else '')}stocks.html">الأسهم</a><span class="nsep" aria-hidden="true">·</span>
+    <a href="{('../' if depth else '')}record.html">السجل</a><span class="nsep" aria-hidden="true">·</span>
+    <a href="{('../' if depth else '')}index.html#learnCard">تعلّم</a>
+    {lvl_ui}
+  </nav>
+</header>
+{lvl_js}
+<main>
+"""
+
+
+def foot():
+    return """</main>
+<footer class="foot">
+  <p>الأرقام من ملفات الموقع نفسه: إغلاقات الجلسات، وقرارات السجل المختوم، وأسماء الشركات من قائمة البورصة.
+  لا يوجد رقم هنا محسوب بالتقدير.</p>
+  <p>هذه الصفحة تصف وتسجّل، وليست توصية بشراء أو بيع. والقرار قرارك، والسوق قد ينزل كما قد يطلع.</p>
+  <p><a href="../index.html">الرئيسية</a> · <a href="../stocks.html">كل الأسهم</a> · <a href="../record.html">السجل</a> ·
+  <a href="{TG_URL}" rel="noopener">القناة على تيليجرام</a></p>
+</footer>
+<nav class="tabbar" aria-label="تنقل سريع">
+  <a href="../stocks.html">الأسهم</a>
+  <a href="../record.html">السجل</a>
+  <a href="../learn.html">تعلّم</a>
+  <span class="tb-lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>
+</nav>
+<script src="../assets/chart.js" defer></script>
+</body>
+</html>
+"""
+
+
+def breadcrumb_ld(items):
+    parts = []
+    for i, (name, url) in enumerate(items, 1):
+        parts.append(json.dumps({"@type": "ListItem", "position": i, "name": name, "item": url},
+                                ensure_ascii=False))
+    return ('<script type="application/ld+json">{"@context":"https://schema.org",'
+            '"@type":"BreadcrumbList","itemListElement":[' + ",".join(parts) + "]}</script>")
+
+
+def stock_page(D, sym):
+    nm = D.names.get(sym) or {}
+    tick = nm.get("ticker") or sym.replace(".CA", "")
+    name = display_name(nm.get("ar"), nm.get("second_name") or nm.get("en") or tick)
+    official = nm.get("ar") or nm.get("en") or name
+    sector = nm.get("sector") or ""
+    sector_ar = sector_label(sector)
+    sector_slug = SECTOR_SLUG.get(sector, "other")
+    isin = nm.get("isin") or ""
+    series = D.series(sym)
+    pb = D.price_block(sym)
+    st = window_stats(series)
+    url = f"{SITE}stock/{tick}.html"
+    # عملة السهم: الرقم والكلمة لازم يتفقوا. FAITA بالدولار واسمه بيقول كده.
+    cw = currency_word(sym)
+
+    # ---- الأرقام الأساسية ----
+    # السعر المعلن والتغيّر بيتحسبوا من نفس السلسلة اللي الشارت والتحليل بيقروا منها،
+    # فمستحيل الصفحة تقول جلسة أحدث من آخر نقطة في شارتها.
+    price = st["last"] if st else (pb["price"] if pb else None)
+    price_date = st["last_date"] if st else (str(pb.get("date") or "")[:10] if pb else "")
+    # التغيّر لازم يكون تغيّر جلسة واحدة: بناخده من ملف الأسعار لما يكون لنفس الجلسة،
+    # مش من فرق نقطتين في السلسلة (بينهم ممكن تكون جلسات مش عندنا).
+    change = chg_pct = None
+    if pb and str(pb.get("date") or "")[:10] == str(price_date)[:10]:
+        change, chg_pct = pb.get("change"), pb.get("pct")
+    elif len(series) >= 2 and _gap_days(series[-2][0], series[-1][0]) <= 4:
+        prev_c = series[-2][1]
+        if prev_c:
+            change = price - prev_c
+            chg_pct = (price / prev_c - 1) * 100
+
+    r1m, r3m, r1y = ret_pct(series, 30), ret_pct(series, 91), ret_pct(series, 365)
+    idx_s = D.index_series()
+    i1y = index_ret_pct(idx_s, st["last_date"], 365) if st else None
+    i3m = index_ret_pct(idx_s, st["last_date"], 91) if st else None
+
+    # ---- حجم التداول: بنكتبه بس لو الملف فيه الرقم. غيابه معناه «السطر مش منطبق»،
+    # مش «صفر» — فمفيش شرطة ومفيش صفر.
+    vol_rows = ""
+    if pb:
+        # المتوسط على عدد الجلسات اللي فيها رقم حجم، مش على أيام التقويم — والتسمية بتقول كده.
+        # ولو صف السهم نفسه قديم (تاريخه قبل جلسة الملف)، الرقم بيتنسب لجلسة الصف مش للجلسة.
+        row_date = str(pb.get("date") or "")[:10]
+        sess = str(D.prices.get("asof") or "")[:10]
+        stale = bool(row_date and sess and row_date != sess)
+        def vol_row(avg, bars, nbars, word):
+            if not (isinstance(avg, (int, float)) and avg > 0):
+                return ""
+            bits = []
+            if isinstance(bars, (int, float)) and bars:
+                bits.append("محسوب على " + str(int(bars)) + " جلسة فيها حجم")
+            if stale:
+                bits.append("الرقم من جلسة " + ar_date(row_date))
+            tail = (" · " + " · ".join(bits)) if bits else ""
+            return (f'<div><dt>متوسط حجم التداول — آخر {nbars} جلسة</dt>'
+                    f'<dd><span class="num">{n0(avg)}</span> سهم'
+                    + (f'<div class="src">{tail.lstrip(" ·")}</div>' if tail else '')
+                    + '</dd></div>')
+        vol_rows += vol_row(pb.get("vol_avg_30"), pb.get("vol_bars_30"), "٣٠", "")
+        vol_rows += vol_row(pb.get("vol_avg_90"), pb.get("vol_bars_90"), "٩٠", "")
+
+    # ---- الإشارات ----
+    sigs = D.signals_for(sym)
+    last_sig = sigs[-1] if sigs else None
+    closed = [s for s in sigs if (s.get("outcome") or {}).get("state") == "closed"]
+
+    # السهم اللي في unavailable رقمه مش سعر — ده قيمة واقفة من سنة. السبب متسجل في
+    # ملف الأسعار وبنستخدمه زي ما هو. القرار هنا بدري عشان كل حاجة تحت (العنوان،
+    # الوصف، الشارت، التحليل، حساب التكلفة) تعرف إن مفيش سعر تنشره.
+    no_price = sym in (D.prices.get("unavailable") or {})
+    no_price_reason = ""
+    if no_price:
+        no_price_reason = (str(((D.prices.get("unavailable") or {}).get(sym) or {}).get("reason") or "").strip()
+                           or "مفيش إغلاق للسهم في ملف الأسعار الأخير")
+
+    # مفيش «اليوم» في العنوان: الرقم آخر إغلاق عندنا، وممكن يكون جلسة قديمة.
+    title = (f"سعر سهم {name} ({tick}) | رادار البورصة" if no_price
+             else f"سعر سهم {name} ({tick}) — آخر إغلاق وتحليله | رادار البورصة")
+    if no_price:
+        desc = (f"سعر سهم {name} ({tick}) في البورصة المصرية — لا يوجد سعر منشور لهذا السهم: "
+                f"{no_price_reason}. معلومات عن القطاع والتداول، وآخر إشارة منشورة على السهم ونتيجتها.")
+    elif price is not None:
+        desc = (f"سعر سهم {name} ({tick}) — آخر إغلاق عندنا {n2(price)} {cw}، والتغيّر {pct(chg_pct)} عن آخر إغلاق. "
+                f"آخر إشارة منشورة على السهم بتاريخها ونتيجتها، ومعلومات عن القطاع والتداول.")
+    else:
+        desc = f"سعر سهم {name} ({tick}) في البورصة المصرية، وآخر إشارة منشورة على السهم ونتيجتها."
+
+    # السلسلة الطويلة: ملف السهم لو نزل (خمس سنين)، وإلا history.json.
+    long_series, hist_source = D.long_history(sym)
+    merged = dict(long_series)
+    for d, c in series:                     # السجل والأسعار دول أحدث حاجة عندنا دايمًا
+        merged[d] = c
+    chart_series = sorted(merged.items())
+    calendar = _cal_index(D)
+    chart_segments, chart_missing = split_segments(chart_series, calendar)
+    chart_sessions = len(chart_series)
+    ma50 = moving_average(chart_series, 50)
+    ma200 = moving_average(chart_series, 200)
+    idx_series = [(str(d)[:10], float(c)) for d, c in zip((D.idx or {}).get("dates") or [],
+                                                          (D.idx or {}).get("closes") or [])
+                  if isinstance(c, (int, float))]
+    _pdata = []
+    for _plbl, _pdays in (("شهر", 30), ("٣ شهور", 91), ("سنة", 365)):
+        _pr = period_row(chart_series, idx_series, _pdays)
+        if _pr:
+            _pdata.append((_plbl, _pdays, _pr))
+    rel_1y = rel_performance(chart_series, idx_series, 250)
+    rel_3m = rel_performance(chart_series, idx_series, 63)
+    chart_overlays = [{"points": ma50, "colour": "#8a6d1f"}, {"points": ma200, "colour": "#5b5b8a"}]
+    chart_volumes = (getattr(D, "_volumes_cache", {}) or {}).get(sym) or {}
+    chart_spans = (getattr(D, "_spans_cache", {}) or {}).get(sym) or []
+    flat_note = ""
+    if chart_spans:
+        _count = ("هذه المنطقة المظللة فترة بلا تداول" if len(chart_spans) == 1 else
+                  f"المناطق المظللة ({n0(len(chart_spans))} فترات) فترات بلا تداول")
+        _longest = ("" if len(chart_spans) == 1 else "أطولها ")
+        _ls = max(chart_spans, key=lambda s: s[2])
+        _rule = (getattr(D, "_rule_cache", {}) or {}).get(sym) or ""
+        flat_note = (f"{_count} — السعر ثابت عند الإغلاق نفسه والحجم أقل من عُشر المعتاد، "
+                     f"فالسعر المتكرر ليس سعرًا جرى التداول عليه. "
+                     f"{_longest}من {ar_date(_ls[0])} لـ {ar_date(_ls[1])} ({n0(_ls[2])} جلسة)."
+                     + (f'<details class="rulebox"><summary>تعريف الفترة المظللة (من ملف البيانات)</summary>'
+                        f'<span class="rule" dir="ltr">{esc(_rule)}</span></details>' if _rule else ""))
+    RANGES = [("1m", 30, "شهر"), ("3m", 91, "٣ شهور"), ("1y", 365, "سنة"), ("all", None, "الكل")]
+    rng_inputs, rng_labels, rng_bodies = [], [], []
+    for _k, _days, _lbl in RANGES:
+        if _days:
+            _w = period_window(chart_series, _days)
+            _start = _w["from"] if _w else chart_series[0][0]
+            _pts = [p for p in chart_series if str(p[0])[:10] >= _start] or chart_series[-1:]
+        else:
+            _pts = chart_series
+        _segs = split_segments(_pts, calendar)[0]
+        _svg = svg_chart(chart_series, label=name, segments=_segs, cur=cw,
+                         overlays=chart_overlays, volumes=chart_volumes, nontraded=chart_spans,
+                         no_numbers=no_price)
+        # فحص كل شارت على حدة، مش أول واحد بس.
+        assert _svg.startswith('<svg class="chart" viewBox="0 0 360 '), f"{sym}/{_k}: عرض الـviewBox غلط"
+        assert ('height="188"' if chart_volumes else 'height="140"') in _svg, f"{sym}/{_k}: ارتفاع الشارت مش متوقع"
+        assert _svg.count("<polyline") >= 1, f"{sym}/{_k}: الشارت من غير خط"
+        if chart_volumes:
+            assert _svg.count("<rect") >= 1, f"{sym}/{_k}: فيه أحجام ومفيش أعمدة"
+        if chart_spans and _k == "all":
+            assert 'fill="#e8e0d0"' in _svg, f"{sym}/{_k}: الملف فيه فترات غير متداولة ومفيش تظليل"
+        if no_price:
+            _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
+                        f"لا يوجد سعر منشور لهذا السهم")
+        else:
+            _readout = (f"{ar_date(_pts[0][0])} ← {ar_date(_pts[-1][0])} · {n0(len(_pts))} جلسة · "
+                        f"بين {n2(min(c for _, c in _pts))} و{n2(max(c for _, c in _pts))} {cw} · "
+                        f"آخر إغلاق <b>{n2(_pts[-1][1])}</b>")
+        rng_inputs.append(f'<input class="rngi" type="radio" name="rng" id="rng-{_k}"'
+                          + (' checked' if _k == "1y" else '') + '>')
+        rng_labels.append(f'<label for="rng-{_k}">{_lbl}</label>')
+        rng_bodies.append(f'<div class="cv cv-{_k}" data-cv="{_k}">{_svg}'
+                          f'<div class="readout">{_readout}</div></div>')
+    chart_svg = "".join(rng_bodies)
+    chart_note = ""
+    if chart_missing:
+        share = chart_missing / max(1, chart_sessions + chart_missing)
+        chart_note = (f"ناقص {n0(chart_missing)} جلسة في الملف، وينقطع الخط عندها بدل أن يمر عليها."
+                      if share < 0.05 else
+                      f"الملف ناقص فيه {n0(chart_missing)} جلسة من أصل {n0(chart_sessions + chart_missing)} — "
+                      f"الخط مقطوع في مواضع كثيرة، فلا تقرأه كسلسلة متصلة.")
+    series_json = json.dumps({"dates": [d for d, _ in series], "closes": [c for _, c in series]},
+                             ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+    ld = breadcrumb_ld([
+        ("الرئيسية", SITE),
+        (sector_ar or "الأسهم", f"{SITE}sector/{sector_slug}.html"),
+        (name, url),
+    ])
+
+    if no_price:
+        og_title = f"{name} ({tick})"
+        og_desc = f"{name} — لا يوجد سعر منشور لهذا السهم. {no_price_reason}."
+    elif price is not None:
+        og_title = f"{name} ({tick}) — {n2(price)} {cw}"
+        og_desc = (f"{name} أغلق عند {n2(price)} {cw} في جلسة {ar_date(price_date)}"
+                   + (f"، والتغيّر {pct(chg_pct)} عن الجلسة اللي قبلها" if chg_pct is not None else "")
+                   + ". آخر إشارة منشورة على السهم ونتيجتها، ومعلومات التداول.")
+    else:
+        og_title = f"{name} ({tick})"
+        og_desc = desc
+    out = [head(title, desc, url, ld, og_title=og_title, og_desc=og_desc,
+                og_image=f"{SITE}share/{tick}.png")]
+    out.append(f"""<nav class="crumbs" aria-label="مسار الصفحة">
+  <a href="../index.html">الرئيسية</a><span class="sep">›</span><a href="../sector/{sector_slug}.html">{esc(sector_ar)}</a><span class="sep">›</span><span>{esc(name)}</span>
+</nav>
+<h1>سعر سهم {esc(name)} ({esc(tick)}) في البورصة المصرية</h1>
+""")
+
+    # 1) السعر
+    price_note = f"إغلاق جلسة {ar_date(price_date)}. هذا إغلاق آخر جلسة لدينا، وليس سعرًا لحظيًا."
+    if series and price_date and str(series[-1][0])[:10] < str(price_date)[:10]:
+        price_note += (f" الشارت والتحليل أسفل آخر جلسة فيهما {ar_date(series[-1][0])}، "
+                       f"فلا تقارنهما بالسعر أعلاه.")
+    if chart_series and price_date and str(chart_series[-1][0])[:10] > str(price_date)[:10]:
+        price_note += (f" الشارت فيه جلسة أحدث: {ar_date(chart_series[-1][0])} بإغلاق "
+                       f"{n2(chart_series[-1][1])} {cw} — تلك الجلسة ليست بعد في ملف الأسعار "
+                       f"الذي جاء منه الرقم أعلاه، فلا تحسبهما رقمًا واحدًا.")
+    if no_price:
+        # السبب اتقال في مكان التغيّر، فمفيش سطر تاني يعيد نفس الكلام.
+        price_note = ""
+    if pb is None and not no_price:
+        # السبب الحقيقي بيتكتب زي ما هو متسجل في ملف الأسعار. ممنوع الصفحة تقول
+        # «مالوش صف مقبول في تقرير البورصة» — ده اتهام للبورصة بغلط، والغلط عندنا
+        # في الفحص. اللي القارئ محتاجه هو سبب الفحص نفسه، مش رأي في التقرير.
+        why = (D.prices.get("unavailable") or {}).get(sym) or {}
+        stored = str(why.get("reason") or "").strip()
+        reason = stored or "مفيش إغلاق للسهم في ملف الأسعار الأخير"
+        price_note = (f"آخر إغلاق لدينا للسهم من جلسة {ar_date(price_date)}. {reason}، "
+                      f"فالرقم أعلاه أقدم من آخر جلسة لدينا وليس سعرًا لحظيًا. "
+                      f"ولا نضع رقمًا غير موجود في الملف.")
+    # بنشيل الرقم من الكارت ونسيب السبب مكانه، والشارت بيفضل (السلسلة موجودة).
+    # جدول واحد للعائد: نفس النافذة للسهم والمؤشر، وكل صف بيطبع تاريخ البداية
+    # اللي اتحسب منه — عشان الرقم يبقى قابل للفحص من غيره.
+    _prows = []
+    for _lbl, _days, _r in _pdata:
+        _prows.append(f'<tr><td class="per"><span class="pl">{_lbl}</span>'
+                      f'<span class="pf">من {esc(ar_date(_r["from"]))}</span></td>'
+                      f'{cmp_cells(_r)}</tr>')
+    cmp_table = "" if (no_price or not _prows) else f"""<table class="t cmp"><caption>السهم مقابل مؤشر EGX30 — نفس النافذة للاتنين، ومن إغلاق آخر جلسة عندنا</caption>
+      <thead><tr><th>المدة</th><th>السهم</th><th>EGX30</th><th>الفرق</th></tr></thead>
+      <tbody>
+        {''.join(_prows)}
+      </tbody>
+    </table>"""
+    # ---- شرح المبتدئين: سبع كتل، كل رقم فيها من قيم الصفحة نفسها ----
+    _BEG = {}
+    if price is not None and not no_price:
+        # سهم سعره أقل من جنيه: خانتان عشريتان بتضيّع الفرق، فالمعادلة المطبوعة
+        # ما بتوصلش للنسبة المطبوعة. بنكتب ثلاث خانات تحت الجنيه.
+        _px = px
+        # سهم عنده سعر ومفيش تغيّر محسوب (شمعة واحدة، أو صف مش معاه إغلاق سابق):
+        # كان الكود بيفرمت None وينفجر ويكسر البناء كله. بنكتب شرطة بدل ما نقع.
+        _chg_txt0 = (n2(change) if abs(change or 0) >= 0.01
+                     else (f"{change:.3f}".rstrip("0").rstrip(".") if change is not None else "—"))
+        def _b(*paras):
+            return ('<div class="beg">'
+                    + ''.join(f'<p>{x}</p>' for x in paras if x) + '</div>')
+        # الإغلاق السابق اللي الشرح بيتكلم عليه هو نفسه اللي الصفحة حسبت منه التغيّر:
+        # السعر ناقص التغيّر. مش حقل prev في ملف الأسعار — الحقل ده ممكن يكون جلسة
+        # أقدم من الجلسة اللي التغيّر محسوب عليها (شفناه بيحصل)، وساعتها المعادلة
+        # المطبوعة تطلع نسبة غير النسبة اللي مكتوبة فوق، والقارئ يلاقي الصفحة بتناقض نفسها.
+        _pv_c = (price - change) if (change is not None) else None
+        if _pv_c is not None and _pv_c <= 0:
+            _pv_c = None
+        # تاريخ الجلسة السابقة يتقال بس لو آخر نقطتين في السلسلة هما فعلًا الجلستين.
+        _pv_d = (series[-2][0]
+                 if (len(series) >= 2 and _pv_c is not None
+                     and abs(series[-2][1] - _pv_c) <= 0.005) else None)
+        _up = (change or 0) > 0
+        _chg_abs = _chg_txt0.lstrip("+")
+        _BEG["price"] = _b(
+            f"الرقم الكبير اللي فوق هو آخر سعر قفل عليه السهم. البورصة بتفتح، والسهم بيتداول ساعات، "
+            f"وبعدين الجلسة بتقفل، وآخر سعر اتصرف عليه قبل ما الجلسة تقفل هو «الإغلاق». يعني "
+            f"{n2(price)} {cw} دي إغلاق جلسة {ar_date(price_date)}، مش سعر بيتحرك قدامك دلوقتي.",
+            "ولو نويت تبيع بعد كده، سعرك هو اللي هتلاقيه على تطبيق وسيطك في اللحظة دي، مش الرقم اللي فوق.")
+        if _pv_c and abs(change or 0) < 0.005:
+            # جلسة قفلت على نفس سعر اللي قبلها: مفيش فرق يتكتب بإشارة، والكلام بيقول الحقيقة.
+            _BEG["change"] = _b(
+                f"جلسة {ar_date(_pv_d) if _pv_d else 'اللي قبلها'} قفلت على {_px(_pv_c)} {cw}، "
+                f"وجلسة {ar_date(price_date)} قفلت على نفس السعر. يعني مفيش فرق النهاردة: السهم "
+                f"اتداول لكن قفل مكانه.",
+                "ولو نزل بعد كده، الرقم هيبقى بالسالب، زي -١.٢٪، ومعناها السهم نزل مش طلع. والنزول "
+                "ده على الورق، مش خسارة في جيبك إلا يوم ما تبيع بأقل من اللي اشتريت بيه.")
+        elif _pv_c:
+            _BEG["change"] = _b(
+                f"جلسة {ar_date(_pv_d) if _pv_d else 'اللي قبلها'} قفلت على {_px(_pv_c)} {cw}، "
+                f"وجلسة {ar_date(price_date)} قفلت على {_px(price)} {cw}. الفرق "
+                f"{('+' if _up else '-')}{_chg_abs} {cw}، يعني اللي كان ماسك سهم بقى معاه {_chg_abs} {cw} "
+                f"{'زيادة' if _up else 'أقل'} في جلسة واحدة.",
+                f'<span class="eq">{_px(price)} ÷ {_px(_pv_c)} − 1 = {pct(chg_pct)}</span>',
+                f"والنسبة دي هي نفس الفرق بس بالنسبة، وبتفيدك في حاجة واحدة: المقارنة. سهم بـ١٠ {cw} "
+                f"طلع {cw} = ١٠٪، وسهم بـ١٠٠ {cw} طلع {cw} = ١٪. الاتنين زادوا {cw} واحد، بس واحد "
+                f"اتحرك عشرة أضعاف التاني.",
+                "ولو الرقم بالسالب، زي -١.٢٪، يبقى السهم نزل مش طلع. والنزول ده على الورق، مش خسارة "
+                "في جيبك إلا يوم ما تبيع بأقل من اللي اشتريت بيه.")
+        if _pdata:
+            _rows_txt = "، ".join(
+                f"{lbl} من {ar_date(r['from'])} كان {pct(r['stock'])}"
+                for lbl, days, r in _pdata)
+            _BEG["return"] = _b(
+                "العائد معناه: لو واحد اشترى السهم في التاريخ اللي مكتوب جنب المدة، وسابه معاه لحد آخر "
+                "جلسة، كان كسب أو خسر كام في المية؟ وده حساب على الورق، مش فلوس في جيبك، وبيبقى فلوس "
+                "حقيقية يوم ما تبيع.",
+                f"وعشان كده السهم الواحد بيطلع له أكتر من رقم: البداية مختلفة. {_rows_txt}.",
+                "والمدة الأطول مش معناها ربح أكبر، معناها البداية أبعد.")
+            _mid = _pdata[1] if len(_pdata) > 1 else _pdata[0]
+            _BEG["index"] = _b(
+                "مؤشر EGX30 رقم بيقيس حركة أكبر ٣٠ شركة في البورصة مع بعض، فبيقولك السوق كله طالع ولا "
+                "نازل، مش سهمك لوحده.",
+                f"في مدة {_mid[0]}، من {ar_date(_mid[2]['from'])}، السهم عمل {pct(_mid[2]['stock'])} "
+                f"والمؤشر عمل {pct(_mid[2]['index'])}، يبقى الفارق {pct(_mid[2]['diff'])}.",
+                "الفارق الموجب معناه إن السهم سبق السوق: فلوسك في السهم كانت هتكسب الفرق ده أكتر من "
+                "فلوسك في السوق. والسالب معناه إنه اتأخر عن السوق. والاتنين محسوبين من نفس تاريخ "
+                "البداية، عشان المقارنة تبقى عدلة.")
+        if st:
+            _hi_d, _hi_c = st["hi"]
+            _lo_d, _lo_c = st["lo"]
+            _fh = (price / _hi_c - 1) * 100 if _hi_c else None
+            _fl = (price / _lo_c - 1) * 100 if _lo_c else None
+            _BEG["hilo"] = _b(
+                f"دي أغلى حاجة وأرخص حاجة وصل لها السهم في آخر سنة. أعلى سعر {n2(_hi_c)} {cw} يوم "
+                f"{ar_date(_hi_d)}، وأقل سعر {n2(_lo_c)} {cw} يوم {ar_date(_lo_d)}.",
+                f"والسهم دلوقتي أقل من أعلى حاجة بـ{pct(_fh, sign=False)}، وأعلى من أقل حاجة "
+                f"بـ{pct(_fl, sign=False)}. الرقمين دول بيقولوك السهم واقف فين من مداه: قريب من قمته "
+                f"ولا من قاعه.",
+                "والقرب من الأعلى مش معناها إنه غالي: ممكن يكون غالي فعلاً، وممكن يكون طلع لأن أرباحه "
+                "زادت. الرقم بيقيس المسافة، مش القيمة.")
+        # بدايات الشرايط: كل شريط مدى مختلف، والتاريخ اللي بيبدأ منه هو اللي بيفسّر
+        # اختلاف الأرقام. بنكتبهم كلهم مرة واحدة بدل «الشريط المختار الآن» — الكلام
+        # الثابت على صفحة الشرايط فيها بيتغيّر بيبقى كلام غلط أول ما القارئ يبدّل.
+        _starts = []
+        for _lbl, _days in (("شهر", 30), ("٣ شهور", 91), ("سنة", 365)):
+            _w = period_window(chart_series, _days)
+            if _w:
+                _starts.append(f"{_lbl} من {ar_date(_w['from'])}")
+        if chart_series:
+            _starts.append(f"الكل من {ar_date(chart_series[0][0])}")
+        _BEG["ranges"] = _b(
+            "الشرايط دي بتغيّر مدى الشارت. كل شريط بيوريك نفس السهم من نقطة بداية مختلفة، والعائد "
+            "اللي تحت الشارت بيتحسب من البداية دي. والشريط اللي انت مختاره دلوقتي لونه أسود، والسطر "
+            "اللي تحت الشارت بيقول من تاريخ كام لتاريخ كام.",
+            f"{'، '.join(_starts)}.",
+            "فلما تبدّل الشريط وتلاقي الشكل اتغيّر، السبب إن البداية اتغيّرت، مش إن الحساب اتغيّر.")
+        # الشارت: الكلام لازم يوصف اللي مرسوم فعلاً. لون الخط بيتغيّر مع اتجاه المدى،
+        # وأعمدة الحجم مش موجودة لكل سهم، والتظليل بيبان بس لو الملف فيه فترات بلا تداول.
+        _vol_line = (" والأعمدة الفاتحة اللي تحت الخط هي حجم التداول: كمية الأسهم اللي اتداولت في "
                      "الجلسة، عمود لكل جلسة، والعمود الكبير معناه يوم فيه حركة." if chart_volumes else "")
         _gap_line = ("ولو الخط اتقطع، السبب جلسات مش موجودة في ملفنا، وإحنا مش بنوصل بين نقطتين مش "
                      "عارفين اللي بينهم." if chart_missing else "")
@@ -1682,7 +2836,7 @@ def learn_page(D):
 {example}
 {track_toc}
 {track_blocks}
-<section class="part" id="track-metrics"><p class="k">بعد المسار</p><h2>دروس الأرقام</h2><p class="mut">دروس في قراءة الجدول والشارت، بعد أن تعرف تشتري وتبيع.</p></section>
+<section class="part" id="track-metrics"><p class="k">بعد المسار</p><h2>دروس الأرقام</h2><p class="mut">دروس في قراءة الجدول والشارت، بعد ما تعرف تشتري وتبيع.</p></section>
 {''.join(lesson_html)}
 <section class="glossary" id="glossary">
   <h2>المصطلحات</h2>
