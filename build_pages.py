@@ -1605,8 +1605,8 @@ def track_html(D):
     if gaps:
         items = "".join(f"<li>{esc(g)}</li>" for g in gaps)
         blocks.append(
-            '<section class="gaps" id="track-gaps"><h2>ما ليس في المسار</h2>'
-            '<p class="mut">ما ليس مكتوبًا هنا ليس موجودًا، ومكان الفراغ أهم من رقم مُتألَّف.</p>'
+            '<section class="gaps" id="track-gaps"><h2>إيه اللي مش في المسار</h2>'
+            '<p class="mut">اللي مش مكتوب هنا مش موجود، ومكان الفراغ أهم من رقم متألّف.</p>'
             f'<ul>{items}</ul></section>')
     return toc, "".join(blocks)
 
