@@ -1,12 +1,15 @@
 {
- "anchored_at": null,
- "block_heights": [],
- "file_sha256": "4e988af5d644e3f346b454eb7f1ba4dc6a57bed1ba227deb3eb2a3f372d92068",
- "note": "الملف ده اتختم على الصفحة في 31 ديسمبر 2026، وإثبات التوقيت (.ots) بقى منشور جنبه ومتحقق من بصمة الملف. الطابع ده من الصفحة مش من الوركفلو. الإثبات لسه معلّق لحد ما بلوك بيتكوين يأكده، وبعدها بيتحدّث لـ«مثبت» مع أرقام البلوكات. مفيش رقم بلوك مكتوب قبل ما يكون موجود في الملف.",
- "note_en": "Stamped on the page on 31 December 2026; the .ots now sits beside this file and is checked against the file's digest. This stamp is page-side, not the workflow's. The attestation is still pending until a Bitcoin block confirms it, and this file is updated to anchored with the block heights once it does. No block height is written before it exists.",
- "proof_sha256": "66f68273a051e2e8b79cfec9e77c246ff3f3cabc6f1bd731d1a86e769979a3a6",
  "session": "2026-12-29",
- "stamped_at": "2026-12-31T06:51:00Z",
+ "state": "anchored",
+ "block_heights": [
+  982410,
+  982416,
+  982456
+ ],
+ "file_sha256": "4e988af5d644e3f346b454eb7f1ba4dc6a57bed1ba227deb3eb2a3f372d92068",
+ "proof_sha256": "4d69ba1e4ec7df5e6e4d896490c75c648d99aeb7387e74dd9a939c8ff128912b",
  "stamper": "page-side (ots 0.7.2), stamped 2026-12-31T06:51:00Z on the published bytes — not the workflow's own stamp",
- "state": "pending"
+ "stamped_at": "2026-12-31T06:51:00Z",
+ "anchored_at": "2026-12-31T07:06:05+00:00",
+ "note": "الختم ده اتعمل وقت النشر على الصفحة، وبصمته بتطابق بصمة الملف المنشور. الإثبات اتثبت في بلوك بيتكوين 982410 و982416 و982456، وإثبات الوركفلو منفصل وموجود في الريبو."
 }

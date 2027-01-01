@@ -1,10 +1,15 @@
 {
- "session": "2026-12-29",
- "state": "pending",
- "block_heights": [],
+ "session": "2026-12-29.gap",
+ "state": "anchored",
+ "block_heights": [
+  982278,
+  982296,
+  982313
+ ],
  "file_sha256": "52ee051cd3d7bc721fe0c8452a4969880db1ac9766a33c7c83c7bc36df15e05d",
- "proof_sha256": "a43a1ec0c291b425481f50a0417e47757e863b007191a5767b5b022f97c45033",
+ "proof_sha256": "7b17370f133fb052b38d97fed216d86439f254c1ea258d80e8ac5abaa567d3e8",
  "stamper": "page-side (ots 0.7.2), stamped by the agent when the gap was recorded; the workflow upgrades it on its next run",
  "stamped_at": "2026-12-30T06:52:30+00:00",
- "note": "إثبات إن ملف الفجوة ده كان موجود بالبايتات دي في الوقت ده. لسه مستني بلوك بيتكوين يأكّده."
+ "anchored_at": "2026-12-30T07:28:44+00:00",
+ "note": "الختم ده اتعمل وقت النشر على الصفحة، وبصمته بتطابق بصمة الملف المنشور. الإثبات اتثبت في بلوك بيتكوين 982278 و982296 و982313، وإثبات الوركفلو منفصل وموجود في الريبو."
 }
