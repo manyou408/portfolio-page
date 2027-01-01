@@ -90,11 +90,11 @@ jobs:
               python3 build_pages.py --sitemap
               git checkout -- index.html assets/site.css assets/chart.js 2>/dev/null || true
               git add stock sector share stocks.html sitemap.xml learn.html
-              if git diff --cached --quiet; then
-                echo "no change after the rebuild"
-                exit 0
+              # لو إعادة البناء ماجابتش جديد، الكوميت اللي فوق هو اللي بيترفع.
+              # (الخروج هنا كان بيضيّع الكوميت في صمت — حصل في التشغيل #127.)
+              if ! git diff --cached --quiet; then
+                git commit -m "pages: rebuild stock and sector pages from the latest data"
               fi
-              git commit -m "pages: rebuild stock and sector pages from the latest data"
               if git push origin HEAD:main; then
                 exit 0
               fi
