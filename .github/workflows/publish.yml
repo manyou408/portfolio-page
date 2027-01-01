@@ -11,7 +11,7 @@ name: publish
 #
 # الحدود (من 2026-12-30، واتعدّلت 2027-01-01): البوت بيكتب الملفات اللي
 # بتيجي من البيانات — stock/ sector/ share/ stocks.html sitemap.xml،
-# و learn.html كمان من 2027-01-01. index.html لسه بره شغل البوت.
+# و learn.html كمان من 2027-01-01، والصفحة الرئيسية index.html كمان من نفس اليوم.
 #
 # لو التشغيل ده طلع أحمر: الموقع لسه شايل آخر بناء ناجح — مش بايظ.
 # قبل الدمج كان فشل جلب الأسعار بيسيب بناء الصفحات يشتغل على بيانات الأمس؛
@@ -131,8 +131,17 @@ jobs:
         continue-on-error: true
         run: python build_data.py
 
+      - name: Build the front page
+        # الصفحة الرئيسية بقت من شغل البوت من 2027-01-01. كانت بتتكتب بالإيد،
+        # والنتيجة إنها تفضل واقفة على جلسة قديمة لحد ما حد يفتكر يكتبها —
+        # يوم 31 ديسمبر كانت لسه بتقول 30، وكل جلسة كانت بتكلّف كتابة يدوية.
+        # الخطر اللي كان بيخليها برّه: تشغيل في الطابور يرفع بناء أقدم فوق
+        # أحدث. اتقل دلوقتي: التشغيلات بتتصفّ (cancel-in-progress: false)
+        # وكل تشغيل بياخد أحدث main لما يبدأ، ومفيش حلقة إعادة محاولة هنا
+        # تدفع شجرة قديمة.
+        run: python3 front_page.py
+
       - name: Build pages
-        # من غير --front: الصفحة الرئيسية مابتتولّدش هنا خلاص.
         run: |
           python3 build_pages.py --all
           python3 build_pages.py --sitemap
@@ -142,10 +151,10 @@ jobs:
           set -e
           git config user.name "radar-pages-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # index.html و chart.js لسه بيرجعوا لنسخة الريبو: مش من شغل البوت.
+          # chart.js لسه بيرجع لنسخة الريبو: مش من شغل البوت. index.html بقى من شغله.
           # site.css اتشال من السطر ده لأن المولّد مابقاش بيكتبه خلاص.
-          git checkout -- index.html assets/chart.js 2>/dev/null || true
-          git add prices.json data.json stock sector share stocks.html sitemap.xml learn.html
+          git checkout -- assets/chart.js 2>/dev/null || true
+          git add index.html prices.json data.json stock sector share stocks.html sitemap.xml learn.html
           if git diff --cached --quiet; then
             echo "no change in the generated pages"
             exit 0
@@ -158,8 +167,8 @@ jobs:
               # ده الخطر اللي الحدود بتاعة 2026-12-30 كانت بتمنعه.
               python3 build_pages.py --all
               python3 build_pages.py --sitemap
-              git checkout -- index.html assets/chart.js 2>/dev/null || true
-              git add prices.json data.json stock sector share stocks.html sitemap.xml learn.html
+              git checkout -- assets/chart.js 2>/dev/null || true
+              git add index.html prices.json data.json stock sector share stocks.html sitemap.xml learn.html
               # لو إعادة البناء ماجابتش جديد، الكوميت اللي فوق هو اللي بيترفع.
               # (الخروج هنا كان بيضيّع الكوميت في صمت — حصل في التشغيل #127.)
               if ! git diff --cached --quiet; then
