@@ -3,13 +3,20 @@ name: build-pages
 # بيبني صفحات الأسهم والقطاعات من ملفات البيانات نفسها، ويرفعها.
 # الأرقام بتتكتب في الـHTML هنا، مش بتتجاب بالجافاسكريبت في المتصفح.
 #
-# الحدود (من 2026-12-30): البوت بيكتب الملفات اللي بتيجي من البيانات وبس —
-# stock/ sector/ share/ stocks.html sitemap.xml. ملفين اتنين مابيكتبهمش خلاص:
-# index.html و learn.html. الاتنين بيتولّدوا من قوالب (front_page.py و
-# build_pages.py)، واللي بيغيّر القالب هو اللي بيعيد توليدهم في نفس الكوميت.
-# السبب: البوت بيقرا القالب اللي كان في الريبو أول ما التشغيل بدأ، وبيعيد
-# المحاولة تلات مرات، فتشغيل قديم يقدر يوصل بعد دفعة أحدث ويشيل شغل حد تاني.
-# الملف اللي مصدره اتغيّر في نفس الدفعة مايتولّدش من آلة ممكن تكون شايلة نسخة قديمة.
+# الحدود (من 2026-12-30، واتعدّلت 2027-01-01): البوت بيكتب الملفات اللي
+# بتيجي من البيانات — stock/ sector/ share/ stocks.html sitemap.xml،
+# و learn.html كمان من 2027-01-01. index.html لسه بره شغل البوت.
+#
+# learn.html دخل معاهم لأن الدرس بيتحفظ في track.json قبل ما الصفحة تتولد،
+# واللي بيكتب الدرس بينسى يعيد توليد الصفحة، فالدرس بيوصل الريبو ومابيوصلش
+# الموقع. حصل مرة في 2027-01-01: track.json فيه 16 درس والصفحة فيها 15.
+# فأي دفعة بتغيّر track.json بقت بتعيد توليد learn.html وترفعها.
+#
+# index.html لسه بره: بيتولّد من front_page.py، واللي بيغيّر القالب هو اللي
+# بيعيد توليده في نفس الكوميت. السبب: البوت بيقرا القالب اللي كان في الريبو
+# أول ما التشغيل بدأ، وبيعيد المحاولة تلات مرات، فتشغيل قديم يقدر يوصل بعد
+# دفعة أحدث ويشيل شغل حد تاني. نفس الخطر على learn.html اتقفل من جوه حلقة
+# المحاولات: كل محاولة بتعيد البناء بعد السحب، فمستحيل ترفع نسخة أقدم.
 
 on:
   push:
@@ -21,11 +28,12 @@ on:
       - names.json
       - signals_public.json
       - news.json
+      - track.json
       - "ledger/**"
       - build_pages.py
       - signal_size.py
-      # learn.json و front_page.py اتشالوا من القائمة: بقوا بيغيّروا learn.html
-      # و index.html بس، والبوت مابيكتبهمش خلاص.
+      # learn.json و front_page.py لسه بره القائمة: مابيغيّروش غير learn.html
+      # و index.html، و index.html لسه مابيتكتبش من البوت.
       - ".github/workflows/build-pages.yml"
   schedule:
     # بعد تحديث البيانات اليومي (15:20 UTC) بفرق نص ساعة
@@ -65,18 +73,31 @@ jobs:
           set -e
           git config user.name "radar-pages-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # learn.html بيتولّد جوّه --all، وبنرجّعه لنسخة الريبو بدل ما نرفعه.
-          # نفس الحكاية لأي أصل بيتولّد من قالب: مش من شغل البوت.
-          git checkout -- index.html learn.html assets/site.css assets/chart.js 2>/dev/null || true
-          git add stock sector share stocks.html sitemap.xml
+          # index.html لسه بيترجع لنسخة الريبو: مش من شغل البوت.
+          git checkout -- index.html assets/site.css assets/chart.js 2>/dev/null || true
+          git add stock sector share stocks.html sitemap.xml learn.html
           if git diff --cached --quiet; then
             echo "no change in the generated pages"
             exit 0
           fi
           git commit -m "pages: rebuild stock and sector pages from the latest data"
           for i in 1 2 3; do
-            if git pull --rebase --autostash origin main && git push origin HEAD:main; then
-              exit 0
+            if git pull --rebase --autostash origin main; then
+              # إعادة البناء بعد السحب: المحاولة التانية لازم تبني من أحدث نسخة،
+              # وإلا ترفع صفحة مبنية من track.json أقدم من اللي على main.
+              # ده الخطر اللي الحدود بتاعة 2026-12-30 كانت بتمنعه.
+              python3 build_pages.py --all
+              python3 build_pages.py --sitemap
+              git checkout -- index.html assets/site.css assets/chart.js 2>/dev/null || true
+              git add stock sector share stocks.html sitemap.xml learn.html
+              if git diff --cached --quiet; then
+                echo "no change after the rebuild"
+                exit 0
+              fi
+              git commit -m "pages: rebuild stock and sector pages from the latest data"
+              if git push origin HEAD:main; then
+                exit 0
+              fi
             fi
             sleep 5
           done
