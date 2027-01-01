@@ -194,3 +194,36 @@ to view the page content" ومعاه support ID. مش PDF.
 > From the 3 January session the horizon is 20 sessions, not 5. Everything issued before that closes during the first week of January, and the first closes under the new horizon land at the end of the month. So the closed count does not move in between - the reason is the longer horizon, not a record that stopped.
 
 السطر مكتوب بتواريخ نسبية («أول أسبوع في يناير»، «آخر الشهر») مش بيوم محدد، عشان لو النشر أو الحساب اتزحزح جلسة السطر يفضل صح. الأرقام الدقيقة (٧ يناير و٣١ يناير) مكانها القسم ده، مش الصفحة.
+
+## الشارت التفاعلي: عقد الـmarkup اللي `chart.js` بيدوّر عليه — مكتوب قبل التنفيذ (١ يناير ٢٠٢٧)
+
+**الحالة النهارده:** `assets/chart.js` بيتحمّل على كل صفحة سهم (`<script src="../assets/chart.js" defer></script>` في `build_pages.py` سطر ٨٢٦، وموجود في الملف المبني زي `stock/ETEL.html` سطر ١٦٠)، لكن ولا عنصر في الصفحة بيطابق الـselector اللي بيفتح بيه. يعني الملف شغّال ومش لاقي حاجة، والـdrag والـpinch والـwheel اللي جواه عمرهم ما اشتغلوا. التفاعل الوحيد اللي القارئ عنده هو أزرار المدة الأربعة. الباس الجاي بيفك ده، والقسم ده هو التكلفة الحقيقية له مكتوبة قبل ما تبدأ.
+
+**اللي `chart.js` بيدوّر عليه بالظبط** (كله من `init(box)`، سطر ٤٨، مقروء من الملف نفسه):
+- البوت: `document.querySelectorAll("[data-stockchart]")` وبعدين `init(box)` لكل واحد (سطر ٥٧٦).
+- `document.getElementById(box.getAttribute("data-stockchart"))` — قيمة الخاصية دي **id** لعنصر تاني في الصفحة، مش اسم ملف. المحتوى بيتقرأ بـ`JSON.parse(src.textContent)`.
+- `box.querySelector("canvas.cchart")` — إجباري. لو مش موجود، `init` بترجع من غير ما تعمل حاجة.
+- `box.querySelector(".cv-static")` — اختياري، وبيتخفي أول ما الجافاسكريبت تشتغل (`staticBox.hidden = true`، سطر ٥٦٣). ده مكان الشارت الثابت اللي بيظهر من غير JS.
+- `box.querySelector(".readout")` — واحد للصندوق كله، والجافاسكريبت هي اللي بتكتب فيه.
+- `box.getAttribute("data-days")` — المدى الافتراضي بالأيام؛ لو الخاصية مش موجودة، ٣٦٥.
+- `box.querySelectorAll(".pr")` — أزرار المدة، كل واحد بـ`data-days` (`0` معناها الكل). الضغط بينادي `setDays`، و`updateButtons()` هي اللي بتحدّد `aria-pressed` على الزر اللي مداه هو اللي على الشاشة فعلًا.
+- كمان: دبل كليك بيرجّع للمدى الافتراضي، زرار `Home` بيروح للكل، و`ResizeObserver` على الكانفس.
+
+**شكل الـJSON اللي بيتقرأ** (سطر ٥٦-٦٢):
+`{d:[تواريخ ISO], c:[إغلاقات], v:[أحجام], g:[فترات مفيش فيها تداول], ma:{"50":[…], "200":[…]}, br:[أماكن قطع السلسلة]}`
+وبيرفض يرسم لو `d.length` أقل من ١٠ (`MIN_SPAN + 2`، و`MIN_SPAN = 8`) أو لو طول `c` مش قد طول `d`.
+
+**اللي الصفحة بتطلعه دلوقتي — الفرق كله:**
+- `<div class="chartbox">` جواه ٤ راديوهات `.rngi` بـ`name="rng"` وids `rng-1m` و`rng-3m` و`rng-1y` و`rng-all` (الافتراضي `1y` مشغّل)، ومجموعة `.ranges` فيها `<label for=...>` (شهر / ٣ شهور / سنة / الكل)، وبعدها ٤ عناصر `<div class="cv cv-1m…">` كل واحد جواه SVG كامل مكتوب في الصفحة (`<svg class="chart" viewBox="0 0 360 …">`) و`.readout` بتاعه.
+- خريطة المدد: `1m` = ٣٠ يوم، `3m` = ٩١، `1y` = ٣٦٥، `all` = ٠.
+- الإظهار والإخفاء بـCSS في `assets/site.css` سطر ١٢٣-١٢٧: `.chartbox .cv{display:none}` و`#rng-1m:checked ~ .cv-1m, …{display:block}`.
+- يعني الناقص: `[data-stockchart]`، وعنصر مصدر الـJSON، و`canvas.cchart`، و`.cv-static`؛ وفيه ٤ readouts بدل واحد.
+
+**التلات مصايد اللي لازم تتحل في الباس الجاي:**
+1. **`~` بيقع لو الـSVG اتلف في `.cv-static`.** قواعد الإظهار دي sibling selectors: الراديو والأربع `.cv` لازم يفضلوا إخوات مباشرين. أول ما `.cv` يتلف في حاوية `.cv-static`، القاعدة كلها بتقع. المطلوب الاتنين مع بعض: الشارت الثابت شغال من غير JS، والجافاسكريبت تلاقي `.cv-static` واحدة تقفلها.
+2. **أزرار المدة.** `chart.js` بتعرف `.pr` بـ`data-days` بس، والصفحة عندها `<label for>` + راديو. لو الراديو اتستبدل بزرار، مسار من غير JS بيخسر التحكم في المدة (زرار من غير JS مش بيعمل حاجة). القرار: الراديو يفضل لغير JS، والجافاسكريبت تخفي أو تعطّل الراديو وتبني `.pr` — أو حل تالت، بس لازم يتجرّب في الحالتين.
+3. **مكان الـCSS مش `assets/site.css`.** الووركفلو بيرجّع `assets/site.css` لنسخة الريبو في كل تشغيل (زي قسم طريق النشر فوق)، فأي قاعدة جديدة بتتكتب في الهيد المولّد من `build_pages.py` — زي بلوك `.qgrid` اللي اتنشر ١ يناير — مش في الملف.
+
+**بيانات الـJSON موجودة وقت التوليد، مش محتاجة حساب جديد:** `chart_series` (تاريخ، إغلاق) و`chart_volumes` و`chart_spans` و`calendar` و`split_segments` كلها بتتحسب قبل ما الصفحة تتكتب، فالـJSON بيتجمّع منها، مش من مصدر جديد.
+
+**شرط الإثبات قبل ما يتقال خلص:** على الصفحة المخدومة عند ٣٩٠، جرّة إصبع حقيقية وقرصة حقيقية — مش كليك. ولو المتصفح اللي في الإيد مش قادر يطلع قرصة بصباعين، يتقال ده صريح ومايتسجلش إنه اشتغل.
