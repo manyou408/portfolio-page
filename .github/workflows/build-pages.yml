@@ -2,6 +2,9 @@ name: build-pages
 
 # بيبني صفحات الأسهم والقطاعات من ملفات البيانات نفسها، ويرفعها.
 # الأرقام بتتكتب في الـHTML هنا، مش بتتجاب بالجافاسكريبت في المتصفح.
+
+# بيبني صفحات الأسهم والقطاعات من ملفات البيانات نفسها، ويرفعها.
+# الأرقام بتتكتب في الـHTML هنا، مش بتتجاب بالجافاسكريبت في المتصفح.
 #
 # الحدود (من 2026-12-30، واتعدّلت 2027-01-01): البوت بيكتب الملفات اللي
 # بتيجي من البيانات — stock/ sector/ share/ stocks.html sitemap.xml،
@@ -67,6 +70,21 @@ jobs:
 
       - name: Install the image library for share cards
         run: pip install --quiet pillow
+
+      - name: Guard the generator against a duplicated paste
+        run: |
+          python3 - <<'EOF'
+          import ast, collections, sys
+          f = "build_pages.py"
+          try:
+              tree = ast.parse(open(f, encoding="utf-8").read())
+          except SyntaxError as e:
+              sys.exit("%s does not parse: %s (line %s)" % (f, e.msg, e.lineno))
+          names = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
+          dup = [k for k, v in collections.Counter(names).items() if v > 1]
+          if dup:
+              sys.exit("%s defines these more than once: %s" % (f, ", ".join(dup)))
+          EOF
 
       - name: Build pages
         # من غير --front: الصفحة الرئيسية مابتتولّدش هنا خلاص.
