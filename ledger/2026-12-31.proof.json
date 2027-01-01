@@ -1,15 +1,16 @@
 {
- "session": "2026-12-31",
- "state": "anchored",
+ "anchored_at": "2026-12-31T16:38:04+00:00",
  "block_heights": [
   982484,
   982512,
   982525
  ],
  "file_sha256": "ad6554ea323c40ab0ae27a63361a3ce9f74fe406249f1ed2243202ee3a6258a3",
+ "note": "الختم ده اتعمل وقت النشر على الصفحة، وبصمته بتطابق بصمة الملف المنشور. الإثبات اتثبت في بلوك بيتكوين 982484 و982512 و982525، وإثبات الوركفلو منفصل وموجود في الريبو.",
+ "note_en": "Stamped on the page; the .ots sits beside this file and is checked against the file's digest. The attestation is anchored in Bitcoin block 982484, 982512, 982525; the workflow's own proof for the same bytes is separate.",
  "proof_sha256": "b206f908abb14e4303f6742914774d80994187374a16b61cffe383b3947e7f04",
- "stamper": "page-side (ots v0.7.2), stamped 2026-12-31T15:40:00Z on the published bytes — not the workflow's own stamp",
+ "session": "2026-12-31",
  "stamped_at": "2026-12-31T15:40:00Z",
- "anchored_at": "2026-12-31T16:38:04+00:00",
- "note": "الختم ده اتعمل وقت النشر على الصفحة، وبصمته بتطابق بصمة الملف المنشور. الإثبات اتثبت في بلوك بيتكوين 982484 و982512 و982525، وإثبات الوركفلو منفصل وموجود في الريبو."
+ "stamper": "page-side (ots v0.7.2), stamped 2026-12-31T15:40:00Z on the published bytes — not the workflow's own stamp",
+ "state": "anchored"
 }
