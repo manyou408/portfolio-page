@@ -52,6 +52,7 @@ on:
       - "ledger/**"
       - "report/**"
       - build_pages.py
+      - front_page.py
       - build_prices.py
       - build_data.py
       - signal_size.py
