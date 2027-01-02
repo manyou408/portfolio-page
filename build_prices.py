@@ -154,6 +154,32 @@ def index_bars():
     return out, None
 
 
+def report_index(session: str):
+    """إغلاق المؤشر من تقرير البورصة للجلسة نفسها — report/<session>.json.
+
+    السبب: index_history.json ملف بيوصله حد بيده، ومفيش حاجة بتكتبه في خط
+    البناء. التقرير بيوصل أصلاً للصفوف، وفيه إغلاق المؤشر ونسبته (اتفحص
+    حسابه وقت ما اتكتب: index_arithmetic.ok). فبنقرا المؤشر من نفس الملف
+    اللي الصفوف جاية منه، بدل ما نعتمد على ملف تاني بيوصل بالطريقة نفسها.
+
+    بيرجع None لو الملف مش موجود أو مفيهوش إغلاق للجلسة دي.
+    """
+    p = ROOT / "report" / (str(session)[:10] + ".json")
+    if not p.exists():
+        return None
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(doc, dict):
+        return None
+    lvl = doc.get("index_close")
+    if not isinstance(lvl, (int, float)):
+        return None
+    pct = doc.get("index_chg_pct")
+    return {"level": round(float(lvl), 2), "pct": pct if isinstance(pct, (int, float)) else None}
+
+
 def published_asof():
     p = ROOT / "prices.json"
     if not p.exists():
@@ -287,23 +313,46 @@ def main():
 
     # شرط النشر: إغلاق المؤشر بتاع الجلسة دي بالذات، من ملف في المستودع.
     # مش قراءة لحظية، ومش إغلاق يوم تاني مدموج على الجلسة.
+    # المصدر الأول: تقرير البورصة للجلسة نفسها (بيوصل مع الصفوف أصلاً).
+    # المصدر التاني: index_history.json، لو التقرير مش موجود.
+    rep = report_index(session)
     bars, why = index_bars()
-    if session not in bars:
+    if rep is None and session not in bars:
         have = " · ".join(sorted(bars)[-5:]) if bars else "مفيش"
-        print("مفيش إغلاق مؤشر لجلسة %s (%s). عندنا: %s. مش بنكتب."
-              % (session, why or "الملف مفيهوش اليوم ده", have))
+        print("مفيش إغلاق مؤشر لجلسة %s — لا في report/%s.json ولا في index_history.json (%s). عندنا: %s. مش بنكتب."
+              % (session, session, why or "الملف مفيهوش اليوم ده", have))
         sys.exit(1)
-    # حركة المؤشر للجلسة نفسها اللي الأسهم منها: المستوى من index_history.json،
-    # واللي قبله من آخر جلسة قبله في نفس الملف. مفيش رقم من مصدر تاني.
-    prev_days = [d for d in bars if d < session]
-    prev_day = max(prev_days) if prev_days else None
-    idx_prev = bars[prev_day] if prev_day else None
-    index_close = {"symbol": INDEX_SYMBOL, "date": session, "level": bars[session]}
-    if idx_prev:
-        index_close["prev"] = idx_prev
-        index_close["change"] = round(bars[session] - idx_prev, 2)
-        index_close["pct"] = round((bars[session] / idx_prev - 1) * 100, 2)
-        index_close["prev_date"] = prev_day
+    if rep is not None:
+        # المستوى والنسبة من التقرير نفسه — أرقام منشورة، مش محسوبة هنا.
+        index_close = {"symbol": INDEX_SYMBOL, "date": session, "level": rep["level"],
+                       "source": "exchange_report", "from": "report/%s.json" % session}
+        if rep["pct"] is not None:
+            index_close["pct"] = round(float(rep["pct"]), 2)
+        # اللي قبله: من index_history.json لو فيه الجلسة اللي قبله. مابنستنتجوش
+        # من نسبة مقرّبة: 0.58% مش كفاية نطلع منها إغلاق اليوم اللي فات بالقرش،
+        # والفرق هنا 2.17 نقطة. مفيش رقم نطلعه بالتقريب.
+        prev_days = [d for d in bars if d < session]
+        if prev_days:
+            prev_day = max(prev_days)
+            idx_prev = bars[prev_day]
+            index_close["prev"] = idx_prev
+            index_close["change"] = round(rep["level"] - idx_prev, 2)
+            index_close["prev_date"] = prev_day
+        print("المؤشر: %s من تقرير البورصة (report/%s.json)%s"
+              % (rep["level"], session, "" if prev_days else " — من غير إغلاق اليوم اللي قبله، فمفيش تغيّر منشور"))
+    else:
+        # حركة المؤشر للجلسة نفسها اللي الأسهم منها: المستوى من index_history.json،
+        # واللي قبله من آخر جلسة قبله في نفس الملف. مفيش رقم من مصدر تاني.
+        prev_days = [d for d in bars if d < session]
+        prev_day = max(prev_days) if prev_days else None
+        idx_prev = bars[prev_day] if prev_day else None
+        index_close = {"symbol": INDEX_SYMBOL, "date": session, "level": bars[session]}
+        if idx_prev:
+            index_close["prev"] = idx_prev
+            index_close["change"] = round(bars[session] - idx_prev, 2)
+            index_close["pct"] = round((bars[session] / idx_prev - 1) * 100, 2)
+            index_close["prev_date"] = prev_day
+        print("المؤشر: %s من index_history.json" % bars[session])
 
     prev = published_asof()
     if "--force" not in sys.argv[1:]:
@@ -354,4 +403,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
