@@ -201,7 +201,7 @@ jobs:
           CAIRO = timezone(timedelta(hours=2))
           REPO = "manyou408/portfolio-page"
           LESSON_FILES = ["track.json", "learn.json"]
-          PAT_EXPIRY = datetime(2026, 12, 1, tzinfo=timezone.utc)   # TEMP: إثبات إن الإنذار بيرن
+          PAT_EXPIRY = datetime(2027, 1, 30, tzinfo=timezone.utc)
           STALE_HOURS = 40
 
 
