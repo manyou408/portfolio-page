@@ -1,0 +1,44 @@
+name: guard
+
+# حارس سلامة الملفات اللي بتوجع لما ترجع لورا.
+#
+# السبب: الدفع على جيت هاب من غير توكن بياخد نسخة قديمة من الملف ويحطّها فوق
+# الأحدث. ده اللي شال درس من track.json واستبدل build_pages.py في ٣١ ديسمبر.
+# الحارس بيقارن الملف اللي وصل باللي كان على الفرع قبله، وبيفشل بصوت عالي.
+#
+# بيشتغل على الدفعات اللي بتمس الملفات دي بس، وعلى الـpull requests كمان،
+# عشان التجربة على فرع تطلع حمرا من غير ما تلمس main.
+on:
+  push:
+    branches: [main]
+    paths:
+      - track.json
+      - learn.json
+      - build_pages.py
+      - guard.py
+      - ".github/workflows/guard.yml"
+  pull_request:
+    paths:
+      - track.json
+      - learn.json
+      - build_pages.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # لازم تاريخ: الحارس بيقارن بالكوميت اللي قبله، ومن غير fetch-depth
+          # الكوميت ده مش موجود في الشيك آوت.
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: افحص الملفات
+        run: python3 guard.py
