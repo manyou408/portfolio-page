@@ -202,7 +202,7 @@ jobs:
           REPO = "manyou408/portfolio-page"
           LESSON_FILES = ["track.json", "learn.json"]
           PAT_EXPIRY = datetime(2027, 1, 30, tzinfo=timezone.utc)
-          STALE_HOURS = 40
+          STALE_HOURS = -1   # مؤقت: إثبات إن الإنذار بيرن فعلاً
 
 
           def api(path):
