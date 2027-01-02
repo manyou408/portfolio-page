@@ -773,6 +773,7 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="{('../' if depth else '')}favicon.ico" type="image/x-icon">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 <link rel="canonical" href="{esc(canonical)}">
@@ -808,8 +809,11 @@ def head(title, desc, canonical, extra_ld="", css="../assets/site.css", depth=1,
 """
 
 
-def foot():
-    return """</main>
+def foot(chart=False):
+    # السكربت بيتطلب بس من صفحة فيها شارت. على صفحة زي stocks.html مفيش شارت،
+    # وطلب الملف من مسار غلط (../assets على صفحة في الجذر) كان بيرجّع 404 في كل زيارة.
+    _chart_tag = '<script src="../assets/chart.js" defer></script>\n' if chart else ''
+    return f"""</main>
 <footer class="foot">
   <p>الأرقام من ملفات الموقع نفسه: إغلاقات الجلسات، وقرارات السجل المختوم، وأسماء الشركات من قائمة البورصة.
   لا يوجد رقم هنا محسوب بالتقدير.</p>
@@ -823,8 +827,7 @@ def foot():
   <a href="../learn.html">تعلّم</a>
   <span class="tb-lvl" role="group" aria-label="مستوى الشرح"><button type="button" data-set-lvl="beginner">مبتدئ</button><button type="button" data-set-lvl="intermediate">متوسط</button><button type="button" data-set-lvl="expert">خبير</button></span>
 </nav>
-<script src="../assets/chart.js" defer></script>
-</body>
+{_chart_tag}</body>
 </html>
 """
 
@@ -1503,7 +1506,7 @@ def stock_page(D, sym):
 </section>
 """)
 
-    out.append(foot())
+    out.append(foot(chart=True))
     return "".join(out), tick
 
 
@@ -1937,6 +1940,23 @@ def sector_page(D, sectors, built):
                       + '، وده مش كفاية لمؤشر يعني حاجة. مش بنرسم خط من جلسات مختلفة لكل سهم.</p>')
     sec_block += "</section>"
 
+    # الفجوات اللي القارئ بيشوفها في الجدول من غير تفسير: سهم من غير سعر الجلسة
+    # (فالمتوسط فوق محسوب على اللي عندهم سعر)، وسهم من غير صفحة (رمز القائمة ISIN
+    # مش رمز تداول). الجملة دي بتسمّيهم بالاسم عشان الرقم مايبقاش لغز.
+    _no_px = [s2 for s2 in members if not D.price_block(s2)]
+    _no_pg = [s2 for s2 in members
+              if (D.names[s2].get("ticker") or s2.replace(".CA", "")) not in built]
+    _gap_note = ""
+    if _no_px:
+        _gap_note += ('<p class="src">من غير سعر للجلسة دي: '
+                      + " · ".join(esc(name_of(s2)) for s2 in _no_px)
+                      + '. ملف الأسعار الأخير مفيهوش إغلاق للسهم ده، '
+                      + f'فالمتوسط فوق محسوب على {n0(len(pbs))} سهم من {n0(len(members))}.</p>')
+    if _no_pg:
+        _gap_note += ('<p class="src">من غير صفحة على الموقع: '
+                      + " · ".join(esc(name_of(s2)) for s2 in _no_pg)
+                      + '. الرمز في قائمة البورصة ISIN مش رمز تداول، فمفيش صفحة ولا تغيّر.</p>')
+
     sector_ar = sector_label(sector_display(sectors))
     title = f"أسهم قطاع {sector_ar} في البورصة المصرية — الأسعار والتغيّر | رادار البورصة"
     desc = f"كل أسهم قطاع {sector_ar} في البورصة المصرية بآخر سعر وتغيّره، من إغلاق جلسة {ar_date(D.prices.get('asof'))}."
@@ -1954,8 +1974,9 @@ def sector_page(D, sectors, built):
   <thead><tr><th>الشركة</th><th>الرمز</th><th>آخر سعر</th><th>التغيّر</th></tr></thead>
   <tbody>{''.join(rows)}</tbody>
 </table>
+{_gap_note}
 """
-            + foot())
+            + foot(chart=True))
 
 
 CSS = """/* site.css — ستايل واحد لصفحات الأسهم والقطاعات والهَب.
