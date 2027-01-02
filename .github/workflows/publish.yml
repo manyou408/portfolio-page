@@ -186,13 +186,17 @@ jobs:
 
       # التوكن اللي بينشر الدروس (radar-lesson-agent) بينتهي 2027-01-30، ولما
       # ينتهي مفيش حاجة بتقول: النشر بيسكت والموقع بيقف، واليوم بيبان هادي.
-      # الخطوة دي بتقيس الأثر (آخر دفعة لملفات الدروس) وبتقارن التاريخ المعروف
-      # للانتهاء، وبترجع أحمر لو فيه حاجة واقفة. بتشتغل بعد الرفع خلاص، ففشلها
-      # مايمنعش نشر الأسعار — بيعلي الصوت بس.
+      # التاريخ بييجي من متغيّر في الريبو (PAT_EXPIRY) مش من ثابت هنا: اللي
+      # بيجدّد التوكن بيغيّر المتغيّر، ومحدش محتاج يفتكر يعدّل كود.
+      # عشرة أيام قبل الانتهاء = تحذير والتشغيل يفضل أخضر؛ تلاتة أيام = فشل.
+      # النص التاني من الفحص مابيعتمدش على التاريخ خالص: آخر دفعة لملفات
+      # الدروس. ده اللي بيمسك السكوت لو التاريخ نفسه بقى غلط.
+      # الخطوة بتشتغل بعد الرفع خلاص، ففشلها مايمنعش نشر الأسعار — بيعلي الصوت بس.
       - name: الدروس والتوكن — الفحص اللي بيمسك السكوت
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PAT_EXPIRY: ${{ vars.LESSON_PAT_EXPIRY }}
         run: |
           python3 - <<'PYEOF'
           import json, os, sys, urllib.request
@@ -201,7 +205,6 @@ jobs:
           CAIRO = timezone(timedelta(hours=2))
           REPO = "manyou408/portfolio-page"
           LESSON_FILES = ["track.json", "learn.json"]
-          PAT_EXPIRY = datetime(2027, 1, 30, tzinfo=timezone.utc)
           STALE_HOURS = 40
 
 
@@ -244,13 +247,27 @@ jobs:
 
               problems = []
 
-              # 1) تاريخ انتهاء التوكن معروف ومكتوب: بنحذّر قبلها، وبنفشل بعدها لو مفيش درس نزل.
-              days_left = (PAT_EXPIRY - now).days
-              print("توكن الدروس (radar-lesson-agent) باقي له %d يوم، بينتهي 2027-01-30" % days_left)
-              if days_left < 0:
-                  problems.append("توكن الدروس انتهى في 2027-01-30 — النشر اليومي واقف لحد ما يتجدد.")
-              elif days_left <= 10:
-                  print("::warning::توكن الدروس باقي له %d يوم بس (ينتهي 2027-01-30)" % days_left)
+              # 1) تاريخ الانتهاء من متغيّر في الريبو، مش ثابت في الملف: اللي بيجدّد التوكن
+              #    بيغيّر المتغيّر، ومحدش محتاج يفتكر يعدّل كود. لو المتغيّر مش متعرّف،
+              #    بنحذّر ونكمّل — فحص الأثر تحت شغال لوحده.
+              raw = (os.environ.get("PAT_EXPIRY") or "").strip()
+              if not raw:
+                  print("::warning::متغيّر PAT_EXPIRY مش متعرّف في الريبو — فحص تاريخ التوكن متعطّل، وفحص الأثر شغال.")
+              else:
+                  try:
+                      pat_expiry = datetime.strptime(raw, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                  except ValueError:
+                      pat_expiry = None
+                      print("::warning::قيمة PAT_EXPIRY مش بتاريخ صحيح (%s) — لازم تكون YYYY-MM-DD." % raw)
+                  if pat_expiry is not None:
+                      days_left = (pat_expiry - now).days
+                      print("توكن الدروس (radar-lesson-agent) باقي له %d يوم، بينتهي %s" % (days_left, raw))
+                      if days_left < 0:
+                          problems.append("توكن الدروس انتهى في %s — النشر اليومي واقف لحد ما يتجدد." % raw)
+                      elif days_left <= 3:
+                          problems.append("توكن الدروس باقي له %d يوم بس (ينتهي %s) — لازم يتجدّد قبلها." % (days_left, raw))
+                      elif days_left <= 10:
+                          print("::warning::توكن الدروس باقي له %d يوم (ينتهي %s) — ده تحذير مش فشل." % (days_left, raw))
 
               # 2) الأثر: آخر دفعة لملفات الدروس. ده اللي بيمسك الانتهاء لو التاريخ نفسه اتغيّر.
               newest = newest_lesson_commit(now)
