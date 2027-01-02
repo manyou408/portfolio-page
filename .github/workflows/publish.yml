@@ -183,3 +183,96 @@ jobs:
           done
           echo "could not push the rebuilt pages" >&2
           exit 1
+
+      # التوكن اللي بينشر الدروس (radar-lesson-agent) بينتهي 2027-01-30، ولما
+      # ينتهي مفيش حاجة بتقول: النشر بيسكت والموقع بيقف، واليوم بيبان هادي.
+      # الخطوة دي بتقيس الأثر (آخر دفعة لملفات الدروس) وبتقارن التاريخ المعروف
+      # للانتهاء، وبترجع أحمر لو فيه حاجة واقفة. بتشتغل بعد الرفع خلاص، ففشلها
+      # مايمنعش نشر الأسعار — بيعلي الصوت بس.
+      - name: الدروس والتوكن — الفحص اللي بيمسك السكوت
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PYEOF'
+          import json, os, sys, urllib.request
+          from datetime import datetime, timezone, timedelta
+
+          CAIRO = timezone(timedelta(hours=2))
+          REPO = "manyou408/portfolio-page"
+          LESSON_FILES = ["track.json", "learn.json"]
+          PAT_EXPIRY = datetime(2027, 1, 30, tzinfo=timezone.utc)
+          STALE_HOURS = 40
+
+
+          def api(path):
+              url = "https://api.github.com/repos/%s/%s" % (REPO, path)
+              req = urllib.request.Request(url, headers={
+                  "Accept": "application/vnd.github+json",
+                  "User-Agent": "radar-watchdog",
+              })
+              tok = os.environ.get("GH_TOKEN")
+              if tok:
+                  req.add_header("Authorization", "Bearer " + tok)
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
+
+
+          def newest_lesson_commit(now):
+              newest = None
+              for f in LESSON_FILES:
+                  try:
+                      rows = api("commits?path=%s&per_page=1" % f)
+                  except Exception as exc:
+                      print("تعذّر قراءة تاريخ %s: %s" % (f, exc))
+                      continue
+                  if not rows:
+                      continue
+                  d = rows[0]["commit"]["author"]["date"]
+                  t = datetime.fromisoformat(d.replace("Z", "+00:00"))
+                  if newest is None or t > newest:
+                      newest = t
+              return newest
+
+
+          def main():
+              now = datetime.now(timezone.utc)
+              cairo = now.astimezone(CAIRO)
+              weekday = cairo.weekday()          # 0=Mon .. 6=Sun
+              is_session_day = weekday in (6, 0, 1, 2, 3)   # Sun..Thu
+              print("الوقت: %s القاهرة · يوم جلسة: %s" % (cairo.strftime("%Y-%m-%d %H:%M"), is_session_day))
+
+              problems = []
+
+              # 1) تاريخ انتهاء التوكن معروف ومكتوب: بنحذّر قبلها، وبنفشل بعدها لو مفيش درس نزل.
+              days_left = (PAT_EXPIRY - now).days
+              print("توكن الدروس (radar-lesson-agent) باقي له %d يوم، بينتهي 2027-01-30" % days_left)
+              if days_left < 0:
+                  problems.append("توكن الدروس انتهى في 2027-01-30 — النشر اليومي واقف لحد ما يتجدد.")
+              elif days_left <= 10:
+                  print("::warning::توكن الدروس باقي له %d يوم بس (ينتهي 2027-01-30)" % days_left)
+
+              # 2) الأثر: آخر دفعة لملفات الدروس. ده اللي بيمسك الانتهاء لو التاريخ نفسه اتغيّر.
+              newest = newest_lesson_commit(now)
+              if newest is None:
+                  problems.append("مش قادر أقرأ تاريخ آخر دفعة لملفات الدروس — الفحص نفسه مش شغال.")
+              else:
+                  age_h = (now - newest).total_seconds() / 3600.0
+                  print("آخر دفعة لملفات الدروس: %s (قبل %.1f ساعة)" % (newest.astimezone(CAIRO).strftime("%Y-%m-%d %H:%M"), age_h))
+                  if is_session_day and cairo.hour >= 13 and age_h > STALE_HOURS:
+                      problems.append(
+                          "مفيش دفعة لدروس جديدة من %.1f ساعة على يوم المفروض فيه درس — النشر ممكن يكون واقف "
+                          "(أول حاجة تتشيك: توكن radar-lesson-agent)." % age_h
+                      )
+
+              if problems:
+                  for p in problems:
+                      print("::error::" + p)
+                  return 1
+              print("الفحص سليم: النشر شغال، والتوكن لسه صالح.")
+              return 0
+
+
+          if __name__ == "__main__":
+              sys.exit(main())
+          PYEOF
